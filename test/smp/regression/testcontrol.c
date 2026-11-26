@@ -31,7 +31,7 @@
 #include <io.h>
 #include <process.h>
 #include <stdint.h>
-#else
+#elif defined(__linux__)
 #include <unistd.h>
 #include <errno.h>
 #include <signal.h>
@@ -1392,9 +1392,12 @@ TX_THREAD   *thread_ptr;
    puts stdout in line-buffered mode so the surrounding output survives too.
    --------------------------------------------------------------------------- */
 
+#define TEST_TEARDOWN_WALK_LIMIT                100000  /* Cap on the unbounded walk in cleanup.  */
+
+#if defined(_WIN32) || defined(__linux__)
+
 #define TEST_TEARDOWN_TIMEOUT_DEFAULT           60      /* Seconds allowed for teardown.  */
 #define TEST_TEARDOWN_POLL_MS                   250     /* Watchdog poll interval.  */
-#define TEST_TEARDOWN_WALK_LIMIT                100000  /* Cap on the unbounded walk in cleanup.  */
 
 static const char * volatile    test_teardown_stage_name =  "test body";
 static volatile UINT            test_teardown_armed =       TX_FALSE;
@@ -1667,6 +1670,39 @@ static void  test_teardown_stand_down(void)
     test_teardown_armed =  TX_FALSE;
     test_teardown_stage("test body");
 }
+
+#else
+
+/* Bare-metal test runners use their external timeout for hung tests. */
+static void  test_teardown_watchdog_start(void)
+{
+}
+
+static void  test_teardown_stage(const char *stage)
+{
+    (void) stage;
+}
+
+static void  test_teardown_arm(const char *stage)
+{
+    (void) stage;
+}
+
+static void  test_teardown_stand_down(void)
+{
+}
+
+static void  test_teardown_abort(const char *reason)
+{
+    fprintf(stderr, "ThreadX test teardown failed: %s\n", reason);
+#ifdef EXTERNAL_EXIT
+    external_exit(99);
+#else
+    exit(99);
+#endif
+}
+
+#endif
 
 
 /* Define the test control thread.  This thread is responsible for dispatching all of the

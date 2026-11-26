@@ -39,7 +39,7 @@ static unsigned long   timer_0_counter =  0;
 static TX_TIMER        timer_0;
 
 static unsigned long   event_flags_wait_abort_counter =  0;
-static unsigned long   condition_count =  0;
+static volatile unsigned long   condition_count =  0;
 
 static TX_EVENT_FLAGS_GROUP    event_flags_0;
 

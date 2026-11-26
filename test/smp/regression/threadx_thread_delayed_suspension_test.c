@@ -55,20 +55,20 @@ void  test_control_return(UINT status);
 extern VOID             (*test_isr_dispatch)(void);
 static void             thread_2_entry(ULONG thread_input);
 
-static UINT             delayed_suspend_set;
+static volatile UINT    delayed_suspend_set;
 
-static ULONG            thread_2_counter;
-static ULONG            thread_2_counter_capture;
+static volatile ULONG   thread_2_counter;
+static volatile ULONG   thread_2_counter_capture;
 
-static ULONG            min_loop_count;
-static ULONG            max_loop_count;
-static ULONG            loop_count;
+static volatile ULONG   min_loop_count;
+static volatile ULONG   max_loop_count;
+static volatile ULONG   loop_count;
 static volatile ULONG   count;
 static volatile ULONG   destination =  0;
 static ULONG            start_time;
-static ULONG            lower_bound;
-static ULONG            upper_bound;
-static ULONG            current_iterations;
+static volatile ULONG   lower_bound;
+static volatile ULONG   upper_bound;
+static volatile ULONG   current_iterations;
 #ifdef DEBUG_1
 static ULONG            last_loop_count;
 #endif
@@ -373,6 +373,8 @@ ULONG   i;
         /* Sleep to get a fresh time.  */
         tx_thread_sleep(1);
 
+        /* Exclude counts from the previous calibration interval.  */
+        loop_count =  0;
         start_time =  _tx_timer_system_clock;
         do
         {
