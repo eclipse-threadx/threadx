@@ -79,8 +79,13 @@ typedef char CHAR;
 typedef unsigned char UCHAR;
 typedef int INT;
 typedef unsigned int UINT;
+#if __riscv_xlen == 64
 typedef int LONG;
 typedef unsigned int ULONG;
+#else
+typedef long LONG;
+typedef unsigned long ULONG;
+#endif
 typedef unsigned long long ULONG64;
 typedef short SHORT;
 typedef unsigned short USHORT;
