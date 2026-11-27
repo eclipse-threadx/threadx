@@ -1,12 +1,15 @@
 /***************************************************************************
  * Copyright (c) 2025 10xEngineers
+ * Copyright (c) 2026 Eclipse ThreadX contributors
  *
  * This program and the accompanying materials are made available under the
  * terms of the MIT License which is available at
  * https://opensource.org/licenses/MIT.
  *
  * SPDX-License-Identifier: MIT
+
  **************************************************************************/
+/* Portions of this file were generated with AI assistance. */
 
 
 /**************************************************************************/
@@ -29,7 +32,7 @@
 /*                                                                        */
 /*  FUNCTION                                               RELEASE        */
 /*                                                                        */
-/*    _tx_thread_stack_build                             RISC-V32/GNU     */
+/*    _tx_thread_stack_build                             RISC-V32/GNU SMP     */
 /*                                                           6.4.x        */
 /*  AUTHOR                                                                */
 /*                                                                        */
@@ -96,10 +99,10 @@ _tx_thread_stack_build:
                     x11     26      Initial a1
                     x10     27      Initial a0
                     x1      28      Initial ra
-                    mstatus 29      Initial mstatus seed 
+                    mstatus 29      Initial mstatus seed
                     mepc    30      Initial mepc
                     --      31      pad (0)
-        If floating point support (double ABI), byte offsets from 
+        If floating point support (double ABI), byte offsets from
         the frame base:
                     f0-f31  128 + i*8   Initial FP registers (all 0)
                     fcsr    384         Initial fcsr (0)
@@ -107,7 +110,7 @@ _tx_thread_stack_build:
 
     Stack Bottom: (higher memory address)  */
 
-    lw      t0, 16(a0)                                  // Pickup end of stack area
+    lw      t0, TX_RISCV_TCB_STACK_END(a0)                                  // Pickup end of stack area
     li      t1, ~15                                     // Build 16-byte alignment mask
     and     t0, t0, t1                                  // Make sure 16-byte alignment
 
@@ -166,6 +169,8 @@ _tx_thread_stack_build_fp_zero:
     /* Setup stack pointer.  */
     /* thread_ptr -> tx_thread_stack_ptr =  t0;  */
 
-    sw      t0, 8(a0)                                   // Save stack pointer in thread's
+    sw      t0, TX_RISCV_TCB_STACK_PTR(a0)                                   // Save stack pointer in thread's
+    li      t1, 1
+    sw      t1, TX_THREAD_SMP_LOCK_READY_BIT_OFFSET(a0)
     ret                                                 //   control block and return
 /* }  */

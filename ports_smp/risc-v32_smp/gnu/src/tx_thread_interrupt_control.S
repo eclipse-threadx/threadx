@@ -25,7 +25,7 @@
 /*                                                                        */
 /*  FUNCTION                                               RELEASE        */
 /*                                                                        */
-/*    _tx_thread_interrupt_control                       RISC-V32/GNU     */
+/*    _tx_thread_interrupt_control                       RISC-V32/GNU SMP     */
 /*                                                           6.4.x        */
 /*  AUTHOR                                                                */
 /*                                                                        */

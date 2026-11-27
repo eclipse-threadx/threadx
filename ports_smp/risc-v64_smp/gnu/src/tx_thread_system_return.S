@@ -1,5 +1,6 @@
 /***************************************************************************
  * Copyright (c) 2024 Microsoft Corporation
+ * Copyright (c) 2026 Eclipse ThreadX contributors
  * Copyright (c) 2026-present Eclipse ThreadX contributors
  *
  * This program and the accompanying materials are made available under the
@@ -7,7 +8,9 @@
  * https://opensource.org/licenses/MIT.
  *
  * SPDX-License-Identifier: MIT
+
  **************************************************************************/
+/* Portions of this file were generated with AI assistance. */
 
 
 /**************************************************************************/
@@ -25,7 +28,7 @@
 /*                                                                        */
 /*  FUNCTION                                               RELEASE        */
 /*                                                                        */
-/*    _tx_thread_system_return                           RISC-V64/GNU     */
+/*    _tx_thread_system_return                           RISC-V64/GNU SMP     */
 /*                                                           6.2.1        */
 /*  AUTHOR                                                                */
 /*                                                                        */
@@ -66,11 +69,13 @@ _tx_thread_system_return:
     /* sp -= sizeof(stack_frame);  */
 
     addi    sp, sp, -TX_SOL_FRAME_SIZE                  // Allocate space on the stack
-#if defined(__riscv_vector)
-    csrr    t1, vlenb                                   // Get vector register byte length
-    slli    t1, t1, 5                                   // Multiply by 32 (number of vector registers)
-    addi    t1, t1, 4*8                                 // Add vector CSR space: vstart, vtype, vl, vcsr
-    sub     sp, sp, t1                                  // Allocate vector space on the stack
+
+    csrr    t0, mstatus
+    sd      t0, 14*8(sp)
+#if (__riscv_flen == 32) || (__riscv_flen == 64)
+    srli    t1, t0, 13
+    andi    t1, t1, 0x3
+    beqz    t1, _tx_thread_system_return_skip_fp
 #endif
 
     /* Store floating point preserved registers.  */
@@ -106,36 +111,8 @@ _tx_thread_system_return:
     sd      t0, 27*8(sp)                                // Store fcsr
 #endif
 
-#if defined(__riscv_vector)
-    /* Store vector registers and CSRs */
-#if defined(__riscv_float_abi_single) || defined(__riscv_float_abi_double)
-    addi    t1, sp, 28*8
-#else
-    addi    t1, sp, 15*8
-#endif
-    /* Store vector CSRs */
-    csrr    t2, vstart                                  // Store vstart
-    sd      t2, 0*8(t1)
-    csrr    t2, vtype                                   // Store vtype
-    sd      t2, 1*8(t1)
-    csrr    t2, vl                                      // Store vl
-    sd      t2, 2*8(t1)
-    csrr    t2, vcsr                                    // Store vcsr
-    sd      t2, 3*8(t1)
 
-    /* Store vector registers v0-v31 */
-    addi    t2, t1, 4*8
-    vsetvli t3, zero, e8, m8, ta, ma
-    vse8.v  v0, 0(t2)                                   // Store v0 ~ v7
-    add     t2, t2, t3
-    vse8.v  v8, 0(t2)                                   // Store v8 ~ v15
-    add     t2, t2, t3
-    vse8.v  v16, 0(t2)                                  // Store v16 ~ v23
-    add     t2, t2, t3
-    vse8.v  v24, 0(t2)                                  // Store v24 ~ v31
-    add     t2, t2, t3
-#endif
-
+_tx_thread_system_return_skip_fp:
     sd      zero,  0(sp)                                // Solicited stack type
     sd      ra,  13*8(sp)                               // Save return address
     sd      s0,  12*8(sp)                               // Save s0
@@ -150,63 +127,49 @@ _tx_thread_system_return:
     sd      s9,   3*8(sp)                               // Save s9
     sd      s10,  2*8(sp)                               // Save s10
     sd      s11,  1*8(sp)                               // Save s11
-#ifdef TX_RISCV_SMODE
-    csrr    t0, sstatus                                 // Pickup sstatus
-    sd      t0, 14*8(sp)                                // Save sstatus
-
-
-    /* Lockout interrupts. will be enabled in _tx_thread_schedule  */
-
-    csrci   sstatus, 0x02                               // Disable interrupts (SIE bit 1)
-#else
-    csrr    t0, mstatus                                 // Pickup mstatus
-    sd      t0, 14*8(sp)                                // Save mstatus
-
-
     /* Lockout interrupts. will be enabled in _tx_thread_schedule  */
 
     csrci   mstatus, 0x08                               // Disable interrupts (MIE bit 3)
-#endif
 
 #ifdef TX_ENABLE_EXECUTION_CHANGE_NOTIFY
 
     call    _tx_execution_thread_exit                   // Call the thread execution exit function
 #endif
 
-    la      t0, _tx_thread_current_ptr                  // Pickup address of pointer
-    ld      t1, 0(t0)                                   // Pickup current thread pointer
-    la      t2, _tx_thread_system_stack_ptr             // Pickup stack pointer address
+    csrr    t5, mhartid
+    slli    t6, t5, 3
+    la      t0, _tx_thread_current_ptr
+    add     t0, t0, t6
+    ld      t1, 0(t0)
+    sd      sp, TX_RISCV_TCB_STACK_PTR(t1)
 
-    /* Save current stack and switch to system stack.  */
-    /* _tx_thread_current_ptr -> tx_thread_stack_ptr =  SP;
-    SP = _tx_thread_system_stack_ptr;  */
+    la      t2, _tx_thread_system_stack_ptr
+    add     t2, t2, t6
+    ld      sp, 0(t2)
 
-    sd      sp, 8(t1)                                  // Save stack pointer
-    ld      sp, 0(t2)                                  // Switch to system stack
+    slli    t6, t5, 2
+    la      t4, _tx_timer_time_slice
+    add     t4, t4, t6
+    lw      t3, 0(t4)
+    beqz    t3, _tx_thread_dont_save_ts
+    sw      t3, TX_RISCV_TCB_TIME_SLICE(t1)
+    sw      zero, 0(t4)
 
-    /* Determine if the time-slice is active.  */
-    /* if (_tx_timer_time_slice)
-    {  */
-
-    la      t4, _tx_timer_time_slice                    // Pickup time slice variable addr
-    lw      t3, 0(t4)                                   // Pickup time slice value
-    la      t2, _tx_thread_schedule                     // Pickup address of scheduling loop
-    beqz    t3, _tx_thread_dont_save_ts                 // If no time-slice, don't save it
-
-        /* Save time-slice for the thread and clear the current time-slice.  */
-        /* _tx_thread_current_ptr -> tx_thread_time_slice =  _tx_timer_time_slice;
-        _tx_timer_time_slice =  0;  */
-
-    sw      t3, 36(t1)                                  // Save current time-slice for thread
-    sw      zero, 0(t4)                                 // Clear time-slice variable
-
-    /* }  */
 _tx_thread_dont_save_ts:
+    /* Publish the saved context before another hart can claim the thread. */
+    sd      zero, 0(t0)
+    addi    t3, t1, TX_THREAD_SMP_LOCK_READY_BIT_OFFSET
+    li      t4, 1
+    amoswap.w.rl zero, t4, (t3)
 
-    /* Clear the current thread pointer.  */
-    /* _tx_thread_current_ptr =  TX_NULL;  */
+    /* The kernel enters system return with SMP protection held. */
+    la      t3, _tx_thread_preempt_disable
+    sw      zero, 0(t3)
+    la      t3, _tx_thread_smp_protection
+    sw      zero, TX_RISCV_SMP_PROTECT_COUNT(t3)
+    li      t4, -1
+    sw      t4, TX_RISCV_SMP_PROTECT_CORE(t3)
+    amoswap.w.rl zero, zero, (t3)
+    j       _tx_thread_schedule
 
-    sd      x0, 0(t0)                                   // Clear current thread pointer
-    jr      t2                                          // Return to thread scheduler
-
-/* }  */
+/* } */

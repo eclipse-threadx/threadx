@@ -1,5 +1,6 @@
 /***************************************************************************
  * Copyright (c) 2024 Microsoft Corporation
+ * Copyright (c) 2026 Eclipse ThreadX contributors
  * Copyright (c) 2026-present Eclipse ThreadX contributors
  *
  * This program and the accompanying materials are made available under the
@@ -7,7 +8,9 @@
  * https://opensource.org/licenses/MIT.
  *
  * SPDX-License-Identifier: MIT
+
  **************************************************************************/
+/* Portions of this file were generated with AI assistance. */
 
 
 /**************************************************************************/
@@ -26,7 +29,7 @@
 /*                                                                        */
 /*  FUNCTION                                               RELEASE        */
 /*                                                                        */
-/*    _tx_thread_context_restore                         RISC-V64/GNU     */
+/*    _tx_thread_context_restore                         RISC-V64/GNU SMP     */
 /*                                                           6.2.1        */
 /*  AUTHOR                                                                */
 /*                                                                        */
@@ -65,11 +68,7 @@ _tx_thread_context_restore:
 
     /* Lockout interrupts.  */
 
-#ifdef TX_RISCV_SMODE
-    csrci   sstatus, 0x02                               // Disable interrupts (SIE bit 1)
-#else
     csrci   mstatus, 0x08                               // Disable interrupts (MIE bit 3)
-#endif
 
 #ifdef TX_ENABLE_EXECUTION_CHANGE_NOTIFY
     call    _tx_execution_isr_exit                      // Call the ISR execution exit function
@@ -80,6 +79,9 @@ _tx_thread_context_restore:
     {  */
 
     la      t0, _tx_thread_system_state                 // Pickup addr of nested interrupt count
+    csrr    t1, mhartid
+    slli    t1, t1, 2
+    add     t0, t0, t1
     lw      t1, 0(t0)                                   // Pickup nested interrupt count
     addi    t1, t1, -1                                  // Decrement the nested interrupt counter
     sw      t1, 0(t0)                                   // Store new nested count
@@ -164,33 +166,6 @@ _tx_thread_context_restore:
 #endif
 _tx_thread_skip_fp_restore:
 
-#if defined(__riscv_vector)
-    /* Recover vector registers v0-v31 */
-#if defined(__riscv_float_abi_single) || defined(__riscv_float_abi_double)
-    addi    t1, sp, 64*8
-#else
-    addi    t1, sp, 31*8
-#endif
-    addi    t2, t1, 4*8
-    vsetvli t3, zero, e8, m8, ta, ma
-    vle8.v  v0, (t2)                                    // Recover v0 ~ v7
-    add     t2, t2, t3
-    vle8.v  v8, (t2)                                    // Recover v8 ~ v15
-    add     t2, t2, t3
-    vle8.v  v16, (t2)                                   // Recover v16 ~ v23
-    add     t2, t2, t3
-    vle8.v  v24, (t2)                                   // Recover v24 ~ v31
-    add     t2, t2, t3
-
-    /* Recover vector CSRs */
-    ld      t2, 0*8(t1)
-    ld      t3, 1*8(t1)
-    ld      t4, 2*8(t1)
-    vsetvl  zero, t4, t3
-    csrw    vstart, t2
-    ld      t4, 3*8(t1)
-    csrw    vcsr, t4
-#endif
 
     /* Recover standard registers.  */
 
@@ -200,28 +175,6 @@ _tx_thread_skip_fp_restore:
        except s0 since we use it ourselves. */
 
     ld      t0, 30*8(sp)                                // Recover exception PC
-#ifdef TX_RISCV_SMODE
-    csrw    sepc, t0                                    // Setup sepc
-
-    /* Compose sstatus via read/modify/write to avoid clobbering unrelated bits.
-       Set SPIE and restore SPP to Supervisor, preserve other fields. */
-
-    csrr    t1, sstatus
-    li      t4, ~0x122                                  // Clear mask for SPP/SPIE/SIE
-    and     t1, t1, t4
-    li      t3, 0x120                                   // Set SPP=Supervisor(0x100) + SPIE(0x20) so sret re-enables SIE
-    or      t1, t1, t3
-
-#if defined(__riscv_float_abi_single) || defined(__riscv_float_abi_double)
-    li      t0, 0x6000                                  // Set FS=Dirty (bits 14:13) for FP state
-    or      t1, t1, t0
-#endif
-#if defined(__riscv_vector)
-    li      t0, 0x0600
-    or      t1, t1, t0
-#endif
-    csrw    sstatus, t1                                 // Update sstatus safely
-#else
     csrw    mepc, t0                                    // Setup mepc
 
     /* Compose mstatus via read/modify/write to avoid clobbering unrelated bits.
@@ -237,12 +190,7 @@ _tx_thread_skip_fp_restore:
     li      t0, 0x6000
     or      t1, t1, t0
 #endif
-#if defined(__riscv_vector)
-    li      t0, 0x0600
-    or      t1, t1, t0
-#endif
     csrw    mstatus, t1                                 // Update mstatus safely
-#endif
 
     ld      ra,  28*8(sp)                               // Recover return address
     ld      t0,  19*8(sp)                               // Recover t0
@@ -264,41 +212,31 @@ _tx_thread_skip_fp_restore:
 
     addi    sp, sp, TX_TRAP_FRAME_SIZE                  // Recover stack frame - with floating point enabled (65*8 data + 8 pad)
 
-#if defined(__riscv_vector)
-    addi    t0, sp, -TX_TRAP_FRAME_SIZE
-    csrr    t1, vlenb                                   // Get vector register byte length
-    slli    t1, t1, 5                                   // Multiply by 32 (number of vector registers)
-    addi    t1, t1, 4*8                                 // Add vector CSR space: vstart, vtype, vl, vcsr
-    add     sp, sp, t1                                  // Recover vector stack frame
-
-    ld      t1, 18*8(t0)                                // Recover t1
-    ld      t0, 19*8(t0)                                // Recover t0
-#endif
-#ifdef TX_RISCV_SMODE
-    sret                                                // Return to point of interrupt
-#else
     mret                                                // Return to point of interrupt
-#endif
 
     /* }  */
 _tx_thread_not_nested_restore:
-    /* Determine if a thread was interrupted and no preemption is required.  */
-    /* else if (((_tx_thread_current_ptr) && (_tx_thread_current_ptr == _tx_thread_execute_ptr)
-               || (_tx_thread_preempt_disable))
-    {  */
 
-    la      t0, _tx_thread_current_ptr                  // Pickup current thread pointer address
-    ld      t1, 0(t0)                                   // Pickup current thread pointer
-    beqz    t1, _tx_thread_idle_system_restore          // If NULL, idle system restore
+    /* The preemption-disable count belongs to the hart holding protection. */
+    csrr    t4, mhartid
+    slli    t5, t4, 3
+    la      t0, _tx_thread_current_ptr
+    add     t0, t0, t5
+    ld      t1, 0(t0)
+    beqz    t1, _tx_thread_idle_system_restore
 
-    la      t0, _tx_thread_preempt_disable              // Pickup preempt disable flag address
-    lw      t2, 0(t0)                                   // Pickup preempt disable flag (UINT)
-    bnez    t2, _tx_thread_no_preempt_restore           // If set (nonzero), restore interrupted thread
+    la      t0, _tx_thread_execute_ptr
+    add     t0, t0, t5
+    ld      t2, 0(t0)
+    beq     t1, t2, _tx_thread_no_preempt_restore
 
-    la      t0, _tx_thread_execute_ptr                  // Pickup thread execute pointer address
-    ld      t2, 0(t0)                                   // Pickup thread execute pointer
-    bne     t1, t2, _tx_thread_preempt_restore          // If higher-priority thread is ready, preempt
-
+    la      t0, _tx_thread_smp_protection
+    lw      t2, TX_RISCV_SMP_PROTECT_CORE(t0)
+    bne     t2, t4, _tx_thread_preempt_restore
+    la      t0, _tx_thread_preempt_disable
+    lw      t2, 0(t0)
+    bnez    t2, _tx_thread_no_preempt_restore
+    j       _tx_thread_preempt_restore
 
 _tx_thread_no_preempt_restore:
     /* Restore interrupted thread or ISR.  */
@@ -306,7 +244,7 @@ _tx_thread_no_preempt_restore:
     /* Pickup the saved stack pointer.  */
     /* sp =  _tx_thread_current_ptr -> tx_thread_stack_ptr;  */
 
-    ld      sp, 8(t1)                                  // Switch back to thread's stack
+    ld      sp, TX_RISCV_TCB_STACK_PTR(t1)                                  // Switch back to thread's stack
 
     /* Recover the FP state only when the saved mstatus.FS was not Off. The
        save side skips the FP stores for a thread that has not touched the
@@ -382,33 +320,6 @@ _tx_thread_no_preempt_restore:
 #endif
 _tx_thread_no_preempt_skip_fp_restore:
 
-#if defined(__riscv_vector)
-    /* Recover vector registers v0-v31 */
-#if defined(__riscv_float_abi_single) || defined(__riscv_float_abi_double)
-    addi    t1, sp, 64*8
-#else
-    addi    t1, sp, 31*8
-#endif
-    addi    t2, t1, 4*8
-    vsetvli t3, zero, e8, m8, ta, ma
-    vle8.v  v0, (t2)                                    // Recover v0 ~ v7
-    add     t2, t2, t3
-    vle8.v  v8, (t2)                                    // Recover v8 ~ v15
-    add     t2, t2, t3
-    vle8.v  v16, (t2)                                   // Recover v16 ~ v23
-    add     t2, t2, t3
-    vle8.v  v24, (t2)                                   // Recover v24 ~ v31
-    add     t2, t2, t3
-
-    /* Recover vector CSRs */
-    ld      t2, 0*8(t1)
-    ld      t3, 1*8(t1)
-    ld      t4, 2*8(t1)
-    vsetvl  zero, t4, t3
-    csrw    vstart, t2
-    ld      t4, 3*8(t1)
-    csrw    vcsr, t4
-#endif
 
     /* Recover the saved context and return to the point of interrupt.  */
 
@@ -417,27 +328,6 @@ _tx_thread_no_preempt_skip_fp_restore:
        Skip global pointer because that does not change */
 
     ld      t0, 30*8(sp)                                // Recover exception PC
-#ifdef TX_RISCV_SMODE
-    csrw    sepc, t0                                    // Setup sepc
-
-    /* Compose sstatus via read/modify/write to avoid clobbering unrelated bits. */
-
-    csrr    t1, sstatus
-    li      t4, ~0x122                                  // Clear mask for SPP/SPIE/SIE
-    and     t1, t1, t4
-    li      t3, 0x120                                   // Set SPP=Supervisor(0x100) + SPIE(0x20) so sret re-enables SIE
-    or      t1, t1, t3
-
-#if defined(__riscv_float_abi_single) || defined(__riscv_float_abi_double)
-    li      t0, 0x6000                                  // Set FS=Dirty (bits 14:13) for FP state
-    or      t1, t1, t0
-#endif
-#if defined(__riscv_vector)
-    li      t0, 0x0600                                  // Set VS bits (bits 10:9 to 11, Dirty) for restored vector state
-    or      t1, t1, t0
-#endif
-    csrw    sstatus, t1                                 // Update sstatus safely
-#else
     csrw    mepc, t0                                    // Setup mepc
 
 
@@ -454,12 +344,7 @@ _tx_thread_no_preempt_skip_fp_restore:
     li      t0, 0x6000
     or      t1, t1, t0
 #endif
-#if defined(__riscv_vector)
-    li      t0, 0x0600
-    or      t1, t1, t0
-#endif
     csrw    mstatus, t1                                 // Update mstatus safely
-#endif
 
     ld      ra,  28*8(sp)                               // Recover return address
     ld      t0,  19*8(sp)                               // Recover t0
@@ -481,21 +366,7 @@ _tx_thread_no_preempt_skip_fp_restore:
 
     addi    sp, sp, TX_TRAP_FRAME_SIZE                  // Recover stack frame
 
-#if defined(__riscv_vector)
-    addi    t0, sp, -TX_TRAP_FRAME_SIZE
-    csrr    t1, vlenb                                   // Get vector register byte length
-    slli    t1, t1, 5                                   // Multiply by 32 (number of vector registers)
-    addi    t1, t1, 4*8                                 // Add vector CSR space: vstart, vtype, vl, vcsr
-    add     sp, sp, t1                                  // Recover vector stack frame
-
-    ld      t1, 18*8(t0)                                // Recover t1
-    ld      t0, 19*8(t0)                                // Recover t0
-#endif
-#ifdef TX_RISCV_SMODE
-    sret                                                // Return to point of interrupt
-#else
     mret                                                // Return to point of interrupt
-#endif
 
     /* }
     else
@@ -504,13 +375,19 @@ _tx_thread_preempt_restore:
     /* Instead of directly activating the thread again, ensure we save the
        entire stack frame by saving the remaining registers. */
 
-    ld      t0, 8(t1)                                  // Pickup thread's stack pointer
+    ld      t0, TX_RISCV_TCB_STACK_PTR(t1)                                  // Pickup thread's stack pointer
     ori     t3, zero, 1                                 // Build interrupt stack type
     sd      t3, 0(t0)                                   // Store stack type
 
     /* Store floating point preserved registers. LP64F saved the complete
        FLEN=64 state before the C interrupt handler ran. */
 #if !defined(__riscv_float_abi_single) || (__riscv_flen != 64)
+#if (__riscv_flen == 32) || (__riscv_flen == 64)
+    ld      t2, 29*8(t0)
+    srli    t2, t2, 13
+    andi    t2, t2, 0x3
+    beqz    t2, _tx_thread_preempt_skip_fp_save
+#endif
 #if (__riscv_flen == 32)
     fsw     f8,  39*8(t0)                               // Store fs0
     fsw     f9,  40*8(t0)                               // Store fs1
@@ -540,11 +417,7 @@ _tx_thread_preempt_restore:
 #endif
 #endif
 
-    /* No vector save here.  _tx_thread_context_save stored v0-v31 and the
-       vector CSRs before the C handler ran.  The psABI treats v0-v31, vl and
-       vtype as caller-saved, so the handler may have changed them; a second
-       store here would overwrite the good copy with the handler's state.  */
-
+_tx_thread_preempt_skip_fp_save:
     /* Store standard preserved registers.  */
 
     sd      x9,  11*8(t0)                               // Store s1
@@ -565,27 +438,27 @@ _tx_thread_preempt_restore:
     {  */
 
     la      t0, _tx_timer_time_slice                    // Pickup time slice variable address
+    slli    t5, t4, 2
+    add     t0, t0, t5
     lw      t2, 0(t0)                                   // Pickup time slice
     beqz    t2, _tx_thread_dont_save_ts                 // If 0, skip time slice processing
 
         /* _tx_thread_current_ptr -> tx_thread_time_slice =  _tx_timer_time_slice
         _tx_timer_time_slice =  0;  */
 
-    sw      t2, 36(t1)                                  // Save current time slice
+    sw      t2, TX_RISCV_TCB_TIME_SLICE(t1)                                  // Save current time slice
     sw      x0, 0(t0)                                   // Clear global time slice
 
 
     /* }  */
 _tx_thread_dont_save_ts:
-    /* Clear the current task pointer.  */
-    /* _tx_thread_current_ptr =  TX_NULL;  */
-
-    /* Return to the scheduler.  */
-    /* _tx_thread_schedule();  */
-
-    la      t0, _tx_thread_current_ptr                  // Pickup current thread pointer address
-    sd      x0, 0(t0)                                   // Clear current thread pointer*/
-    /* }  */
+    la      t0, _tx_thread_current_ptr
+    slli    t5, t4, 3
+    add     t0, t0, t5
+    sd      zero, 0(t0)
+    addi    t0, t1, TX_THREAD_SMP_LOCK_READY_BIT_OFFSET
+    li      t2, 1
+    amoswap.w.rl zero, t2, (t0)
 
 _tx_thread_idle_system_restore:
     /* Just return back to the scheduler!  */

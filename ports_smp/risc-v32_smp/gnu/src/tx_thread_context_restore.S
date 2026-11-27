@@ -1,12 +1,15 @@
 /***************************************************************************
  * Copyright (c) 2025 10xEngineers
+ * Copyright (c) 2026 Eclipse ThreadX contributors
  *
  * This program and the accompanying materials are made available under the
  * terms of the MIT License which is available at
  * https://opensource.org/licenses/MIT.
  *
  * SPDX-License-Identifier: MIT
+
  **************************************************************************/
+/* Portions of this file were generated with AI assistance. */
 
 
 /**************************************************************************/
@@ -32,7 +35,7 @@
 /*                                                                        */
 /*  FUNCTION                                               RELEASE        */
 /*                                                                        */
-/*    _tx_thread_context_restore                         RISC-V32/GNU     */
+/*    _tx_thread_context_restore                         RISC-V32/GNU SMP     */
 /*                                                           6.4.x        */
 /*  AUTHOR                                                                */
 /*                                                                        */
@@ -81,6 +84,9 @@ _tx_thread_context_restore:
     {  */
 
     la      t0, _tx_thread_system_state                 // Pickup addr of nested interrupt count
+    csrr    t1, mhartid
+    slli    t1, t1, 2
+    add     t0, t0, t1
     lw      t1, 0(t0)                                   // Pickup nested interrupt count
     addi    t1, t1, -1                                  // Decrement the nested interrupt counter
     sw      t1, 0(t0)                                   // Store new nested count
@@ -178,28 +184,27 @@ _tx_thread_skip_fp_restore:
 
     /* }  */
 _tx_thread_not_nested_restore:
-    /* Determine if a thread was interrupted and no preemption is required.  */
-    /* else if (((_tx_thread_current_ptr) && (_tx_thread_current_ptr == _tx_thread_execute_ptr)
-               || (_tx_thread_preempt_disable))
-    {  */
 
-    la      t0, _tx_thread_current_ptr                  // Pickup current thread pointer address
-    lw      t1, 0(t0)                                   // Pickup current thread pointer
+    /* The preemption-disable count belongs to the hart holding protection. */
+    csrr    t4, mhartid
+    slli    t5, t4, 2
+    la      t0, _tx_thread_current_ptr
+    add     t0, t0, t5
+    lw      t1, 0(t0)
+    beqz    t1, _tx_thread_idle_system_restore
 
-    beqz    t1, _tx_thread_idle_system_restore          // If NULL, idle system restore
+    la      t0, _tx_thread_execute_ptr
+    add     t0, t0, t5
+    lw      t2, 0(t0)
+    beq     t1, t2, _tx_thread_no_preempt_restore
 
-
-    la      t0, _tx_thread_preempt_disable              // Pickup preempt disable flag address
-    lw      t2, 0(t0)                                   // Pickup preempt disable flag (UINT)
-
-    bnez    t2, _tx_thread_no_preempt_restore           // If set, restore interrupted thread
-
-
-    la      t0, _tx_thread_execute_ptr                  // Pickup thread execute pointer address
-    lw      t2, 0(t0)                                   // Pickup thread execute pointer
-
-    bne     t1, t2, _tx_thread_preempt_restore          // If higher-priority thread is ready, preempt
-
+    la      t0, _tx_thread_smp_protection
+    lw      t2, TX_RISCV_SMP_PROTECT_CORE(t0)
+    bne     t2, t4, _tx_thread_preempt_restore
+    la      t0, _tx_thread_preempt_disable
+    lw      t2, 0(t0)
+    bnez    t2, _tx_thread_no_preempt_restore
+    j       _tx_thread_preempt_restore
 
 _tx_thread_no_preempt_restore:
     /* Restore interrupted thread or ISR.  */
@@ -207,7 +212,7 @@ _tx_thread_no_preempt_restore:
     /* Pickup the saved stack pointer.  */
     /* sp =  _tx_thread_current_ptr -> tx_thread_stack_ptr;  */
 
-    lw      sp, 8(t1)                                   // Switch back to thread's stack
+    lw      sp, TX_RISCV_TCB_STACK_PTR(t1)                                   // Switch back to thread's stack
 
     /* Recover floating point registers only if saved mstatus.FS was not Off.  */
 #if defined(__riscv_float_abi_double)
@@ -292,7 +297,7 @@ _tx_thread_preempt_restore:
     /* Instead of directly activating the thread again, ensure we save the
        entire stack frame by saving the remaining registers. */
 
-    lw      t0, 8(t1)                                   // Pickup thread's stack pointer
+    lw      t0, TX_RISCV_TCB_STACK_PTR(t1)                                   // Pickup thread's stack pointer
     ori     t3, zero, 1                                 // Build interrupt stack type
     sw      t3, 0(t0)                                   // Store stack type
 
@@ -337,28 +342,27 @@ _tx_thread_preempt_skip_fp_restore:
     {  */
 
     la      t0, _tx_timer_time_slice                    // Pickup time slice variable address
+    slli    t5, t4, 2
+    add     t0, t0, t5
     lw      t2, 0(t0)                                   // Pickup time slice
     beqz    t2, _tx_thread_dont_save_ts                 // If 0, skip time slice processing
 
         /* _tx_thread_current_ptr -> tx_thread_time_slice =  _tx_timer_time_slice
         _tx_timer_time_slice =  0;  */
 
-    sw      t2, 24(t1)                                  // Save current time slice
+    sw      t2, TX_RISCV_TCB_TIME_SLICE(t1)                                  // Save current time slice
     sw      x0, 0(t0)                                   // Clear global time slice
 
 
     /* }  */
 _tx_thread_dont_save_ts:
-    /* Clear the current task pointer.  */
-    /* _tx_thread_current_ptr =  TX_NULL;  */
-
-    /* Return to the scheduler.  */
-    /* _tx_thread_schedule();  */
-
-    la      t0, _tx_thread_current_ptr                  // Pickup current thread pointer address
-    sw      x0, 0(t0)                                   // Clear current thread pointer
-
-    /* }  */
+    la      t0, _tx_thread_current_ptr
+    slli    t5, t4, 2
+    add     t0, t0, t5
+    sw      zero, 0(t0)
+    addi    t0, t1, TX_THREAD_SMP_LOCK_READY_BIT_OFFSET
+    li      t2, 1
+    amoswap.w.rl zero, t2, (t0)
 
 _tx_thread_idle_system_restore:
     /* Just return back to the scheduler!  */

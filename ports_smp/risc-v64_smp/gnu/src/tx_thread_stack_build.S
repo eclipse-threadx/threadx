@@ -1,5 +1,6 @@
 /***************************************************************************
  * Copyright (c) 2024 Microsoft Corporation
+ * Copyright (c) 2026 Eclipse ThreadX contributors
  * Copyright (c) 2026-present Eclipse ThreadX contributors
  *
  * This program and the accompanying materials are made available under the
@@ -7,7 +8,9 @@
  * https://opensource.org/licenses/MIT.
  *
  * SPDX-License-Identifier: MIT
+
  **************************************************************************/
+/* Portions of this file were generated with AI assistance. */
 
 
 /**************************************************************************/
@@ -27,7 +30,7 @@
 /*                                                                        */
 /*  FUNCTION                                               RELEASE        */
 /*                                                                        */
-/*    _tx_thread_stack_build                             RISC-V64/GNU     */
+/*    _tx_thread_stack_build                             RISC-V64/GNU SMP     */
 /*                                                           6.2.1        */
 /*  AUTHOR                                                                */
 /*                                                                        */
@@ -130,23 +133,14 @@ If floating point support:
                     f29     60      Inital ft9
                     f30     61      Inital ft10
                     f31     62      Inital ft11
-                    fscr    63      Inital fscr
-If vector extension support:
-                    vstart  64      Initial vstart
-                    vtype   65      Initial vtype
-                    vl      66      Initial vl
-                    vcsr    67      Initial vcsr
-                    v0      68      Initial v0
-                    v1      69      Initial v1
-                    ...
-                    v31     99      Initial v31
+                    fcsr    63      Initial fcsr
 
     With floating point enabled, 8 pad bytes sit at the top of the frame
     (bytes 520-527) so the 528-byte total keeps sp 16-byte aligned.
 
     Stack Bottom: (higher memory address)  */
 
-    ld      t0, 24(a0)                                  // Pickup end of stack area
+    ld      t0, TX_RISCV_TCB_STACK_END(a0)                                  // Pickup end of stack area
     li      t1, ~15                                     // Build 16-byte alignment mask
     and     t0, t0, t1                                  // Make sure 16-byte alignment
 
@@ -154,15 +148,7 @@ If vector extension support:
 
     addi    t0, t0, -TX_TRAP_FRAME_SIZE
 
-#if defined(__riscv_vector)
-    /* Vector extension support: calculate space based on vlenb */
-    csrr    t4, vlenb                                   // Get vector register byte length
-    slli    t4, t4, 5                                   // Multiply by 32 (number of vector registers)
-    addi    t4, t4, 4*8                                 // Add vector CSR space: vstart, vtype, vl, vcsr
-    sub     t0, t0, t4                                  // Allocate vector space for the stack frame
-#else
     li      t4, 0
-#endif
 
     li      t1, 1                                       // Build stack type
     sd      t1,  0*8(t0)                                // Place stack type on the top
@@ -233,23 +219,6 @@ If vector extension support:
     sd      zero, 63*8(t0)                              // Initial fcsr (0: no sticky flags, round-to-nearest)
 #endif
 
-#if defined(__riscv_vector)
-    /* Clear vector register space */
-#if defined(__riscv_float_abi_single) || defined(__riscv_float_abi_double)
-    addi    t2, t0, 64*8                                // t2 = start of vector registers
-#else
-    addi    t2, t0, 31*8                                // t2 = start of vector registers
-#endif
-    add     t3, t2, t4                                  // t3 = end of vector registers
-
-vector_clear_loop:
-    beq     t2, t3, vector_clear_done                   // Done if reached end
-    sd      zero, 0(t2)                                 // Clear 8 bytes
-    addi    t2, t2, 8                                   // Move to next 8 bytes
-    j       vector_clear_loop
-
-vector_clear_done:
-#endif
 
     add     t2, t0, t4
 #if defined(__riscv_float_abi_single) || defined(__riscv_float_abi_double)
@@ -261,6 +230,8 @@ vector_clear_done:
     /* Setup stack pointer.  */
     /* thread_ptr -> tx_thread_stack_ptr =  t0;  */
 
-    sd      t0, 8(a0)                                   // Save stack pointer in thread's
+    sd      t0, TX_RISCV_TCB_STACK_PTR(a0)                                   // Save stack pointer in thread's
+    li      t1, 1
+    sw      t1, TX_THREAD_SMP_LOCK_READY_BIT_OFFSET(a0)
     ret                                                 //   control block and return
 /* }  */

@@ -1,5 +1,6 @@
 /***************************************************************************
  * Copyright (c) 2024 Microsoft Corporation
+ * Copyright (c) 2026 Eclipse ThreadX contributors
  * Copyright (c) 2026-present Eclipse ThreadX contributors
  *
  * This program and the accompanying materials are made available under the
@@ -7,7 +8,9 @@
  * https://opensource.org/licenses/MIT.
  *
  * SPDX-License-Identifier: MIT
+
  **************************************************************************/
+/* Portions of this file were generated with AI assistance. */
 
 // Portions of this file were generated with AI assistance.
 
@@ -28,7 +31,7 @@
 /*                                                                        */
 /*  FUNCTION                                               RELEASE        */
 /*                                                                        */
-/*    _tx_thread_context_save                            RISC-V64/GNU     */
+/*    _tx_thread_context_save                            RISC-V64/GNU SMP     */
 /*                                                           6.2.1        */
 /*  AUTHOR                                                                */
 /*                                                                        */
@@ -71,6 +74,9 @@ _tx_thread_context_save:
     sd      t1, 18*8(sp)
 
     la      t0, _tx_thread_system_state                 // Pickup address of system state
+    csrr    t1, mhartid
+    slli    t1, t1, 2
+    add     t0, t0, t1
     lw      t1, 0(t0)                                   // Pickup system state
 
     /* Check for a nested interrupt condition.  */
@@ -98,11 +104,7 @@ _tx_thread_context_save:
     sd      t4, 15*8(sp)                                // Store t4
     sd      t5, 14*8(sp)                                // Store t5
     sd      t6, 13*8(sp)                                // Store t6
-#ifdef TX_RISCV_SMODE
-    csrr    t0, sepc                                    // Load exception program counter
-#else
     csrr    t0, mepc                                    // Load exception program counter
-#endif
     sd      t0, 30*8(sp)                                // Save it on the stack
 
     /* Save mstatus and skip FP state if FS is Off.  */
@@ -178,35 +180,6 @@ _tx_thread_context_save:
 #endif
 _tx_thread_skip_nested_fpu_save:
 
-#if defined(__riscv_vector)
-    /* Store vector registers and CSRs */
-#if defined(__riscv_float_abi_single) || defined(__riscv_float_abi_double)
-    addi    t1, sp, 64*8
-#else
-    addi    t1, sp, 31*8
-#endif
-    /* Store vector CSRs */
-    csrr    t2, vstart                                  // Store vstart
-    sd      t2, 0*8(t1)
-    csrr    t2, vtype                                   // Store vtype
-    sd      t2, 1*8(t1)
-    csrr    t2, vl                                      // Store vl
-    sd      t2, 2*8(t1)
-    csrr    t2, vcsr                                    // Store vcsr
-    sd      t2, 3*8(t1)
-
-    /* Store vector registers v0-v31 */
-    addi    t2, t1, 4*8
-    vsetvli t3, zero, e8, m8, ta, ma
-    vse8.v  v0, 0(t2)                                   // Store v0 ~ v7
-    add     t2, t2, t3
-    vse8.v  v8, 0(t2)                                   // Store v8 ~ v15
-    add     t2, t2, t3
-    vse8.v  v16, 0(t2)                                  // Store v16 ~ v23
-    add     t2, t2, t3
-    vse8.v  v24, 0(t2)                                  // Store v24 ~ v31
-    add     t2, t2, t3
-#endif
 
 #ifdef TX_ENABLE_EXECUTION_CHANGE_NOTIFY
     addi    sp, sp, -16                                 // Reserve space to save the return address
@@ -230,6 +203,9 @@ _tx_thread_not_nested_save:
     /* Not nested: Find the user thread that was running and load our SP */
 
     la      t0, _tx_thread_current_ptr                  // Pickup current thread pointer address
+    csrr    t1, mhartid
+    slli    t1, t1, 3
+    add     t0, t0, t1
     ld      t0, 0(t0)                                   // Pickup current thread pointer
     beqz    t0, _tx_thread_idle_system_save             // If NULL, idle system was interrupted
 
@@ -250,11 +226,7 @@ _tx_thread_not_nested_save:
     sd      t5, 14*8(sp)                                // Store t5
     sd      t6, 13*8(sp)                                // Store t6
 
-#ifdef TX_RISCV_SMODE
-    csrr    t1, sepc                                    // Load exception program counter
-#else
     csrr    t1, mepc                                    // Load exception program counter
-#endif
     sd      t1, 30*8(sp)                                // Save it on the stack
 
     /* Save mstatus and skip FP state if FS is Off.  */
@@ -330,35 +302,6 @@ _tx_thread_not_nested_save:
 #endif
 _tx_thread_skip_fpu_save:
 
-#if defined(__riscv_vector)
-    /* Store vector registers and CSRs */
-#if defined(__riscv_float_abi_single) || defined(__riscv_float_abi_double)
-    addi    t1, sp, 64*8
-#else
-    addi    t1, sp, 31*8
-#endif
-    /* Store vector CSRs */
-    csrr    t2, vstart                                  // Store vstart
-    sd      t2, 0*8(t1)
-    csrr    t2, vtype                                   // Store vtype
-    sd      t2, 1*8(t1)
-    csrr    t2, vl                                      // Store vl
-    sd      t2, 2*8(t1)
-    csrr    t2, vcsr                                    // Store vcsr
-    sd      t2, 3*8(t1)
-
-    /* Store vector registers v0-v31 */
-    addi    t2, t1, 4*8
-    vsetvli t3, zero, e8, m8, ta, ma
-    vse8.v  v0, 0(t2)                                   // Store v0 ~ v7
-    add     t2, t2, t3
-    vse8.v  v8, 0(t2)                                   // Store v8 ~ v15
-    add     t2, t2, t3
-    vse8.v  v16, 0(t2)                                  // Store v16 ~ v23
-    add     t2, t2, t3
-    vse8.v  v24, 0(t2)                                  // Store v24 ~ v31
-    add     t2, t2, t3
-#endif
 
     /* Save the current stack pointer in the thread's control block.  */
     /* _tx_thread_current_ptr -> tx_thread_stack_ptr =  sp;  */
@@ -367,8 +310,11 @@ _tx_thread_skip_fpu_save:
     /* sp =  _tx_thread_system_stack_ptr;  */
 
     la      t1, _tx_thread_current_ptr                  // Pickup current thread pointer address
+    csrr    t0, mhartid
+    slli    t0, t0, 3
+    add     t1, t1, t0
     ld      t1, 0(t1)                                   // Pickup current thread pointer
-    sd      sp, 8(t1)                                   // Save stack pointer
+    sd      sp, TX_RISCV_TCB_STACK_PTR(t1)                                   // Save stack pointer
 
 #ifdef TX_ENABLE_EXECUTION_CHANGE_NOTIFY
     /* _tx_execution_isr_enter is called with thread stack pointer */
@@ -380,6 +326,9 @@ _tx_thread_skip_fpu_save:
 #endif
 
     la      t0, _tx_thread_system_stack_ptr             // Pickup system stack pointer address
+    csrr    t1, mhartid
+    slli    t1, t1, 3
+    add     t0, t0, t1
     ld      sp, 0(t0)                                   // Switch to system stack
     ret                                                 // Return to calling ISR
 
@@ -404,14 +353,4 @@ _tx_thread_idle_system_save:
 }  */
     addi    sp, sp, TX_TRAP_FRAME_SIZE                  // Recover stack frame - with floating point enabled (65*8 data + 8 pad)
 
-#if defined(__riscv_vector)
-    addi    t0, sp, -TX_TRAP_FRAME_SIZE
-    csrr    t1, vlenb                                   // Get vector register byte length
-    slli    t1, t1, 5                                   // Multiply by 32 (number of vector registers)
-    addi    t1, t1, 4*8                                 // Add vector CSR space: vstart, vtype, vl, vcsr
-    add     sp, sp, t1                                  // Recover vector stack frame
-
-    ld      t1, 18*8(t0)                                // Recover t1
-    ld      t0, 19*8(t0)                                // Recover t0
-#endif
     ret                                                 // Return to calling ISR

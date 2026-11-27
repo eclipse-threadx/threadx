@@ -1,5 +1,6 @@
 /***************************************************************************
  * Copyright (c) 2024 Microsoft Corporation
+ * Copyright (c) 2026 Eclipse ThreadX contributors
  * Copyright (c) 2026-present Eclipse ThreadX contributors
  *
  * This program and the accompanying materials are made available under the
@@ -7,7 +8,9 @@
  * https://opensource.org/licenses/MIT.
  *
  * SPDX-License-Identifier: MIT
+
  **************************************************************************/
+/* Portions of this file were generated with AI assistance. */
 
 
 /**************************************************************************/
@@ -25,7 +28,7 @@
 /*                                                                        */
 /*  FUNCTION                                               RELEASE        */
 /*                                                                        */
-/*    _tx_thread_schedule                                RISC-V64/GNU     */
+/*    _tx_thread_schedule                                RISC-V64/GNU SMP     */
 /*                                                           6.2.1        */
 /*  AUTHOR                                                                */
 /*                                                                        */
@@ -63,73 +66,65 @@
     .equ    TX_SOL_FRAME_SIZE, TX_RISCV_SOL_FRAME_SIZE
     .global  _tx_thread_schedule
 _tx_thread_schedule:
+    csrr    t4, mhartid
+    slli    t5, t4, 3
+    la      t0, _tx_thread_execute_ptr
+    add     t0, t0, t5
+    la      a0, _tx_thread_current_ptr
+    add     a0, a0, t5
 
-    /* Enable interrupts.  */
-#ifdef TX_RISCV_SMODE
-    csrsi   sstatus, 0x02                               // Enable interrupts (SIE bit 1)
-#else
-    csrsi   mstatus, 0x08                               // Enable interrupts (MIE bit 3)
-#endif
-
-    /* Wait for a thread to execute.  */
-    /* do
-    {  */
-
-    la      t0, _tx_thread_execute_ptr                  // Pickup address of execute ptr
 _tx_thread_schedule_loop:
-    ld      t1, 0(t0)                                   // Pickup next thread to execute
-
-/* TX_USE_WFI_IDLE Configuration:
-       When defined, the scheduler enters WFI (Wait-For-Interrupt) mode when
-       no threads are ready, reducing power consumption. The core will wake
-       on any enabled interrupt. This is recommended for battery-powered or
-       low-power applications. Define TX_USE_WFI_IDLE in tx_user.h or via
-       compiler flags to enable this feature.  */
-#ifdef TX_USE_WFI_IDLE
-    beqz    t1, 1f
-    j 2f
-1:  wfi
-    j _tx_thread_schedule_loop
-2:
-    beqz    t1, _tx_thread_schedule_loop                // Fallback: If still NULL, loop
-#else
-    beqz    t1, _tx_thread_schedule_loop                // If NULL, wait for thread to execute
+    csrci   mstatus, 0x08
+    ld      t1, 0(t0)
+    bnez    t1, _tx_thread_schedule_thread
+#ifdef TX_ENABLE_WFI
+    /* A pending IPI wakes WFI while MIE is clear. Service it afterwards. */
+    wfi
 #endif
+    csrsi   mstatus, 0x08
+    j       _tx_thread_schedule_loop
 
-    /* }
-    while(_tx_thread_execute_ptr == NULL);  */
+_tx_thread_schedule_thread:
+    /* Claim the thread before publishing that it runs on this hart. */
+    addi    t2, t1, TX_THREAD_SMP_LOCK_READY_BIT_OFFSET
+    amoswap.w.aq t3, zero, (t2)
+    beqz    t3, _tx_thread_schedule_retry
 
-    /* Yes! We have a thread to execute.  Lockout interrupts and
-       transfer control to it.  */
-#ifdef TX_RISCV_SMODE
-    csrci   sstatus, 0x02                               // Lockout interrupts
-#else
-    csrci   mstatus, 0x08                               // Lockout interrupts
-#endif
+scheduler_found_thread:
+    sd      t1, 0(a0)
+    fence   rw, rw
+    ld      t6, 0(t0)
+    beq     t1, t6, _tx_thread_execute_unchanged
 
-    /* Setup the current thread pointer.  */
-    /* _tx_thread_current_ptr =  _tx_thread_execute_ptr;  */
+    /* The execute slot changed while the thread was being claimed. */
+    sd      zero, 0(a0)
+    li      t3, 1
+    amoswap.w.rl zero, t3, (t2)
+_tx_thread_schedule_retry:
+    csrsi   mstatus, 0x08
+    j       _tx_thread_schedule_loop
 
-    la      t0, _tx_thread_current_ptr                  // Pickup current thread pointer address
-    sd      t1, 0(t0)                                   // Set current thread pointer
+_tx_thread_execute_unchanged:
 
     /* Increment the run count for this thread.  */
     /* _tx_thread_current_ptr -> tx_thread_run_count++;  */
 
-    lw      t2, 4(t1)                                   // Pickup run count
-    lw      t3, 36(t1)                                  // Pickup time slice value
+    lw      t2, TX_RISCV_TCB_RUN_COUNT(t1)                                   // Pickup run count
+    lw      t3, TX_RISCV_TCB_TIME_SLICE(t1)                                  // Pickup time slice value
     addi    t2, t2, 1                                   // Increment run count
-    sw      t2, 4(t1)                                   // Store new run count
+    sw      t2, TX_RISCV_TCB_RUN_COUNT(t1)                                   // Store new run count
 
     /* Setup time-slice, if present.  */
     /* _tx_timer_time_slice =  _tx_thread_current_ptr -> tx_thread_time_slice;  */
 
     la      t2, _tx_timer_time_slice                    // Pickup time-slice variable address
+    slli    t5, t4, 2
+    add     t2, t2, t5
 
     /* Switch to the thread's stack.  */
     /* SP =  _tx_thread_execute_ptr -> tx_thread_stack_ptr;  */
 
-    ld      sp, 8(t1)                                  // Switch to thread's stack
+    ld      sp, TX_RISCV_TCB_STACK_PTR(t1)                                  // Switch to thread's stack
     sw      t3, 0(t2)                                  // Store new time-slice
 
 #ifdef TX_ENABLE_EXECUTION_CHANGE_NOTIFY
@@ -227,57 +222,10 @@ _tx_thread_schedule_loop:
 #endif
 _tx_thread_schedule_skip_fp_restore:
 
-#if defined(__riscv_vector)
-    /* Recover vector registers v0-v31 */
-#if defined(__riscv_float_abi_single) || defined(__riscv_float_abi_double)
-    addi    t1, sp, 64*8
-#else
-    addi    t1, sp, 31*8
-#endif
-    addi    t2, t1, 4*8
-    vsetvli t3, zero, e8, m8, ta, ma
-    vle8.v  v0, (t2)                                    // Recover v0 ~ v7
-    add     t2, t2, t3
-    vle8.v  v8, (t2)                                    // Recover v8 ~ v15
-    add     t2, t2, t3
-    vle8.v  v16, (t2)                                   // Recover v16 ~ v23
-    add     t2, t2, t3
-    vle8.v  v24, (t2)                                   // Recover v24 ~ v31
-    add     t2, t2, t3
-
-    /* Recover vector CSRs */
-    ld      t2, 0*8(t1)
-    ld      t3, 1*8(t1)
-    ld      t4, 2*8(t1)
-    vsetvl  zero, t4, t3
-    csrw    vstart, t2
-    ld      t4, 3*8(t1)
-    csrw    vcsr, t4
-#endif
 
     /* Recover standard registers.  */
 
     ld      t0, 30*8(sp)                                // Recover mepc/sepc
-#ifdef TX_RISCV_SMODE
-    csrw    sepc, t0                                    // Store sepc
-
-    /* Read/modify/write sstatus to preserve SUM, MXR, UXL, FS, etc.
-       Only touch SPP, SPIE, SIE — the bits SRET consumes. */
-    csrr    t0, sstatus
-    li      t1, ~0x122                                  // Clear mask: SIE(1) | SPIE(5) | SPP(8)
-    and     t0, t0, t1
-    li      t1, 0x120                                   // Set SPP=Supervisor(0x100) | SPIE(0x20)
-    or      t0, t0, t1
-#if defined(__riscv_float_abi_single) || defined(__riscv_float_abi_double)
-    li      t1, 0x6000                                  // Set FS=Dirty (bits 14:13)
-    or      t0, t0, t1
-#endif
-#if defined(__riscv_vector)
-    li      t1, 0x0600
-    or      t0, t0, t1
-#endif
-    csrw    sstatus, t0                                 // Update sstatus safely
-#else
     csrw    mepc, t0                                    // Store mepc
 
     /* Read/modify/write mstatus — same principle as S-mode path. */
@@ -290,12 +238,7 @@ _tx_thread_schedule_skip_fp_restore:
     li      t1, 0x6000                                  // Set FS=Dirty (bits 14:13)
     or      t0, t0, t1
 #endif
-#if defined(__riscv_vector)
-    li      t1, 0x0600
-    or      t0, t0, t1
-#endif
     csrw    mstatus, t0                                 // Set mstatus
-#endif
 
     ld      ra,  28*8(sp)                               // Recover return address
     ld      t0,  19*8(sp)                               // Recover t0
@@ -327,24 +270,16 @@ _tx_thread_schedule_skip_fp_restore:
     ld      t6, 13*8(sp)                                // Recover t6
 
     addi    sp, sp, TX_TRAP_FRAME_SIZE                  // Recover stack frame - with floating point registers (65*8 data + 8 pad)
-#if defined(__riscv_vector)
-    addi    t0, sp, -TX_TRAP_FRAME_SIZE
-    csrr    t1, vlenb                                   // Get vector register byte length
-    slli    t1, t1, 5                                   // Multiply by 32 (number of vector registers)
-    addi    t1, t1, 4*8                                 // Add vector CSR space: vstart, vtype, vl, vcsr
-    add     sp, sp, t1                                  // Recover vector stack frame
-
-    ld      t1, 18*8(t0)                                // Recover t1
-    ld      t0, 19*8(t0)                                // Recover t0
-#endif
-#ifdef TX_RISCV_SMODE
-    sret                                                // Return to point of interrupt
-#else
     mret                                                // Return to point of interrupt
-#endif
 
 _tx_thread_synch_return:
 
+#if (__riscv_flen == 32) || (__riscv_flen == 64)
+    ld      t0, 14*8(sp)
+    srli    t0, t0, 13
+    andi    t0, t0, 0x3
+    beqz    t0, _tx_thread_solicited_skip_fp_restore
+#endif
 #if (__riscv_flen == 32)
     flw     f8, 15*8(sp)                                // Recover fs0
     flw     f9, 16*8(sp)                                // Recover fs1
@@ -377,37 +312,11 @@ _tx_thread_synch_return:
     csrw    fcsr, t0                                    //
 #endif
 
-#if defined(__riscv_vector)
-    /* Recover vector registers v0-v31 */
-#if defined(__riscv_float_abi_single) || defined(__riscv_float_abi_double)
-    addi    t1, sp, 28*8
-#else
-    addi    t1, sp, 15*8
-#endif
-    addi    t2, t1, 4*8
-    vsetvli t3, zero, e8, m8, ta, ma
-    vle8.v  v0, (t2)                                    // Recover v0 ~ v7
-    add     t2, t2, t3
-    vle8.v  v8, (t2)                                    // Recover v8 ~ v15
-    add     t2, t2, t3
-    vle8.v  v16, (t2)                                   // Recover v16 ~ v23
-    add     t2, t2, t3
-    vle8.v  v24, (t2)                                   // Recover v24 ~ v31
-    add     t2, t2, t3
-
-    /* Recover vector CSRs */
-    ld      t2, 0*8(t1)
-    ld      t3, 1*8(t1)
-    ld      t4, 2*8(t1)
-    vsetvl  zero, t4, t3
-    csrw    vstart, t2
-    ld      t4, 3*8(t1)
-    csrw    vcsr, t4
-#endif
 
     /* Recover standard preserved registers.  */
     /* Recover standard registers.  */
 
+_tx_thread_solicited_skip_fp_restore:
     ld      ra,  13*8(sp)                               // Recover RA
     ld      s0,  12*8(sp)                               // Recover s0
     ld      s1,  11*8(sp)                               // Recover s1
@@ -422,18 +331,8 @@ _tx_thread_synch_return:
     ld      s10,  2*8(sp)                               // Recover s10
     ld      s11,  1*8(sp)                               // Recover s11
     ld      t0,  14*8(sp)                               // Recover status register
-#ifdef TX_RISCV_SMODE
-    csrw    sstatus, t0                                 // Store sstatus, enables interrupt
-#else
     csrw    mstatus, t0                                 // Store mstatus, enables interrupt
-#endif
     addi    sp, sp, TX_SOL_FRAME_SIZE                   // Recover stack frame (29*8 data + 8 pad)
-#if defined(__riscv_vector)
-    csrr    t1, vlenb                                   // Get vector register byte length
-    slli    t1, t1, 5                                   // Multiply by 32 (number of vector registers)
-    addi    t1, t1, 4*8                                 // Add vector CSR space: vstart, vtype, vl, vcsr
-    add     sp, sp, t1                                  // Recover vector stack frame
-#endif
     ret                                                 // Return to thread
 
 /* }  */

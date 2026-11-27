@@ -1,13 +1,16 @@
 /***************************************************************************
  * Copyright (c) 2025 10xEngineers
  * Copyright (c) 2026 Eclipse ThreadX contributors
+ * Copyright (c) 2026 Eclipse ThreadX contributors
  *
  * This program and the accompanying materials are made available under the
  * terms of the MIT License which is available at
  * https://opensource.org/licenses/MIT.
  *
  * SPDX-License-Identifier: MIT
+
  **************************************************************************/
+/* Portions of this file were generated with AI assistance. */
 
 // Portions of this file were generated with AI assistance.
 
@@ -30,7 +33,7 @@
 /*                                                                        */
 /*  FUNCTION                                               RELEASE        */
 /*                                                                        */
-/*    _tx_thread_context_save                            RISC-V32/GNU     */
+/*    _tx_thread_context_save                            RISC-V32/GNU SMP     */
 /*                                                           6.4.x        */
 /*  AUTHOR                                                                */
 /*                                                                        */
@@ -79,6 +82,9 @@ _tx_thread_context_save:
     {  */
 
     la      t0, _tx_thread_system_state          // Pickup addr of system state var
+    csrr    t1, mhartid
+    slli    t1, t1, 2
+    add     t0, t0, t1
     lw      t1, 0(t0)                            // Pickup system state
     addi    t1, t1, 1                            // Increment system state
     sw      t1, 0(t0)                            // Store system state
@@ -141,6 +147,9 @@ _tx_thread_skip_fpu_save:
     sw      t0, 30*4(sp)                         // Save it on the stack
 
     la      t1, _tx_thread_current_ptr           // Pickup address of current thread ptr
+    csrr    t0, mhartid
+    slli    t0, t0, 2
+    add     t1, t1, t0
     lw      t2, 0(t1)                            // Pickup current thread pointer
     beqz    t2, _tx_thread_idle_system_save      // If NULL, idle system was interrupted
 
@@ -148,8 +157,11 @@ _tx_thread_skip_fpu_save:
     /* _tx_thread_current_ptr -> tx_thread_stack_ptr =  sp;
     sp = _tx_thread_system_stack_ptr;  */
 
-    sw      sp, 8(t2)                            // Save stack pointer
+    sw      sp, TX_RISCV_TCB_STACK_PTR(t2)                            // Save stack pointer
     la      t0, _tx_thread_system_stack_ptr
+    csrr    t1, mhartid
+    slli    t1, t1, 2
+    add     t0, t0, t1
     lw      sp, 0(t0)                            // Switch to system stack
 
     /* Call the ISR execution exit function if enabled.  */

@@ -1,12 +1,15 @@
 /***************************************************************************
  * Copyright (c) 2025 10xEngineers
+ * Copyright (c) 2026 Eclipse ThreadX contributors
  *
  * This program and the accompanying materials are made available under the
  * terms of the MIT License which is available at
  * https://opensource.org/licenses/MIT.
  *
  * SPDX-License-Identifier: MIT
+
  **************************************************************************/
+/* Portions of this file were generated with AI assistance. */
 
 
 /**************************************************************************/
@@ -30,7 +33,7 @@
 /*                                                                        */
 /*  FUNCTION                                               RELEASE        */
 /*                                                                        */
-/*    _tx_thread_schedule                                RISC-V32/GNU     */
+/*    _tx_thread_schedule                                RISC-V32/GNU SMP     */
 /*                                                           6.4.x        */
 /*  AUTHOR                                                                */
 /*                                                                        */
@@ -65,59 +68,60 @@
 {  */
     .global  _tx_thread_schedule
 _tx_thread_schedule:
+    csrr    t4, mhartid
+    slli    t5, t4, 2
+    la      t0, _tx_thread_execute_ptr
+    add     t0, t0, t5
+    la      a0, _tx_thread_current_ptr
+    add     a0, a0, t5
 
-    /* Enable interrupts.  */
-
-    csrsi   mstatus, 0x08                               // Enable interrupts (MIE bit 3)
-
-    /* Wait for a thread to execute.  */
-    /* do
-    {  */
 _tx_thread_schedule_loop:
-
-    la      t0, _tx_thread_execute_ptr                  // Pickup address of execute ptr
-    lw      t1, 0(t0)                                   // Pickup execute pointer
-    bnez    t1, _tx_thread_ready_to_run                 // If non-NULL, a thread is ready to run
-
-#ifndef TX_NO_WFI
-    wfi                                                 // Wait for interrupt
+    csrci   mstatus, 0x08
+    lw      t1, 0(t0)
+    bnez    t1, _tx_thread_schedule_thread
+#ifdef TX_ENABLE_WFI
+    /* A pending IPI wakes WFI while MIE is clear. Service it afterwards. */
+    wfi
 #endif
-    j       _tx_thread_schedule_loop                    // Check again
+    csrsi   mstatus, 0x08
+    j       _tx_thread_schedule_loop
 
-    /* }
-     while (_tx_thread_execute_ptr == TX_NULL);  */
+_tx_thread_schedule_thread:
+    /* Claim the thread before publishing that it runs on this hart. */
+    addi    t2, t1, TX_THREAD_SMP_LOCK_READY_BIT_OFFSET
+    amoswap.w.aq t3, zero, (t2)
+    beqz    t3, _tx_thread_schedule_retry
 
-_tx_thread_ready_to_run:
+scheduler_found_thread:
+    sw      t1, 0(a0)
+    fence   rw, rw
+    lw      t6, 0(t0)
+    beq     t1, t6, _tx_thread_execute_unchanged
 
-    /* At this point, t1 contains the pointer to the thread to execute.
-       Lockout interrupts.  */
+    /* The execute slot changed while the thread was being claimed. */
+    sw      zero, 0(a0)
+    li      t3, 1
+    amoswap.w.rl zero, t3, (t2)
+_tx_thread_schedule_retry:
+    csrsi   mstatus, 0x08
+    j       _tx_thread_schedule_loop
 
-    csrci   mstatus, 0x08                               // Disable interrupts (MIE bit 3)
-
-    /* Check _tx_thread_execute_ptr again, in case an interrupt occurred
-       between the check and the disable.  */
-
-    lw      t1, 0(t0)                                   // Pickup execute pointer
-    beqz    t1, _tx_thread_schedule_loop                // If NULL, go back to wait loop
-
-    /* Yes! We have a thread to execute.  */
-    /* _tx_thread_current_ptr =  _tx_thread_execute_ptr;  */
-
-    la      t0, _tx_thread_current_ptr                  // Pickup address of current thread
-    sw      t1, 0(t0)                                   // Setup current thread pointer
+_tx_thread_execute_unchanged:
 
     /* Increment the run count for this thread.  */
     /* _tx_thread_current_ptr -> tx_thread_run_count++;  */
 
-    lw      t2, 4(t1)                                   // Pickup run count
+    lw      t2, TX_RISCV_TCB_RUN_COUNT(t1)                                   // Pickup run count
     addi    t2, t2, 1                                   // Increment run count
-    sw      t2, 4(t1)                                   // Store run count
+    sw      t2, TX_RISCV_TCB_RUN_COUNT(t1)                                   // Store run count
 
     /* Setup time-slice values.  */
     /* _tx_timer_time_slice =  _tx_thread_current_ptr -> tx_thread_time_slice;  */
 
-    lw      t2, 24(t1)                                  // Pickup thread time-slice
+    lw      t2, TX_RISCV_TCB_TIME_SLICE(t1)                                  // Pickup thread time-slice
     la      t3, _tx_timer_time_slice                    // Pickup address of time-slice
+    slli    t5, t4, 2
+    add     t3, t3, t5
     sw      t2, 0(t3)                                   // Setup time-slice
 
     /* Call the thread execution enter function if enabled.  */
@@ -129,7 +133,12 @@ _tx_thread_ready_to_run:
     /* Switch to the thread's stack.  */
     /* sp =  _tx_thread_current_ptr -> tx_thread_stack_ptr;  */
 
-    lw      sp, 8(t1)                                   // Switch to thread stack
+    la      t0, _tx_thread_current_ptr
+    csrr    t1, mhartid
+    slli    t1, t1, 2
+    add     t0, t0, t1
+    lw      t1, 0(t0)
+    lw      sp, TX_RISCV_TCB_STACK_PTR(t1)                                   // Switch to thread stack
 
     /* Determine the type of stack frame.  */
     /* if (*sp)

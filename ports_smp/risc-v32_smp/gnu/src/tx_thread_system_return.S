@@ -1,12 +1,15 @@
 /***************************************************************************
  * Copyright (c) 2025 10xEngineers
+ * Copyright (c) 2026 Eclipse ThreadX contributors
  *
  * This program and the accompanying materials are made available under the
  * terms of the MIT License which is available at
  * https://opensource.org/licenses/MIT.
  *
  * SPDX-License-Identifier: MIT
+
  **************************************************************************/
+/* Portions of this file were generated with AI assistance. */
 
 
 /**************************************************************************/
@@ -29,7 +32,7 @@
 /*                                                                        */
 /*  FUNCTION                                               RELEASE        */
 /*                                                                        */
-/*    _tx_thread_system_return                           RISC-V32/GNU     */
+/*    _tx_thread_system_return                           RISC-V32/GNU SMP     */
 /*                                                           6.4.x        */
 /*  AUTHOR                                                                */
 /*                                                                        */
@@ -120,40 +123,40 @@ _tx_thread_system_return_skip_fp:
     call    _tx_execution_thread_exit                   // Call the thread execution exit function
 #endif
 
-    la      t0, _tx_thread_current_ptr                  // Pickup address of pointer
-    lw      t1, 0(t0)                                   // Pickup current thread pointer
-    la      t2, _tx_thread_system_stack_ptr             // Pickup stack pointer address
+    csrr    t5, mhartid
+    slli    t6, t5, 2
+    la      t0, _tx_thread_current_ptr
+    add     t0, t0, t6
+    lw      t1, 0(t0)
+    sw      sp, TX_RISCV_TCB_STACK_PTR(t1)
 
-    /* Save current stack and switch to system stack.  */
-    /* _tx_thread_current_ptr -> tx_thread_stack_ptr =  SP;
-    SP = _tx_thread_system_stack_ptr;  */
+    la      t2, _tx_thread_system_stack_ptr
+    add     t2, t2, t6
+    lw      sp, 0(t2)
 
-    sw      sp, 8(t1)                                   // Save stack pointer
-    lw      sp, 0(t2)                                   // Switch to system stack
+    slli    t6, t5, 2
+    la      t4, _tx_timer_time_slice
+    add     t4, t4, t6
+    lw      t3, 0(t4)
+    beqz    t3, _tx_thread_dont_save_ts
+    sw      t3, TX_RISCV_TCB_TIME_SLICE(t1)
+    sw      zero, 0(t4)
 
-    /* Determine if the time-slice is active.  */
-    /* if (_tx_timer_time_slice)
-    {  */
-
-    la      t4, _tx_timer_time_slice                    // Pickup time slice variable addr
-    lw      t3, 0(t4)                                   // Pickup time slice value
-    la      t2, _tx_thread_schedule                     // Pickup address of scheduling loop
-    beqz    t3, _tx_thread_dont_save_ts                 // If no time-slice, don't save it
-
-        /* Save time-slice for the thread and clear the current time-slice.  */
-        /* _tx_thread_current_ptr -> tx_thread_time_slice =  _tx_timer_time_slice;
-        _tx_timer_time_slice =  0;  */
-
-    sw      t3, 24(t1)                                  // Save current time-slice for thread
-    sw      zero, 0(t4)                                 // Clear time-slice variable
-
-    /* }  */
 _tx_thread_dont_save_ts:
+    /* Publish the saved context before another hart can claim the thread. */
+    sw      zero, 0(t0)
+    addi    t3, t1, TX_THREAD_SMP_LOCK_READY_BIT_OFFSET
+    li      t4, 1
+    amoswap.w.rl zero, t4, (t3)
 
-    /* Clear the current thread pointer.  */
-    /* _tx_thread_current_ptr =  TX_NULL;  */
+    /* The kernel enters system return with SMP protection held. */
+    la      t3, _tx_thread_preempt_disable
+    sw      zero, 0(t3)
+    la      t3, _tx_thread_smp_protection
+    sw      zero, TX_RISCV_SMP_PROTECT_COUNT(t3)
+    li      t4, -1
+    sw      t4, TX_RISCV_SMP_PROTECT_CORE(t3)
+    amoswap.w.rl zero, zero, (t3)
+    j       _tx_thread_schedule
 
-    sw      x0, 0(t0)                                   // Clear current thread pointer
-    jr      t2                                          // Return to thread scheduler
-
-/* }  */
+/* } */
