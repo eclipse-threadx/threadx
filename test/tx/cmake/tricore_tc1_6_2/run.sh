@@ -38,16 +38,27 @@ function validate() {
     help
 }
 
+# COVERAGE=1 builds the coverage variant (TX_TRICORE_COVERAGE) into
+# build/coverage/<configuration>.
+if [ "${COVERAGE:-0}" == "1" ]; then
+    build_root=build/coverage
+    coverage_option=-DTX_TRICORE_COVERAGE=ON
+else
+    build_root=build
+    coverage_option=-DTX_TRICORE_COVERAGE=OFF
+fi
+
 function generate() {
     local build=$1
-    cmake -B"build/${build}" -GNinja \
+    cmake -B"${build_root}/${build}" -GNinja \
         -DCMAKE_TOOLCHAIN_FILE="${REPO_ROOT}/cmake/tricore_tc1_6_2.cmake" \
         -DCMAKE_BUILD_TYPE="${build}" \
+        ${coverage_option} \
         .
 }
 
 function build() {
-    cmake --build "build/$1"
+    cmake --build "${build_root}/$1"
 }
 
 # Determine repo root and script directory

@@ -69,6 +69,15 @@ goto args
 rem A failing configuration does not stop the ones after it. The status is
 rem accumulated and returned.
 :run
+rem COVERAGE=1 builds the coverage variant (TX_TRICORE_COVERAGE) into
+rem build\coverage\<configuration>.
+if "%COVERAGE%"=="1" (
+    set "BUILD_ROOT=build/coverage"
+    set "COVERAGE_OPTION=-DTX_TRICORE_COVERAGE=ON"
+) else (
+    set "BUILD_ROOT=build"
+    set "COVERAGE_OPTION=-DTX_TRICORE_COVERAGE=OFF"
+)
 set "BUILD_STATUS=0"
 for %%B in (%BUILDS%) do (
     echo Building %%B
@@ -89,12 +98,13 @@ for %%C in (%CONFIGS%) do if "%~1"=="%%C" exit /b 0
 exit /b 1
 
 :generate
-cmake -B"build/%~1" -GNinja ^
+cmake -B"%BUILD_ROOT%/%~1" -GNinja ^
     -DCMAKE_TOOLCHAIN_FILE="%REPO_ROOT%/cmake/tricore_tc1_6_2.cmake" ^
     -DCMAKE_BUILD_TYPE="%~1" ^
+    %COVERAGE_OPTION% ^
     .
 exit /b %ERRORLEVEL%
 
 :build
-cmake --build "build/%~1"
+cmake --build "%BUILD_ROOT%/%~1"
 exit /b %ERRORLEVEL%

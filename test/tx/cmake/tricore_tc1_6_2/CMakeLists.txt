@@ -27,7 +27,9 @@ set(BUILD_CONFIGURATIONS default_build disable_notify_callbacks_build
                          trace_build misra_build misra_trace_build
                          disable_inline_build port_use_ccpn_build
                          timer_process_in_isr_build not_interruptable_build
-                         execution_profile_build low_power_build)
+                         execution_profile_build low_power_build
+                         low_power_wait_build
+                         release_build minsizerel_build)
 set(CMAKE_CONFIGURATION_TYPES
     ${BUILD_CONFIGURATIONS}
     CACHE STRING "list of supported configuration types" FORCE)
@@ -61,9 +63,24 @@ set(timer_process_in_isr_build -DTX_QUEUE_MESSAGE_MAX_SIZE=32 -DTX_TIMER_PROCESS
 set(not_interruptable_build -DTX_QUEUE_MESSAGE_MAX_SIZE=32 -DTX_NOT_INTERRUPTABLE)
 set(execution_profile_build -DTX_QUEUE_MESSAGE_MAX_SIZE=32 -DTX_EXECUTION_PROFILE_ENABLE)
 set(low_power_build -DTX_QUEUE_MESSAGE_MAX_SIZE=32 -DTX_LOW_POWER)
+# The low-power callback waits for the next interrupt.
+set(low_power_wait_build -DTX_QUEUE_MESSAGE_MAX_SIZE=32 -DTX_LOW_POWER
+    "-DTX_LOW_POWER_USER_ENTER=__asm__ volatile (\"wait\")")
+
+# The configurations with the optimisation of the Release and MinSizeRel build
+# types of the toolchain file. All other configurations compile with -O0.
+set(release_build -DTX_QUEUE_MESSAGE_MAX_SIZE=32)
+set(minsizerel_build -DTX_QUEUE_MESSAGE_MAX_SIZE=32)
+if(CMAKE_BUILD_TYPE STREQUAL "release_build")
+    separate_arguments(REGRESSION_OPTIMIZATION UNIX_COMMAND "${CMAKE_C_FLAGS_RELEASE}")
+elseif(CMAKE_BUILD_TYPE STREQUAL "minsizerel_build")
+    separate_arguments(REGRESSION_OPTIMIZATION UNIX_COMMAND "${CMAKE_C_FLAGS_MINSIZEREL}")
+else()
+    set(REGRESSION_OPTIMIZATION -O0)
+endif()
 
 add_compile_options(
-    -O0
+    ${REGRESSION_OPTIMIZATION}
     -g3
     -fdiagnostics-color
     -DTX_REGRESSION_TEST
@@ -71,6 +88,19 @@ add_compile_options(
     -DEXTERNAL_EXIT
     ${${CMAKE_BUILD_TYPE}}
 )
+
+# Coverage of the kernel, the port and the utilities. These are instrumented
+# with --coverage; the test sources and the BSP are not. bsp/tx_gcov.c
+# provides the gcov runtime that the AURIX GCC lacks. The counters remain in
+# RAM; a debugger saves the RAM after the run, and the .gcda files are
+# written from it on the host. See README.md.
+option(TX_TRICORE_COVERAGE "Instrument the ThreadX library for gcov coverage" OFF)
+if(TX_TRICORE_COVERAGE)
+    # The instrumented functions have larger stack frames. With the default of
+    # 1024 bytes, the system timer thread overflows its stack into its own
+    # control block.
+    add_compile_options(-DTX_TIMER_THREAD_STACK_SIZE=4096)
+endif()
 
 add_subdirectory(${CMAKE_CURRENT_LIST_DIR}/../../../.. threadx)
 add_subdirectory(bsp)
@@ -88,6 +118,18 @@ target_compile_options(
 if("-DTX_EXECUTION_PROFILE_ENABLE" IN_LIST ${CMAKE_BUILD_TYPE})
     target_include_directories(threadx PUBLIC
         ${CMAKE_CURRENT_LIST_DIR}/../../../../utility/execution_profile_kit)
+endif()
+
+if(TX_TRICORE_COVERAGE)
+    # Per source file, so that TX_TRICORE_COVERAGE_SKIP, a regular expression,
+    # can leave sources out. -fno-profile-arcs cannot undo --coverage.
+    get_target_property(_tx_sources threadx SOURCES)
+    list(FILTER _tx_sources INCLUDE REGEX "\\.c$")
+    if(TX_TRICORE_COVERAGE_SKIP)
+        list(FILTER _tx_sources EXCLUDE REGEX "${TX_TRICORE_COVERAGE_SKIP}")
+    endif()
+    set_source_files_properties(${_tx_sources} TARGET_DIRECTORY threadx
+        PROPERTIES COMPILE_OPTIONS --coverage)
 endif()
 
 # With TX_NOT_INTERRUPTABLE, the cleanup functions of the common sources do

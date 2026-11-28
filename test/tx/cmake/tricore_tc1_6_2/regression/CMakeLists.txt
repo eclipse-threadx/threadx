@@ -44,6 +44,10 @@ if("-DTX_LOW_POWER" IN_LIST ${CMAKE_BUILD_TYPE})
     list(APPEND utility_sources ${UTILITY_DIR}/low_power/tx_low_power.c)
 endif()
 
+if(TX_TRICORE_COVERAGE AND utility_sources)
+    set_source_files_properties(${utility_sources} PROPERTIES COMPILE_OPTIONS --coverage)
+endif()
+
 add_executable(regression
     ${TESTCONTROL_SOURCE}
     ${regression_test_cases}
@@ -59,6 +63,9 @@ target_link_options(regression PRIVATE
     "SHELL:-T ${BSP_DIR}/regression.ld"
     -Wl,-Map=${CMAKE_CURRENT_BINARY_DIR}/regression.map)
 set_target_properties(regression PROPERTIES SUFFIX ".elf")
+if(TX_TRICORE_COVERAGE)
+    target_link_options(regression PRIVATE --coverage)
+endif()
 
 add_custom_command(TARGET regression POST_BUILD
     COMMAND ${OBJCOPY} -O ihex

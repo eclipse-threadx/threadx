@@ -208,11 +208,15 @@ static VOID __attribute__( ( noinline ) ) _tx_ts_handler(UINT call_depth)
             _tx_thread_current_ptr = next_thread;
             break;
         }
-#ifdef TX_LOW_POWER
-        tx_low_power_enter();
-        tx_low_power_exit();
-#endif
         _enable();
+#ifdef TX_LOW_POWER
+        /* Interrupts are enabled, so a wake interrupt can end the low-power
+           mode. If none has called tx_low_power_exit, the call below does.  */
+        tx_low_power_enter();
+        _disable();
+        tx_low_power_exit();
+        _enable();
+#endif
         _nop();
     }
 

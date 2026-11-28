@@ -143,20 +143,61 @@ STM0 (TX_TRACE_TIME_SOURCE in tx_port.h).
 
 9.  Execution Profile and Low Power
 
-For TX_EXECUTION_PROFILE_ENABLE and TX_LOW_POWER the port implements only the
-callouts. The regression tests show only that the callouts do not disturb
-the kernel. TX_LOW_POWER_TIMER_SETUP, TX_LOW_POWER_TICKLESS and
-TX_LOW_POWER_USER_* are not defined.
+For TX_EXECUTION_PROFILE_ENABLE the port implements only the callouts.
+
+With TX_LOW_POWER, the idle loop calls tx_low_power_enter with interrupts
+enabled, so TX_LOW_POWER_USER_ENTER can wait for an interrupt, for example
+with WAIT. _tx_timer_interrupt calls tx_low_power_exit; any other wake
+interrupt shall call it with interrupts disabled. Otherwise the idle loop
+calls it after TX_LOW_POWER_USER_ENTER returns. TX_LOW_POWER_USER_ENTER
+shall not wait if _tx_thread_execute_ptr is not TX_NULL. The port defines
+none of the TX_LOW_POWER_* macros.
 
 
 10. Improving Performance
 
-The build scripts and cmake/tricore_tc1_6_2.cmake compile with -O0 -g3 for
-debugging. The regression test also passes with -O2. TX_DISABLE_ERROR_CHECKING
+The example build scripts compile with -O0 -g3 for debugging.
+cmake/tricore_tc1_6_2.cmake compiles with -O0 -g3 for the build type Debug,
+-O2 for Release, -O2 -g3 for RelWithDebInfo and -Os for MinSizeRel. The
+regression test passes with -O0, -O2 and -Os. TX_DISABLE_ERROR_CHECKING
 removes the ThreadX API error checking.
 
 
-11. Revision History
+11. Validation
+
+The ThreadX regression test runs on the TC375 Lite Kit in every
+configuration of test/tx/cmake/tricore_tc1_6_2 (see its README.md). The
+coverage build of the test measures the line and branch coverage of the
+common sources, the port and the utilities.
+
+The tests do not execute the following code of the port:
+
+  - The loop at the end of _tx_thread_schedule. The system call
+    TX_PORT_TRICORE_SYSCALL_ID_SCHEDULE returns to the first thread, never
+    to _tx_thread_schedule. The loop only stops the CPU if it returns.
+
+  - The default case of _tx_thread_syscall_handler and the weak default of
+    tx_port_tricore_syscall_hook. ThreadX issues only the system call
+    TX_PORT_TRICORE_SYSCALL_ID_SCHEDULE; another number is an application
+    error unless the application provides the hook (section 5). The weak
+    default stops the CPU and does not return.
+
+  - The branch of _tx_thread_stack_build for a free context list without
+    two CSAs, and its loop. The branch is reached only if the CSA area is
+    too small (section 6). The two SVLCX instructions then raise FCU or FCD,
+    whose trap handler stops the CPU. The loop is reached only if an FCD
+    handler returns.
+
+  - _tx_thread_context_save and _tx_thread_context_restore. Both functions
+    are empty and exist for interrupt handlers written for other ports
+    (section 7); nothing in the port calls them.
+
+With TX_PORT_USE_CCPN, gcov counts the branches of each inlined copy of
+__disable_interrupts in tx_port.h separately. Each outcome of the CCPN
+comparison is taken in at least one copy, but not in every copy.
+
+
+12. Revision History
 
 For generic code revision information, refer to readme_threadx_generic.txt.
 The following details the revision information of this port:

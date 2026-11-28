@@ -49,27 +49,37 @@ run.bat build all
 The configurations are those of `test/tx/cmake/CMakeLists.txt`:
 `default_build`, `disable_notify_callbacks_build`, `stack_checking_build`,
 `stack_checking_rand_fill_build`, `trace_build`, `misra_build` and
-`misra_trace_build`. Six more configurations each set one option that has
+`misra_trace_build`. Seven more configurations each set an option that has
 code of its own in the port: `disable_inline_build` (`TX_DISABLE_INLINE`),
 `port_use_ccpn_build` (`TX_PORT_USE_CCPN`), `timer_process_in_isr_build`
 (`TX_TIMER_PROCESS_IN_ISR`), `not_interruptable_build`
 (`TX_NOT_INTERRUPTABLE`), `execution_profile_build`
-(`TX_EXECUTION_PROFILE_ENABLE`, with `utility/execution_profile_kit`) and
-`low_power_build` (`TX_LOW_POWER`, with `utility/low_power`). Each one
+(`TX_EXECUTION_PROFILE_ENABLE`, with `utility/execution_profile_kit`),
+`low_power_build` (`TX_LOW_POWER`, with `utility/low_power`) and
+`low_power_wait_build` (`TX_LOW_POWER` with a `TX_LOW_POWER_USER_ENTER`
+that executes `wait`). Each one
 builds into `build/<configuration>/regression/`:
 `regression.elf`, `regression.map` and `regression.hex`.
 
-For `TX_EXECUTION_PROFILE_ENABLE` and `TX_LOW_POWER`, the port implements only
-the callouts, and the regression test does not test their function. In
+`release_build` and `minsizerel_build` set no option. They compile with the
+flags of the build types Release (`-O2`) and MinSizeRel (`-Os`) of
+`cmake/tricore_tc1_6_2.cmake`; all other configurations compile with `-O0`.
+
+For `TX_EXECUTION_PROFILE_ENABLE`, the port implements only the callouts,
+and the regression test does not test their function. In
 `execution_profile_build`, the scheduler calls `_tx_execution_thread_enter()`
 and `_tx_execution_thread_exit()`, and the timer interrupt calls
 `_tx_execution_isr_enter()` and `_tx_execution_isr_exit()`. No test reads
-the measured times. In `low_power_build`, the idle loop of the scheduler calls
-`tx_low_power_enter()` and `tx_low_power_exit()`. The build defines none of
-the `TX_LOW_POWER_TIMER_SETUP`, `TX_LOW_POWER_TICKLESS` and
-`TX_LOW_POWER_USER_*` macros, so the CPU does not enter a low-power mode and
-no timer ticks are adjusted. Both configurations show only that the callouts
-do not disturb the kernel.
+the measured times.
+
+With `TX_LOW_POWER`, the idle loop of the scheduler calls
+`tx_low_power_enter()` with interrupts enabled, and the timer interrupt
+calls `tx_low_power_exit()` before it counts the tick. `low_power_build`
+defines none of the `TX_LOW_POWER_*` macros, so the CPU does not wait and no
+timer ticks are adjusted. In `low_power_wait_build`, the CPU waits in
+`TX_LOW_POWER_USER_ENTER` until the next interrupt, and the timer interrupt
+ends the wait. Neither configuration defines `TX_LOW_POWER_TIMER_SETUP`, so
+the timer keeps its period of one tick during the wait.
 
 ## Board support
 
@@ -121,3 +131,38 @@ ends with:
 
 `test_control_return()` prints `Running Queue Max Message Size Test (32)`
 after every test. The line belongs to the test control, not to a failure.
+
+## Coverage
+
+`COVERAGE=1 ./run.sh build all` (on Windows `set COVERAGE=1` before
+`run.bat`) builds every configuration with `TX_TRICORE_COVERAGE` into
+`build/coverage/<configuration>/`. The ThreadX library and the utility
+sources are compiled with `--coverage`, the test sources and the BSP are not.
+`TX_TRICORE_COVERAGE_SKIP`, a regular expression, leaves library sources out.
+The instrumented system timer thread needs a stack of 4096 bytes
+(`TX_TIMER_THREAD_STACK_SIZE`).
+
+The `libgcov.a` of the AURIX GCC does not support a target without a file
+system. `bsp/tx_gcov.c` replaces `__gcov_init`, `__gcov_merge_add` and
+`__gcov_exit`; it only records the `gcov_info` records in `tx_gcov_info`, and
+the counters stay in DSPR0. A run is evaluated with a debugger:
+
+1. Run `regression.elf` to a breakpoint on `external_exit`.
+   `test_control_failed_tests` and `test_control_system_errors` shall be 0.
+2. Save DSPR0, for example with TRACE32:
+   `Data.SAVE.Binary dspr0.bin D:0x70000000++0x3BFFF`.
+3. Write the `.gcda` files from the dump and the ELF file with a host tool
+   that reads the `tx_gcov_count` records of `tx_gcov_info` (GCC 11 layout).
+4. Report with gcovr and `--gcov-executable tricore-elf-gcov`; the host gcov
+   cannot read the notes of GCC 11.3:
+
+   ```bash
+   gcovr --root ../../../.. build/coverage/default_build \
+         --gcov-executable tricore-elf-gcov \
+         --filter 'common/src/' --filter 'ports/tricore_tc1_6_2/' --filter 'utility/' \
+         --gcov-ignore-parse-errors=negative_hits.warn \
+         --html-details build/coverage/report/coverage.html
+   ```
+
+The counters are not updated atomically. An interrupt between the read and
+the write of a counter loses a count, so gcovr can warn about negative counts.

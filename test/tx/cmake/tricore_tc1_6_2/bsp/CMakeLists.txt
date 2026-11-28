@@ -26,4 +26,8 @@ add_library(aurix_lite_kit_v2_bsp
     ${BSP_DIR}/main.c
     ${BSP_DIR}/tx_initialize_low_level.c
 )
+# The gcov runtime of the coverage build.
+if(TX_TRICORE_COVERAGE)
+    target_sources(aurix_lite_kit_v2_bsp PRIVATE ${BSP_DIR}/tx_gcov.c)
+endif()
 target_link_libraries(aurix_lite_kit_v2_bsp PUBLIC azrtos::threadx)
