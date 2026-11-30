@@ -488,7 +488,7 @@ void    tx_application_define(void *first_unused_memory)
 {
 
 UCHAR       *pointer;
-#if !defined(TX_DISABLE_NOTIFY_CALLBACKS) && !defined(TX_SAFETY_CRITICAL_EXCEPTION_ENABLE)
+#if !defined(TX_DISABLE_NOTIFY_CALLBACKS) && !defined(TX_SAFETY_CRITICAL)
 VOID        (*temp_mutex_release)(TX_THREAD *thread_ptr);
 #endif
 TX_THREAD   *temp_thread;
@@ -609,7 +609,7 @@ TX_THREAD   *thread_ptr;
     init_test_thread.tx_thread_ready_previous =                     &init_test_thread;
     _tx_thread_time_slice();
     _tx_thread_current_ptr =  TX_NULL;
-#if !defined(TX_DISABLE_NOTIFY_CALLBACKS) && !defined(TX_SAFETY_CRITICAL_EXCEPTION_ENABLE)
+#if !defined(TX_DISABLE_NOTIFY_CALLBACKS) && !defined(TX_SAFETY_CRITICAL)
     /* Test to make sure _tx_thread_shell_entry can handle a NULL mutex release function pointer.  */
     temp_mutex_release =  _tx_thread_mutex_release;
     temp_thread =         _tx_thread_execute_ptr;

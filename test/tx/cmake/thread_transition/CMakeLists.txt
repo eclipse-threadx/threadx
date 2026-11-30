@@ -64,16 +64,14 @@ if(MSVC)
   set(transition_undefine_options /UTX_ENABLE_EVENT_TRACE
                                   /UTX_ENABLE_EVENT_LOG
                                   /UTX_SAFETY_CRITICAL
-                                  /UTX_SAFETY_CRITICAL_BUILD_CHECK
-                                  /UTX_SAFETY_CRITICAL_EXCEPTION_ENABLE)
+                                  /UTX_SAFETY_CRITICAL_BUILD_CHECK)
 else()
   set(transition_kernel_compile_options
       "-include;${SOURCE_DIR}/threadx_thread_transition_host_test_port.h")
   set(transition_undefine_options -UTX_ENABLE_EVENT_TRACE
                                   -UTX_ENABLE_EVENT_LOG
                                   -UTX_SAFETY_CRITICAL
-                                  -UTX_SAFETY_CRITICAL_BUILD_CHECK
-                                  -UTX_SAFETY_CRITICAL_EXCEPTION_ENABLE)
+                                  -UTX_SAFETY_CRITICAL_BUILD_CHECK)
 endif()
 
 set_source_files_properties(

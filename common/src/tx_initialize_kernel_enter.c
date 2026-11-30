@@ -8,6 +8,7 @@
  *
  * SPDX-License-Identifier: MIT
  **************************************************************************/
+// Portions of this file were generated with AI assistance.
 
 
 /**************************************************************************/
@@ -147,7 +148,7 @@ VOID  _tx_initialize_kernel_enter(VOID)
     /* Enter the scheduling loop to start executing threads!  */
     _tx_thread_schedule();
 
-#if defined(TX_SAFETY_CRITICAL) || defined(TX_SAFETY_CRITICAL_EXCEPTION_ENABLE)
+#ifdef TX_SAFETY_CRITICAL
 
     /* If we ever get here, raise safety critical exception.  */
     TX_SAFETY_CRITICAL_EXCEPTION(__FILE__, __LINE__, 0);

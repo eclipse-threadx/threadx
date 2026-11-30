@@ -221,7 +221,7 @@ CHAR    *pointer;
         test_control_return(1);
     }
 
-#if !defined(TX_TIMER_PROCESS_IN_ISR) && !defined(TX_SAFETY_CRITICAL_EXCEPTION_ENABLE)
+#if !defined(TX_TIMER_PROCESS_IN_ISR) && !defined(TX_SAFETY_CRITICAL)
 
     /* Call the timer thread entry function with a bad ID to test another path.  */
     _tx_timer_thread_entry(0);
