@@ -114,6 +114,11 @@ if(NOT ("TX_MISRA_ENABLE" IN_LIST ${CMAKE_BUILD_TYPE}))
   add_subdirectory(module_manager)
 endif()
 
+# The safety-critical tests build both kernels' configurations independently.
+if(THREADX_ARCH STREQUAL "linux" AND CMAKE_BUILD_TYPE STREQUAL "default_build_coverage")
+  add_subdirectory(safety_critical)
+endif()
+
 # Coverage
 #
 # The gate here used to be the build type alone, and only one of the five
