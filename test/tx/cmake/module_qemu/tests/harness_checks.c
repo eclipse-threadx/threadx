@@ -42,13 +42,19 @@ const ULONG secure_stack_status = (ULONG) TX_SUCCESS;
     harness_expect("module object allocation", MODULE_SHARED[MODULE_OUT_OBJECT_STATUS], (ULONG) TX_SUCCESS);
     harness_expect("module object creation and queue send", MODULE_SHARED[MODULE_OUT_CREATE_STATUS], (ULONG) TX_SUCCESS);
     harness_expect("module worker received the message", MODULE_SHARED[MODULE_OUT_QUEUE_VALUE], MODULE_QUEUE_MESSAGE);
-    harness_expect("module worker ran once", MODULE_SHARED[MODULE_OUT_WORKER_RUNS], 1UL);
+    harness_expect("module worker ran before and after reset", MODULE_SHARED[MODULE_OUT_WORKER_RUNS], 2UL);
     harness_expect("module semaphore get", MODULE_SHARED[MODULE_OUT_SEMAPHORE_STATUS], (ULONG) TX_SUCCESS);
     harness_expect("module sleep lasted its ticks",
                    (ULONG) (MODULE_SHARED[MODULE_OUT_SLEEP_TICKS] >= EXPECTED_SLEEP_TICKS), (ULONG) TX_TRUE);
 #ifdef MODULE_QEMU_CORTEX_M55
     harness_expect("module secure stack allocation", MODULE_SHARED[MODULE_OUT_SECURE_ALLOC], secure_stack_status);
     harness_expect("module secure stack free", MODULE_SHARED[MODULE_OUT_SECURE_FREE], secure_stack_status);
+#endif
+#ifdef TX_ENABLE_POINTER_CONTEXT
+    harness_expect("module pointer services status", MODULE_SHARED[MODULE_OUT_POINTER_STATUS], TX_SUCCESS);
+    harness_expect("module pointer thread ran before and after reset", MODULE_SHARED[MODULE_OUT_POINTER_THREADS], 2UL);
+    harness_expect("module pointer timer callback", MODULE_SHARED[MODULE_OUT_POINTER_TIMERS], 1UL);
+    harness_expect("module legacy timer callback", MODULE_SHARED[MODULE_OUT_LEGACY_TIMERS], 1UL);
 #endif
 }
 

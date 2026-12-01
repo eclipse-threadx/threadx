@@ -24,6 +24,8 @@ set(CMAKE_C_STANDARD 99)
 set(CMAKE_C_STANDARD_REQUIRED ON)
 set(CMAKE_C_EXTENSIONS OFF)
 
+option(TX_ENABLE_POINTER_CONTEXT "Exercise the pointer context APIs" OFF)
+
 # Set build configurations
 set(BUILD_CONFIGURATIONS default_build_coverage disable_notify_callbacks_build
                          stack_checking_build stack_checking_rand_fill_build trace_build
@@ -92,6 +94,9 @@ endif()
 enable_testing()
 
 add_subdirectory(${CMAKE_CURRENT_LIST_DIR}/../../.. threadx)
+if(TX_ENABLE_POINTER_CONTEXT)
+  target_compile_definitions(threadx PUBLIC TX_ENABLE_POINTER_CONTEXT)
+endif()
 add_subdirectory(regression)
 add_subdirectory(samples)
 
@@ -120,6 +125,11 @@ endif()
 # skip them.
 if(NOT MSVC AND NOT ("TX_MISRA_ENABLE" IN_LIST ${CMAKE_BUILD_TYPE}))
   add_subdirectory(module_manager)
+endif()
+
+# The safety-critical tests build both kernels' configurations independently.
+if(THREADX_ARCH STREQUAL "linux" AND CMAKE_BUILD_TYPE STREQUAL "default_build_coverage")
+  add_subdirectory(safety_critical)
 endif()
 
 # Coverage

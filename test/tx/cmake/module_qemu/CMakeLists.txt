@@ -49,6 +49,7 @@ set(MODULE_QEMU_PORT "cortex_m3" CACHE STRING "Cortex-M module port to build and
 set_property(CACHE MODULE_QEMU_PORT PROPERTY STRINGS cortex_m3 cortex_m4 cortex_m55)
 option(MODULE_QEMU_M55_DUAL_STATE "Run the Cortex-M55 Module Manager in the Non-secure state" OFF)
 option(MODULE_QEMU_TIMER_IN_ISR "Process timer expirations in the interrupt handler" OFF)
+option(MODULE_QEMU_POINTER_CONTEXT "Exercise the pointer-context module APIs" OFF)
 
 if(MODULE_QEMU_TIMER_IN_ISR)
     add_compile_definitions(TX_TIMER_PROCESS_IN_ISR)
@@ -102,6 +103,10 @@ message(STATUS "Module port: ${MODULE_QEMU_PORT}, QEMU machine: ${QEMU_MACHINE}"
 
 add_compile_options(${PORT_CPU_FLAGS} -g -O0 -ffunction-sections -fdata-sections)
 add_link_options(${PORT_CPU_FLAGS})
+
+if(MODULE_QEMU_POINTER_CONTEXT)
+    add_compile_definitions(TX_ENABLE_POINTER_CONTEXT)
+endif()
 
 # ---------------------------------------------------------------------------
 # The kernel and the Module Manager, built with the module port's headers.
