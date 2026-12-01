@@ -24,6 +24,8 @@ set(CMAKE_C_STANDARD 99)
 set(CMAKE_C_STANDARD_REQUIRED ON)
 set(CMAKE_C_EXTENSIONS OFF)
 
+option(TX_ENABLE_POINTER_CONTEXT "Exercise the pointer context APIs" OFF)
+
 # Set build configurations
 set(BUILD_CONFIGURATIONS default_build_coverage disable_notify_callbacks_build
                          stack_checking_build stack_checking_rand_fill_build trace_build
@@ -43,7 +45,7 @@ endif()
 
 message(STATUS "Build type: ${CMAKE_BUILD_TYPE}")
 message(STATUS "Using toolchain file: ${CMAKE_TOOLCHAIN_FILE}.")
-set(default_build_coverage TX_QUEUE_MESSAGE_MAX_SIZE=32)
+set(default_build_coverage TX_QUEUE_MESSAGE_MAX_SIZE=32 TX_MUTEX_INHERIT_CHAIN_MAX=2)
 set(disable_notify_callbacks_build TX_QUEUE_MESSAGE_MAX_SIZE=32 TX_DISABLE_NOTIFY_CALLBACKS)
 set(stack_checking_build TX_QUEUE_MESSAGE_MAX_SIZE=32 TX_ENABLE_STACK_CHECKING)
 set(stack_checking_rand_fill_build TX_QUEUE_MESSAGE_MAX_SIZE=32 TX_ENABLE_STACK_CHECKING TX_ENABLE_RANDOM_NUMBER_STACK_FILLING)
@@ -92,6 +94,9 @@ endif()
 enable_testing()
 
 add_subdirectory(${CMAKE_CURRENT_LIST_DIR}/../../.. threadx)
+if(TX_ENABLE_POINTER_CONTEXT)
+  target_compile_definitions(threadx PUBLIC TX_ENABLE_POINTER_CONTEXT)
+endif()
 add_subdirectory(regression)
 add_subdirectory(samples)
 
@@ -120,6 +125,11 @@ endif()
 # skip them.
 if(NOT MSVC AND NOT ("TX_MISRA_ENABLE" IN_LIST ${CMAKE_BUILD_TYPE}))
   add_subdirectory(module_manager)
+endif()
+
+# The safety-critical tests build both kernels' configurations independently.
+if(THREADX_ARCH STREQUAL "linux" AND CMAKE_BUILD_TYPE STREQUAL "default_build_coverage")
+  add_subdirectory(safety_critical)
 endif()
 
 # Coverage

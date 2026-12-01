@@ -13,6 +13,8 @@ set(CMAKE_C_STANDARD_REQUIRED ON)
 set(CMAKE_C_EXTENSIONS OFF)
 
 # Set build configurations
+option(TX_ENABLE_POINTER_CONTEXT "Exercise the pointer context APIs" OFF)
+
 set(BUILD_CONFIGURATIONS default_build_coverage disable_notify_callbacks_build
                          stack_checking_build stack_checking_rand_fill_build
                          trace_build)
@@ -31,7 +33,7 @@ endif()
 
 message(STATUS "Build type: ${CMAKE_BUILD_TYPE}")
 message(STATUS "Using toolchain file: ${CMAKE_TOOLCHAIN_FILE}.")
-set(default_build_coverage TX_QUEUE_MESSAGE_MAX_SIZE=32)
+set(default_build_coverage TX_QUEUE_MESSAGE_MAX_SIZE=32 TX_MUTEX_INHERIT_CHAIN_MAX=2)
 set(disable_notify_callbacks_build TX_QUEUE_MESSAGE_MAX_SIZE=32 TX_DISABLE_NOTIFY_CALLBACKS)
 set(stack_checking_build TX_QUEUE_MESSAGE_MAX_SIZE=32 TX_ENABLE_STACK_CHECKING)
 set(stack_checking_rand_fill_build TX_QUEUE_MESSAGE_MAX_SIZE=32 TX_ENABLE_STACK_CHECKING TX_ENABLE_RANDOM_NUMBER_STACK_FILLING)
@@ -60,6 +62,9 @@ endif()
 enable_testing()
 
 add_subdirectory(threadx_smp)
+if(TX_ENABLE_POINTER_CONTEXT)
+  target_compile_definitions(threadx_smp PUBLIC TX_ENABLE_POINTER_CONTEXT)
+endif()
 add_subdirectory(regression)
 add_subdirectory(samples)
 
