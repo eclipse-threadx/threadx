@@ -148,21 +148,43 @@ jobs:
         run_dir="$(mktemp -d)"
         trap 'rm -rf "$run_dir"' EXIT
 
+        fail_demo() {
+          echo "::error::$1"
+          echo "Simulator output"
+          cat "$run_dir/run.log"
+          if [ -f "$run_dir/uart.log" ]; then
+            echo "UART output"
+            cat "$run_dir/uart.log"
+          else
+            echo "UART log is missing"
+          fi
+          exit 1
+        }
+
+        max_cycles=20000000
+        status=0
         "$emu" -elf_load "$example_dir/build/demo_threadx.elf" \
-            -reset_pc 0x40000200 -minions 1 -single_thread -max_cycles 20000000 \
-            -uart_rx_file /dev/null -uart_tx_file "$run_dir/uart.log" > "$run_dir/run.log" 2>&1 || true
+            -reset_pc 0x40000200 -minions 1 -single_thread -max_cycles "$max_cycles" \
+            -uart_rx_file /dev/null -uart_tx_file "$run_dir/uart.log" > "$run_dir/run.log" 2>&1 || status=$?
 
-        if ! grep -q -F "[UART0] : Erbium UART initialized" "$run_dir/uart.log"; then
-          echo "::error::demo_threadx did not initialize UART"
-          cat "$run_dir/uart.log"
-          exit 1
+        # The simulator exits with status 1 when it reaches the cycle limit.
+        if [ "$status" -ne 1 ] || ! grep -q -F "max cycles reached ($max_cycles)" "$run_dir/run.log"; then
+          fail_demo "demo_threadx did not report the expected cycle-limit result (simulator status $status)"
         fi
 
-        if ! grep -q -F "thread_0_entry is here!" "$run_dir/uart.log"; then
-          echo "::error::demo_threadx did not schedule threads"
-          cat "$run_dir/uart.log"
-          exit 1
+        if [ ! -f "$run_dir/uart.log" ] || ! grep -q -F "[UART0] : Erbium UART initialized" "$run_dir/uart.log"; then
+          fail_demo "demo_threadx did not initialize UART"
         fi
+
+        if grep -q -E '\[(EXCEPTION|INTERRUPT)\]:.*halting' "$run_dir/uart.log"; then
+          fail_demo "demo_threadx halted in the guest trap handler"
+        fi
+
+        for entry in 0 1 2 3_and_4 5 6_and_7; do
+          if ! grep -q -F "thread_${entry}_entry is here!" "$run_dir/uart.log"; then
+            fail_demo "demo_threadx did not reach thread_${entry}_entry"
+          fi
+        done
 
         echo "demo_threadx: PASS"
 
