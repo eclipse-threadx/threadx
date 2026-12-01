@@ -14,7 +14,6 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <limits.h>
 
 #include "module_converter_elf32.h"
 
@@ -63,9 +62,8 @@ CODE_SECTION_ENTRY		*code_section_array;
 
 /* Define helper functions.  */
 
-/* Read a byte range from the input ELF file after checking its bounds.
-   Version: 6.5.2.  */
-int elf_object_read(unsigned long offset, void *object_address, size_t object_size)
+/* Read into a valid buffer after checking its range against the recorded file size.  */
+static int elf_object_read(unsigned long offset, void *object_address, size_t object_size)
 {
 
 size_t          i;
@@ -81,8 +79,7 @@ unsigned long   remaining_bytes;
     }
 
     /* Reject offsets or lengths outside the opened source file.  */
-    if ((source_file_size < 0) || (offset > (unsigned long)LONG_MAX) ||
-        (offset > (unsigned long)source_file_size))
+    if (offset > (unsigned long)source_file_size)
     {
 
         return(1);
@@ -90,12 +87,6 @@ unsigned long   remaining_bytes;
 
     remaining_bytes =  (unsigned long)source_file_size - offset;
     if (object_size > remaining_bytes)
-    {
-
-        return(1);
-    }
-
-    if (object_address == NULL)
     {
 
         return(1);
@@ -237,7 +228,7 @@ unsigned char           zero_value;
 
     /* Read and decode the fixed-size ELF32 header from raw file bytes.  */
     if ((elf_object_read(0, raw_header, sizeof(raw_header)) != 0) ||
-        (module_elf32_decode_header(raw_header, sizeof(raw_header), &header) != 0))
+        (module_elf32_decode_header(raw_header, &header) != 0))
     {
 
         /* Print an error message out.  */
@@ -302,7 +293,7 @@ unsigned char           zero_value;
     raw_section_header_table =  malloc(allocation_size);
 
     /* Determine if the memory allocation was successful.  */
-    if ((raw_section_header_table == NULL) && (allocation_size != 0))
+    if (raw_section_header_table == NULL)
     {
 
         /* Print an error message out.  */
@@ -330,7 +321,7 @@ unsigned char           zero_value;
     /* Allocate host-side section records and decode each ELF32 entry.  */
     allocation_size =  sizeof(ELF_SECTION_HEADER)*header.elf_header_section_header_entries;
     section_header =   malloc(allocation_size);
-    if ((section_header == NULL) && (allocation_size != 0))
+    if (section_header == NULL)
     {
 
         printf("**** Error: memory allocation failed for decoded section headers **** \n");
@@ -343,15 +334,7 @@ unsigned char           zero_value;
 
         raw_section_entry =  raw_section_header_table +
                              (table_index*MODULE_ELF32_SECTION_HEADER_SIZE);
-        if (module_elf32_decode_section_header(raw_section_entry,
-                                               MODULE_ELF32_SECTION_HEADER_SIZE,
-                                               &section_header[table_index]) != 0)
-        {
-
-            printf("**** Error: invalid ELF32 section header **** \n");
-            converter_cleanup();
-            return(6);
-        }
+        module_elf32_decode_section_header(raw_section_entry, &section_header[table_index]);
     }
 
     free(raw_section_header_table);

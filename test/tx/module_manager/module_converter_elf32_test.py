@@ -132,8 +132,6 @@ class ModuleConverterELF32Tests(unittest.TestCase):
     def setUpClass(cls):
         cls.binary_converter = Path(CONVERTER_ARGUMENTS[0]).resolve()
         cls.array_converter = Path(CONVERTER_ARGUMENTS[1]).resolve()
-        cls.source_binary = Path(CONVERTER_ARGUMENTS[2]).resolve()
-        cls.source_array = Path(CONVERTER_ARGUMENTS[3]).resolve()
 
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory(prefix="threadx-elf32-")
@@ -165,8 +163,8 @@ class ModuleConverterELF32Tests(unittest.TestCase):
                 (self.binary_converter, self.directory / "rejected.bin"),
                 (self.array_converter, self.directory / "rejected.c")):
             result = run_converter(converter, self.input_path, output)
-            self.assertNotEqual(result.returncode, 0,
-                                msg="converter unexpectedly accepted fixture")
+            self.assertEqual(result.returncode, 6,
+                             msg=result.stdout + result.stderr)
 
     def test_v1_valid_elf32_little_endian(self):
         self.assert_both_succeed(make_elf(), b"\x11\x22\x33\x44")
@@ -201,7 +199,7 @@ class ModuleConverterELF32Tests(unittest.TestCase):
         self.assertRegex(result.stdout, r"Size of section headers:\s+40\b")
 
     def test_r1_bad_and_missing_magic(self):
-        for magic in (b"NOPE", b"\x00\x00\x00\x00"):
+        for magic in (b"\x00ELF", b"\x7f?LF", b"\x7fE?F", b"\x7fEL?"):
             contents = bytearray(make_elf())
             contents[:4] = magic
             with self.subTest(magic=magic):
@@ -297,62 +295,50 @@ class ModuleConverterELF32Tests(unittest.TestCase):
             self.assertNotEqual(output_result.returncode, 0)
             self.assertIn("open failed", output_result.stdout.lower())
 
-    def test_r13_allocation_failure_injection(self):
-        """Rebuild with a malloc shim and fail each observed allocation."""
-        compiler = os.environ.get("CC", "cc")
-        shim = self.directory / "malloc_fail.c"
-        shim.write_text(
-            "#include <stddef.h>\n"
-            "#include <stdlib.h>\n"
-            "#include <string.h>\n"
-            "static unsigned long calls;\n"
-            "void *module_test_malloc(size_t size) {\n"
-            "  const char *setting = getenv(\"MODULE_TEST_FAIL_MALLOC_AT\");\n"
-            "  unsigned long fail_at = setting ? strtoul(setting, NULL, 10) : 0;\n"
-            "  calls++;\n"
-            "  if (fail_at == calls) return NULL;\n"
-            "  return malloc(size);\n"
-            "}\n", encoding="utf-8")
-        fixture = self.write_fixture(make_elf(sections=[
+    def assert_fault_reported(self, function, call, message):
+        env = os.environ.copy()
+        env["THREADX_MODULE_TEST_FAIL_CALL"] = function
+        env["THREADX_MODULE_TEST_FAIL_INDEX"] = str(call)
+        for converter in (self.binary_converter, self.array_converter):
+            with self.subTest(converter=converter.name, function=function, call=call):
+                output = self.directory / "fault.out"
+                result = run_converter(converter, self.input_path, output, env=env)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn(message, result.stdout.lower())
+
+    def test_r13_allocation_failure(self):
+        self.write_fixture(make_elf(sections=[
             (".text", 0x1000, b"\x01\x02"),
             (".text2", 0x1004, b"\x03\x04")]))
 
-        for source in (self.source_binary, self.source_array):
-            obj = self.directory / (source.stem + ".o")
-            injected = self.directory / (source.stem + "_malloc_fail")
-            compile_source = subprocess.run(
-                [compiler, "-std=c99", "-Dmalloc=module_test_malloc", "-c",
-                 str(source), "-o", str(obj)], stdout=subprocess.PIPE,
-                stderr=subprocess.PIPE, text=True, check=False)
-            self.assertEqual(compile_source.returncode, 0,
-                             msg=compile_source.stdout + compile_source.stderr)
-            compile_shim = subprocess.run(
-                [compiler, "-std=c99", "-c", str(shim), "-o",
-                 str(self.directory / "malloc_fail.o")],
-                stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                text=True, check=False)
-            self.assertEqual(compile_shim.returncode, 0,
-                             msg=compile_shim.stdout + compile_shim.stderr)
-            link = subprocess.run(
-                [compiler, str(obj), str(self.directory / "malloc_fail.o"),
-                 "-o", str(injected)], stdout=subprocess.PIPE,
-                stderr=subprocess.PIPE, text=True, check=False)
-            self.assertEqual(link.returncode, 0, msg=link.stdout + link.stderr)
+        # Program headers, raw and decoded section tables, string table,
+        # section list and two section buffers.
+        for call in range(1, 8):
+            self.assert_fault_reported("malloc", call, "memory allocation failed")
 
-            # The valid fixture causes seven allocations: program headers,
-            # raw/decoded section tables, string table, section list and two
-            # section buffers. Each forced failure must be handled as an error.
-            for allocation_index in range(1, 8):
-                output = self.directory / (source.stem + "_failure.out")
+    def test_r14_empty_optional_allocations(self):
+        self.write_fixture(make_elf(phnum=0))
+        for converter in (self.binary_converter, self.array_converter):
+            with self.subTest(converter=converter.name):
                 env = os.environ.copy()
-                env["MODULE_TEST_FAIL_MALLOC_AT"] = str(allocation_index)
-                result = run_converter(injected, fixture, output, env=env)
-                self.assertNotEqual(result.returncode, 0,
-                                    msg=f"allocation {allocation_index} was not rejected")
-                self.assertIn("memory allocation failed", result.stdout.lower())
+                env["THREADX_MODULE_TEST_FAIL_CALL"] = "malloc"
+                env["THREADX_MODULE_TEST_FAIL_INDEX"] = "1"
+                result = run_converter(
+                    converter, self.input_path, self.directory / "empty.out", env=env)
+                self.assertEqual(result.returncode, 0, msg=result.stdout + result.stderr)
+
+    def test_r15_file_io_failures(self):
+        self.write_fixture(make_elf())
+        for function, call in (("fseek", 1), ("ftell", 1), ("fseek", 2)):
+            self.assert_fault_reported(function, call, "unable to determine source elf file size")
+        for function, call in (("fseek", 3), ("fgetc", 1)):
+            self.assert_fault_reported(function, call, "invalid or unsupported elf32")
+
+    def test_r16_no_section_headers(self):
+        self.assert_both_reject(make_elf(header_overrides=[(48, 0, "H")]))
 
 
 if __name__ == "__main__":
-    CONVERTER_ARGUMENTS = sys.argv[1:5]
-    del sys.argv[1:5]
+    CONVERTER_ARGUMENTS = sys.argv[1:3]
+    del sys.argv[1:3]
     unittest.main(verbosity=2)

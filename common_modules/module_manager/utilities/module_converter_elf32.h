@@ -116,20 +116,12 @@ static uint32_t module_elf32_read_u32_le(const uint8_t *bytes)
            ((uint32_t)bytes[3] << 24));
 }
 
-/* Validate and decode an ELF32 little-endian file header. Version: 6.5.2.  */
-static int module_elf32_decode_header(const uint8_t *bytes,
-                                      size_t bytes_size,
-                                      ELF_HEADER *header)
+/* Validate and decode a complete ELF32 little-endian file header.
+   MISRA C:2023 Rule 15.5 deviation: reject an invalid identification before decoding.  */
+static int module_elf32_decode_header(const uint8_t *bytes, ELF_HEADER *header)
 {
 
     size_t index;
-
-    if ((bytes == NULL) || (header == NULL) ||
-        (bytes_size < MODULE_ELF32_HEADER_SIZE))
-    {
-
-        return(1);
-    }
 
     /* Accept the ELF32 little-endian encoding supported by these tools.  */
     if ((bytes[0] != 0x7FU) || (bytes[1] != (uint8_t)'E') ||
@@ -164,8 +156,8 @@ static int module_elf32_decode_header(const uint8_t *bytes,
         (header -> elf_header_size != MODULE_ELF32_HEADER_SIZE) ||
         ((header -> elf_header_program_header_entries != 0U) &&
          (header -> elf_header_program_header_size != MODULE_ELF32_PROGRAM_HEADER_SIZE)) ||
-        ((header -> elf_header_section_header_entries != 0U) &&
-         (header -> elf_header_section_header_size != MODULE_ELF32_SECTION_HEADER_SIZE)))
+        (header -> elf_header_section_header_entries == 0U) ||
+        (header -> elf_header_section_header_size != MODULE_ELF32_SECTION_HEADER_SIZE))
     {
 
         return(1);
@@ -174,18 +166,9 @@ static int module_elf32_decode_header(const uint8_t *bytes,
     return(0);
 }
 
-/* Decode one ELF32 section-header record from raw bytes. Version: 6.5.2.  */
-static int module_elf32_decode_section_header(const uint8_t *bytes,
-                                             size_t bytes_size,
-                                             ELF_SECTION_HEADER *header)
+/* Decode one complete ELF32 section-header record from raw bytes.  */
+static void module_elf32_decode_section_header(const uint8_t *bytes, ELF_SECTION_HEADER *header)
 {
-
-    if ((bytes == NULL) || (header == NULL) ||
-        (bytes_size < MODULE_ELF32_SECTION_HEADER_SIZE))
-    {
-
-        return(1);
-    }
 
     header -> elf_section_header_name =  module_elf32_read_u32_le(&bytes[0]);
     header -> elf_section_header_type =  module_elf32_read_u32_le(&bytes[4]);
@@ -197,8 +180,6 @@ static int module_elf32_decode_section_header(const uint8_t *bytes,
     header -> elf_section_header_info =  module_elf32_read_u32_le(&bytes[28]);
     header -> elf_section_header_alignment =  module_elf32_read_u32_le(&bytes[32]);
     header -> elf_section_header_entry_size =  module_elf32_read_u32_le(&bytes[36]);
-
-    return(0);
 }
 
 #endif /* MODULE_CONVERTER_ELF32_H */

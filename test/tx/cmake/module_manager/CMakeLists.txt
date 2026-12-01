@@ -441,25 +441,31 @@ foreach(a35_port cortex_a35/gnu cortex_a35/ac6 cortex_a35_smp/gnu cortex_a35_smp
   add_test(${CMAKE_BUILD_TYPE}::${a35_target} ${a35_target})
 endforeach()
 
-# The ELF-to-binary and ELF-to-C-array utilities are host
-# programs, so run them as command-line tools against synthetic ELF inputs.
-# Python is optional for the normal ThreadX test build; when present, this driver
-# checks valid and malformed ELF32 files through both real executables.
+# Use native LP64 targets to exercise ELF32 conversion with a 64-bit long.
+# The linker wrappers let the same instrumented executables exercise I/O failures.
 find_package(Python3 QUIET COMPONENTS Interpreter)
-if(Python3_Interpreter_FOUND)
+if(Python3_Interpreter_FOUND AND CMAKE_SYSTEM_NAME STREQUAL "Linux" AND
+   CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|amd64|AMD64)$")
   set(module_converter_utility_dir ${module_manager_dir}/utilities)
 
-  add_executable(threadx_module_to_binary_elf32_test
-                 ${module_converter_utility_dir}/module_to_binary.c)
-  add_executable(threadx_module_to_c_array_elf32_test
-                 ${module_converter_utility_dir}/module_to_c_array.c)
+  foreach(converter IN ITEMS module_to_binary module_to_c_array)
+    set(target threadx_${converter}_elf32_test)
+    add_executable(${target}
+                   ${module_converter_utility_dir}/${converter}.c
+                   ${SOURCE_DIR}/module_converter_faults.c)
+    target_compile_options(${target} PRIVATE -m64)
+    target_link_options(${target} PRIVATE -m64
+                        -Wl,--wrap=malloc,--wrap=fseek,--wrap=ftell,--wrap=fgetc)
+    if(TX_COVERAGE OR CMAKE_BUILD_TYPE MATCHES "_coverage$")
+      target_compile_options(${target} PRIVATE --coverage)
+      target_link_options(${target} PRIVATE --coverage)
+    endif()
+  endforeach()
 
   add_test(
     NAME ${CMAKE_BUILD_TYPE}::threadx_module_converter_elf32_test
     COMMAND ${Python3_EXECUTABLE}
             ${SOURCE_DIR}/module_converter_elf32_test.py
             $<TARGET_FILE:threadx_module_to_binary_elf32_test>
-            $<TARGET_FILE:threadx_module_to_c_array_elf32_test>
-            ${module_converter_utility_dir}/module_to_binary.c
-            ${module_converter_utility_dir}/module_to_c_array.c)
+            $<TARGET_FILE:threadx_module_to_c_array_elf32_test>)
 endif()
