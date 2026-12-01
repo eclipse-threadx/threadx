@@ -1,5 +1,6 @@
 /***************************************************************************
  * Copyright (c) 2024 Microsoft Corporation 
+ * Copyright (c) 2026 Eclipse ThreadX contributors
  * 
  * This program and the accompanying materials are made available under the
  * terms of the MIT License which is available at
@@ -7,6 +8,7 @@
  * 
  * SPDX-License-Identifier: MIT
  **************************************************************************/
+; Portions of this file were generated with AI assistance.
 
 
 /**************************************************************************/
@@ -32,6 +34,10 @@
     EXTERN  _tx_thread_secure_stack_context_save
     EXTERN  _tx_thread_secure_mode_stack_allocate
     EXTERN  _tx_thread_secure_mode_stack_free
+#if (!defined(TX_SINGLE_MODE_SECURE) && !defined(TX_SINGLE_MODE_NON_SECURE))
+    EXTERN  _tx_thread_secure_mode_stack_initialize
+    EXTERN  _tx_secure_init_return
+#endif
     EXTERN  _tx_alloc_return
     EXTERN  _tx_free_return
     SECTION `.text`:CODE:NOROOT(2)
@@ -230,7 +236,7 @@ BusFault_Handler:
     STR     r1, [r0]                                // Store ICSR
     DSB                                             // Wait for memory access to complete
 #ifdef TX_PORT_USE_BASEPRI
-    MOV     r0, 0                                   // Disable BASEPRI masking (enable interrupts)
+    MOV     r0, #0                                   // Disable BASEPRI masking (enable interrupts)
     MSR     BASEPRI, r0
 #else
     CPSIE   i                                       // Enable interrupts
@@ -261,7 +267,7 @@ __tx_ts_handler:
     BL      _tx_execution_thread_exit               // Call the thread exit function
     POP     {r0, lr}                                // Recover LR
 #ifdef TX_PORT_USE_BASEPRI
-    MOV     r0, 0                                   // Disable BASEPRI masking (enable interrupts)
+    MOV     r0, #0                                   // Disable BASEPRI masking (enable interrupts)
     MSR     BASEPRI, r0
 #else
     CPSIE   i                                       // Enable interrupts
@@ -281,6 +287,34 @@ __tx_ts_handler:
 
     STR     r3, [r0]                                // Set _tx_thread_current_ptr to NULL
     MRS     r12, PSP                                // Pickup PSP pointer (thread's stack pointer)
+
+    /* A user-mode thread of a memory-protected module sets its own PSP, and the stores that
+       preserve its context are privileged, so they are made only if they stay within the
+       thread's stack. Otherwise the context goes on the thread's kernel stack, which the
+       module cannot reach, and the thread faults when it resumes.  */
+    LDR     r3, [r1, #0x98]                         // Pickup current user mode flag
+    CBZ     r3, __tx_ts_psp_checked                 // Kernel mode, PSP is the kernel's
+    LDR     r3, [r1, #0x90]                         // Pickup the module instance pointer
+    LDR     r3, [r3, #0x0C]                         // Pickup the module property flags
+    TST     r3, #2                                  // Is the module memory protected?
+    BEQ     __tx_ts_psp_checked                     // No, nothing to protect
+    LDR     r3, [r1, #16]                           // Pickup thread stack end
+    CMP     r12, r3                                 // Is PSP above the stack?
+    BHI     __tx_ts_psp_bad                         // Yes, do not store through it
+    LDR     r3, [r1, #12]                           // Pickup thread stack start
+    ADD     r3, r3, #36                             // Room for r4-r11 and LR
+#ifdef __ARMVFP__
+    TST     LR, #0x10                               // Is the VFP extended frame present?
+    BNE     __tx_ts_psp_room                        // No, no VFP registers to save
+    ADD     r3, r3, #64                             // Yes, also room for s16-s31
+__tx_ts_psp_room:
+#endif
+    CMP     r12, r3                                 // Do the stores fit above the stack start?
+    BHS     __tx_ts_psp_checked                     // Yes, save the context where it belongs
+__tx_ts_psp_bad:
+    LDR     r12, [r1, #0xA8]                        // No, save it on the kernel stack instead
+__tx_ts_psp_checked:
+    MOV     r3, #0                                  // Rebuild NULL value
     STMDB   r12!, {r4-r11}                          // Save its remaining registers
 #ifdef __ARMVFP__
     TST     LR, #0x10                               // Determine if the VFP extended frame is present
@@ -352,9 +386,19 @@ __tx_ts_wait:
 #endif
 
 #ifdef TX_ENABLE_WFI
+#ifdef TX_PORT_USE_BASEPRI
+    CPSID   i                                       // Mask every interrupt with PRIMASK, which WFI ignores
+    MOV     r1, #0                                  // Clear BASEPRI so that an interrupt masked by it
+    MSR     BASEPRI, r1                             //   is still able to wake the processor
+#endif
     DSB                                             // Ensure no outstanding memory transactions
     WFI                                             // Wait for interrupt
     ISB                                             // Ensure pipeline is flushed
+#ifdef TX_PORT_USE_BASEPRI
+    LDR     r1, =TX_PORT_BASEPRI                    // Restore the BASEPRI mask
+    MSR     BASEPRI, r1
+    CPSIE   i                                       // Clear PRIMASK; a pending interrupt is taken here
+#endif
 #endif
 
 #ifdef TX_LOW_POWER
@@ -492,11 +536,14 @@ SVC_Handler:
 #endif  // End of ifndef TX_SINGLE_MODE_SECURE, TX_SINGLE_MODE_NON_SECURE
 
 
-    CMP     r2, #3                                  // Is it the entry into ThreadX?
+    CMP     r2, #3                                  // Kernel entry or secure stack initialization?
     BNE     _tx_thread_user_return                  // No, return to user mode
 
-    /* At this point we have an SVC 3, which means we are entering
-       the kernel from a module thread with user mode selected. */
+#if (!defined(TX_SINGLE_MODE_SECURE) && !defined(TX_SINGLE_MODE_NON_SECURE))
+    LDR     r2, =_tx_secure_init_return-1            // Check for secure stack initialization
+    CMP     r1, r2
+    BEQ     _tx_svc_secure_init
+#endif
 
     LDR     r2, =_txm_module_priv-1                 // Load address of where we should have come from
     CMP     r1, r2                                  // Did we come from user_mode_entry?
@@ -634,6 +681,12 @@ _tx_skip_kernel_stack_exit:
 
 
 #if (!defined(TX_SINGLE_MODE_SECURE) && !defined(TX_SINGLE_MODE_NON_SECURE))
+_tx_svc_secure_init:
+    PUSH    {r0, lr}                                // Save stack alignment and EXC_RETURN
+    BL      _tx_thread_secure_mode_stack_initialize
+    POP     {r0, lr}
+    BX      lr
+
 _tx_svc_secure_alloc:
     LDR     r2, =_tx_alloc_return-1                 // Load address of where we should have come from
     CMP     r1, r2                                  // Did we come from _tx_thread_secure_stack_allocate?

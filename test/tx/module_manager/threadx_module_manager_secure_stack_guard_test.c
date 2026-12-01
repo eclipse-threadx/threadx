@@ -18,6 +18,7 @@
    The register bank and address-check result are ordinary host data.  */
 
 #include <assert.h>
+#include <stdlib.h>
 
 #include "tx_api.h"
 #include "tx_secure_interface.h"
@@ -34,8 +35,20 @@ ULONG test_secure_registers[TEST_REGISTER_COUNT];
 
 static UINT register_writes;
 static UINT range_access_allowed = TX_TRUE;
+static UINT allocation_fails;
 static TX_THREAD owner;
 static TX_THREAD unowned;
+
+/* MISRA C:2023 Rule 21.2 deviation. The Linux test linker requires these
+   names to inject a failure in the production allocator call.  */
+VOID *__real_malloc(size_t size);
+VOID *__wrap_malloc(size_t size);
+
+/* Delegate allocation unless this test is exercising heap exhaustion.  */
+VOID *__wrap_malloc(size_t size)
+{
+    return((allocation_fails == TX_FALSE) ? __real_malloc(size) : TX_NULL);
+}
 
 /* Record a register write for the rejected-path assertions.  */
 VOID test_secure_register_write(TEST_SECURE_REGISTER reg, ULONG value)
@@ -94,6 +107,35 @@ static VOID check_stack_save_rejected(ULONG simulated_psp, ULONG expected_psp)
     assert(test_secure_registers[TEST_REGISTER_PSP] == expected_psp);
 }
 
+/* Check allocation rollback and recovery across the full Secure context pool.  */
+static VOID check_pool_exhaustion(VOID)
+{
+    static TX_THREAD threads[TX_MAX_SECURE_CONTEXTS + 1U];
+    UINT index;
+    UINT writes_before = register_writes;
+
+    /* A nonzero Non-secure limit keeps these inactive test threads distinct
+       from the running thread.  */
+    test_secure_registers[TEST_REGISTER_PSPLIM_NS] = 8UL;
+    allocation_fails = TX_TRUE;
+    assert(_tx_thread_secure_mode_stack_allocate(&threads[0], TEST_SECURE_STACK_SIZE) == TX_NO_MEMORY);
+    assert(threads[0].tx_thread_secure_stack_context == TX_NULL);
+    allocation_fails = TX_FALSE;
+
+    for (index = 0U; index < TX_MAX_SECURE_CONTEXTS; index++)
+    {
+        assert(_tx_thread_secure_mode_stack_allocate(&threads[index], TEST_SECURE_STACK_SIZE) == TX_SUCCESS);
+    }
+    assert(_tx_thread_secure_mode_stack_allocate(&threads[index], TEST_SECURE_STACK_SIZE) == TX_NO_MEMORY);
+    assert(threads[index].tx_thread_secure_stack_context == TX_NULL);
+
+    for (index = 0U; index < TX_MAX_SECURE_CONTEXTS; index++)
+    {
+        assert(_tx_thread_secure_mode_stack_free(&threads[index]) == TX_SUCCESS);
+    }
+    assert(register_writes == writes_before);
+}
+
 /* Run the Secure-side guard cases with real context bookkeeping and simulated hardware.  */
 int main(void)
 {
@@ -105,7 +147,10 @@ int main(void)
 
     test_secure_registers[TEST_REGISTER_IPSR] = 1UL;
     assert(_tx_thread_secure_mode_stack_initialize() == TX_SUCCESS);
+    assert(_tx_thread_secure_mode_stack_allocate(&owner, 0UL) == TX_SIZE_ERROR);
+    assert(_tx_thread_secure_mode_stack_allocate(&owner, ~0UL) == TX_SIZE_ERROR);
     assert(_tx_thread_secure_mode_stack_allocate(&owner, TEST_SECURE_STACK_SIZE) == TX_SUCCESS);
+    assert(_tx_thread_secure_mode_stack_allocate(&owner, TEST_SECURE_STACK_SIZE) == TX_THREAD_ERROR);
     _tx_thread_secure_stack_context_restore(&owner);
     stack_top = test_secure_registers[TEST_REGISTER_PSP];
     assert(stack_top != 0UL);
@@ -125,6 +170,14 @@ int main(void)
 
     check_stack_save_rejected(test_secure_registers[TEST_REGISTER_PSPLIM] - 1UL, stack_top);
     check_stack_save_rejected(stack_top + 1UL, stack_top);
+
+    test_secure_registers[TEST_REGISTER_PSP] = stack_top - 8UL;
+    _tx_thread_secure_stack_context_save(&owner);
+    assert(test_secure_registers[TEST_REGISTER_PSPLIM] == 0UL);
+    assert(test_secure_registers[TEST_REGISTER_PSP] == 0UL);
+    _tx_thread_secure_stack_context_restore(&owner);
+    assert(test_secure_registers[TEST_REGISTER_PSP] == stack_top - 8UL);
     assert(_tx_thread_secure_mode_stack_free(&owner) == TX_SUCCESS);
+    check_pool_exhaustion();
     return(0);
 }
