@@ -1,12 +1,15 @@
 /***************************************************************************
- * Copyright (c) 2024 Microsoft Corporation 
- * 
+ * Copyright (c) 2024 Microsoft Corporation
+ * Copyright (c) 2026-present Eclipse ThreadX contributors
+ *
  * This program and the accompanying materials are made available under the
  * terms of the MIT License which is available at
  * https://opensource.org/licenses/MIT.
- * 
+ *
  * SPDX-License-Identifier: MIT
  **************************************************************************/
+
+/* Portions of this file were generated with AI assistance. */
 
 
 /**************************************************************************/
@@ -38,66 +41,6 @@
 /*    Please note that basic data type definitions and other architecture-*/
 /*    specific information is contained in the file tx_port.h.            */
 /*                                                                        */
-/*  RELEASE HISTORY                                                       */
-/*                                                                        */
-/*    DATE              NAME                      DESCRIPTION             */
-/*                                                                        */
-/*  09-30-2020      William E. Lamie        Initial Version 6.1           */
-/*  10-16-2020      William E. Lamie        Modified comment(s), and      */
-/*                                            increased patch version,    */
-/*                                            resulting in version 6.1.1  */
-/*  12-31-2020      William E. Lamie        Modified comment(s), and      */
-/*                                            increased patch version,    */
-/*                                            resulting in version 6.1.3  */
-/*  03-02-2021      Scott Larson            Modified comment(s), and      */
-/*                                            order defines numerically,  */
-/*                                            add option to remove FileX  */
-/*                                            pointer, fix whitespace,    */
-/*                                            resulting in version 6.1.5  */
-/*  04-02-2021      Scott Larson            Modified comment(s), and      */
-/*                                            update patch number,        */
-/*                                            resulting in version 6.1.6  */
-/*  06-02-2021      Scott Larson            Added options for multiple    */
-/*                                            block pool search & delay,  */
-/*                                            resulting in version 6.1.7  */
-/*  08-02-2021      Scott Larson            Modified comment(s), and      */
-/*                                            update patch number,        */
-/*                                            resulting in version 6.1.8  */
-/*  10-15-2021      Yuxin Zhou              Modified comment(s),          */
-/*                                            update patch number,        */
-/*                                            resulting in version 6.1.9  */
-/*  01-31-2022      Scott Larson            Modified comment(s),          */
-/*                                            add unused parameter macro, */
-/*                                            update patch number,        */
-/*                                            resulting in version 6.1.10 */
-/*  04-25-2022      Wenhui Xie              Modified comment(s),          */
-/*                                            optimized the definition of */
-/*                                            TX_TIMER_TICKS_PER_SECOND,  */
-/*                                            resulting in version 6.1.11 */
-/*  07-29-2022      Scott Larson            Modified comment(s),          */
-/*                                            update patch number,        */
-/*                                            resulting in version 6.1.12 */
-/*  10-31-2022      Scott Larson            Modified comment(s),          */
-/*                                            add extension macros,       */
-/*                                            update version numbers,     */
-/*                                            resulting in version 6.2.0  */
-/*  03-08-2023      Tiejun Zhou             Modified comment(s),          */
-/*                                            update patch number,        */
-/*                                            resulting in version 6.2.1  */
-/*  10-31-2023      Xiuwen Cai              Modified comment(s),          */
-/*                                            added option for random     */
-/*                                            number stack filling,       */
-/*                                            resulting in version 6.3.0  */
-/*  12-31-2023      Tiejun Zhou             Modified comment(s),          */
-/*                                            update version number,      */
-/*                                            resulting in version 6.4.0  */
-/*  03-01-2024      Tiejun Zhou             Modified comment(s),          */
-/*                                            update version number,      */
-/*                                            resulting in version 6.4.1  */
-/*  02-19-2025      Frédéric Desbiens       Modified comment(s),          */
-/*                                            update version number,      */
-/*                                            resulting in version 6.4.2  */
-/*                                                                        */
 /**************************************************************************/
 
 #ifndef TX_API_H
@@ -123,6 +66,17 @@ extern   "C" {
 
 #include "tx_port.h"
 
+/* Define the qualifier applied to object name strings.  Opting in makes every
+   object name a pointer to const, which the kernel and its tests are written
+   for.  It is off by default because it changes the type of a public struct
+   field, and application code that copies a name into a writable pointer stops
+   compiling.  */
+#ifdef TX_ENABLE_CONST_NAMES
+#define TX_NAME_CONST                   const
+#else
+#define TX_NAME_CONST
+#endif
+
 
 /* If not defined by tx_port.h, default the port-specific memory synchronization macro to whitespace.  */
 
@@ -135,9 +89,10 @@ extern   "C" {
 #ifndef TX_BYTE_POOL_MULTIPLE_BLOCK_SEARCH
 #define TX_BYTE_POOL_MULTIPLE_BLOCK_SEARCH    20
 #endif
-#ifndef TX_BTYE_POOL_DELAY_VALUE
+
+#ifndef TX_BYTE_POOL_DELAY_VALUE
 #define TX_BYTE_POOL_DELAY_VALUE              3
-#endif
+#endif /* TX_BYTE_POOL_DELAY_VALUE */
 
 
 /* Define basic constants for the ThreadX kernel.  */
@@ -148,8 +103,11 @@ extern   "C" {
 
 #define AZURE_RTOS_THREADX
 #define THREADX_MAJOR_VERSION           6
-#define THREADX_MINOR_VERSION           4
-#define THREADX_PATCH_VERSION           2
+#define THREADX_MINOR_VERSION           5
+#define THREADX_PATCH_VERSION           0
+#define THREADX_BUILD_VERSION           202601
+#define THREADX_HOTFIX_VERSION          ' '
+
 
 /* Define the following symbol for backward compatibility */
 #define EL_PRODUCT_THREADX
@@ -330,6 +288,14 @@ extern   "C" {
 #endif
 
 
+/* Define the default maximum message size in a queue. The default value is TX_16_ULONG, but may
+   be customized in tx_user.h or as a compilation option. */
+
+#ifndef TX_QUEUE_MESSAGE_MAX_SIZE
+#define TX_QUEUE_MESSAGE_MAX_SIZE           TX_16_ULONG
+#endif
+
+
 /* Event numbers 0 through 4095 are reserved by Azure RTOS. Specific event assignments are:
 
                                 ThreadX events:     1-199
@@ -430,6 +396,12 @@ typedef struct TX_TIMER_INTERNAL_STRUCT
 #endif
 
 
+#ifdef TX_ENABLE_POINTER_CONTEXT
+/* Deliver a snapshotted pointer callback through the object's owner.  */
+typedef VOID (*TX_TIMER_POINTER_DISPATCH)(VOID *owner, VOID (*callback)(VOID *), VOID *input);
+#endif
+
+
 /* Define the timer structure utilized by the application.  */
 
 typedef struct TX_TIMER_STRUCT
@@ -439,7 +411,7 @@ typedef struct TX_TIMER_STRUCT
     ULONG               tx_timer_id;
 
     /* Define the timer's name.  */
-    CHAR                *tx_timer_name;
+    TX_NAME_CONST CHAR *tx_timer_name;
 
     /* Define the actual contents of the timer.  This is the block that
        is used in the actual timer expiration processing.  */
@@ -469,6 +441,14 @@ typedef struct TX_TIMER_STRUCT
 
     /* Define the total number of timer expiration adjustments.  */
     ULONG               tx_timer_performance__expiration_adjust_count;
+#endif
+
+#ifdef TX_ENABLE_POINTER_CONTEXT
+    /* Pointer callback storage follows the port and user fields. */
+    VOID                (*tx_timer_timeout_function_ptr)(VOID *input);
+    VOID                *tx_timer_timeout_param_ptr;
+    TX_TIMER_POINTER_DISPATCH tx_timer_timeout_dispatch;
+    VOID                *tx_timer_timeout_owner;
 #endif
 
 } TX_TIMER;
@@ -513,7 +493,7 @@ typedef struct TX_THREAD_STRUCT
        is typically defined to whitespace or a pointer type in tx_port.h.  */
     TX_THREAD_EXTENSION_0
 
-    CHAR                *tx_thread_name;                /* Pointer to thread's name     */
+    TX_NAME_CONST CHAR *tx_thread_name;                 /* Pointer to thread's name     */
     UINT                tx_thread_priority;             /* Priority of thread (0-1023)  */
     UINT                tx_thread_state;                /* Thread's execution state     */
     UINT                tx_thread_delayed_suspend;      /* Delayed suspend flag         */
@@ -656,7 +636,7 @@ typedef struct TX_THREAD_STRUCT
     ULONG               tx_thread_suspension_sequence;
 
 #if defined(TX_ENABLE_RANDOM_NUMBER_STACK_FILLING) && defined(TX_ENABLE_STACK_CHECKING)
-       
+
     /* Define the random stack fill number. This can be used to detect stack overflow.  */
     ULONG               tx_thread_stack_fill_value;
 #endif
@@ -666,6 +646,12 @@ typedef struct TX_THREAD_STRUCT
        additional fields in the thread control block.  This is
        defined in the file tx_port.h.  */
     TX_THREAD_USER_EXTENSION
+
+#ifdef TX_ENABLE_POINTER_CONTEXT
+    /* Pointer callback storage follows the port and user fields. */
+    VOID                (*tx_thread_entry_ptr)(VOID *input);
+    VOID                *tx_thread_entry_parameter_ptr;
+#endif
 
 } TX_THREAD;
 
@@ -679,7 +665,7 @@ typedef struct TX_BLOCK_POOL_STRUCT
     ULONG               tx_block_pool_id;
 
     /* Define the block pool's name.  */
-    CHAR                *tx_block_pool_name;
+    TX_NAME_CONST CHAR *tx_block_pool_name;
 
     /* Define the number of available memory blocks in the pool.  */
     UINT                tx_block_pool_available;
@@ -757,7 +743,7 @@ typedef struct TX_BYTE_POOL_STRUCT
     ULONG               tx_byte_pool_id;
 
     /* Define the byte pool's name.  */
-    CHAR                *tx_byte_pool_name;
+    TX_NAME_CONST CHAR *tx_byte_pool_name;
 
     /* Define the number of available bytes in the pool.  */
     ULONG               tx_byte_pool_available;
@@ -836,7 +822,7 @@ typedef struct TX_EVENT_FLAGS_GROUP_STRUCT
     ULONG               tx_event_flags_group_id;
 
     /* Define the event flags group's name.  */
-    CHAR                *tx_event_flags_group_name;
+    TX_NAME_CONST CHAR *tx_event_flags_group_name;
 
     /* Define the actual current event flags in this group. A zero in a
        particular bit indicates the event flag is not set.  */
@@ -922,7 +908,7 @@ typedef struct TX_MUTEX_STRUCT
     ULONG               tx_mutex_id;
 
     /* Define the mutex's name.  */
-    CHAR                *tx_mutex_name;
+    TX_NAME_CONST CHAR *tx_mutex_name;
 
     /* Define the mutex ownership count.  */
     UINT                tx_mutex_ownership_count;
@@ -995,7 +981,7 @@ typedef struct TX_QUEUE_STRUCT
     ULONG               tx_queue_id;
 
     /* Define the queue's name.  */
-    CHAR                *tx_queue_name;
+    TX_NAME_CONST CHAR *tx_queue_name;
 
     /* Define the message size that was specified in queue creation.  */
     UINT                tx_queue_message_size;
@@ -1074,7 +1060,7 @@ typedef struct TX_SEMAPHORE_STRUCT
     ULONG               tx_semaphore_id;
 
     /* Define the semaphore's name.  */
-    CHAR                *tx_semaphore_name;
+    TX_NAME_CONST CHAR *tx_semaphore_name;
 
     /* Define the actual semaphore count.  A zero means that no semaphore
        instance is available.  */
@@ -1270,6 +1256,13 @@ UINT    _tx_el_interrupt_control(UINT new_posture);
 #define tx_semaphore_put                            _tx_semaphore_put
 #define tx_semaphore_put_notify                     _tx_semaphore_put_notify
 
+#ifdef TX_ENABLE_POINTER_CONTEXT
+#ifdef TXM_MODULE
+#define tx_thread_create_ptr(t,n,e,i,s,l,p,r,c,a)   _txe_thread_create_ptr((t),(n),(e),(i),(s),(l),(p),(r),(c),(a),(sizeof(TX_THREAD)))
+#else
+#define tx_thread_create_ptr                        _tx_thread_create_ptr
+#endif
+#endif
 #define tx_thread_create                            _tx_thread_create
 #define tx_thread_delete                            _tx_thread_delete
 #define tx_thread_entry_exit_notify                 _tx_thread_entry_exit_notify
@@ -1299,6 +1292,13 @@ UINT    _tx_el_interrupt_control(UINT new_posture);
 #define tx_time_set                                 _tx_time_set
 #define tx_timer_activate                           _tx_timer_activate
 #define tx_timer_change                             _tx_timer_change
+#ifdef TX_ENABLE_POINTER_CONTEXT
+#ifdef TXM_MODULE
+#define tx_timer_create_ptr(t,n,e,i,c,r,a)          _txe_timer_create_ptr((t),(n),(e),(i),(c),(r),(a),(sizeof(TX_TIMER)))
+#else
+#define tx_timer_create_ptr                         _tx_timer_create_ptr
+#endif
+#endif
 #define tx_timer_create                             _tx_timer_create
 #define tx_timer_deactivate                         _tx_timer_deactivate
 #define tx_timer_delete                             _tx_timer_delete
@@ -1398,6 +1398,9 @@ UINT    _tx_el_interrupt_control(UINT new_posture);
 #define tx_semaphore_put                            _txr_semaphore_put
 #define tx_semaphore_put_notify                     _txr_semaphore_put_notify
 
+#ifdef TX_ENABLE_POINTER_CONTEXT
+#define tx_thread_create_ptr(t,n,e,i,s,l,p,r,c,a)   _txe_thread_create_ptr((t),(n),(e),(i),(s),(l),(p),(r),(c),(a),(sizeof(TX_THREAD)))
+#endif
 #define tx_thread_create(t,n,e,i,s,l,p,r,c,a)       _txr_thread_create((t),(n),(e),(i),(s),(l),(p),(r),(c),(a),(sizeof(TX_THREAD)))
 #define tx_thread_delete                            _txr_thread_delete
 #define tx_thread_entry_exit_notify                 _txr_thread_entry_exit_notify
@@ -1427,6 +1430,9 @@ UINT    _tx_el_interrupt_control(UINT new_posture);
 #define tx_time_set                                 _tx_time_set
 #define tx_timer_activate                           _txr_timer_activate
 #define tx_timer_change                             _txr_timer_change
+#ifdef TX_ENABLE_POINTER_CONTEXT
+#define tx_timer_create_ptr(t,n,e,i,c,r,a)          _txe_timer_create_ptr((t),(n),(e),(i),(c),(r),(a),(sizeof(TX_TIMER)))
+#endif
 #define tx_timer_create(t,n,e,i,c,r,a)              _txr_timer_create((t),(n),(e),(i),(c),(r),(a),(sizeof(TX_TIMER)))
 #define tx_timer_deactivate                         _txr_timer_deactivate
 #define tx_timer_delete                             _txr_timer_delete
@@ -1515,6 +1521,9 @@ UINT    _tx_el_interrupt_control(UINT new_posture);
 #define tx_semaphore_put                            _txe_semaphore_put
 #define tx_semaphore_put_notify                     _txe_semaphore_put_notify
 
+#ifdef TX_ENABLE_POINTER_CONTEXT
+#define tx_thread_create_ptr(t,n,e,i,s,l,p,r,c,a)   _txe_thread_create_ptr((t),(n),(e),(i),(s),(l),(p),(r),(c),(a),(sizeof(TX_THREAD)))
+#endif
 #define tx_thread_create(t,n,e,i,s,l,p,r,c,a)       _txe_thread_create((t),(n),(e),(i),(s),(l),(p),(r),(c),(a),(sizeof(TX_THREAD)))
 #define tx_thread_delete                            _txe_thread_delete
 #define tx_thread_entry_exit_notify                 _txe_thread_entry_exit_notify
@@ -1544,6 +1553,9 @@ UINT    _tx_el_interrupt_control(UINT new_posture);
 #define tx_time_set                                 _tx_time_set
 #define tx_timer_activate                           _txe_timer_activate
 #define tx_timer_change                             _txe_timer_change
+#ifdef TX_ENABLE_POINTER_CONTEXT
+#define tx_timer_create_ptr(t,n,e,i,c,r,a)          _txe_timer_create_ptr((t),(n),(e),(i),(c),(r),(a),(sizeof(TX_TIMER)))
+#endif
 #define tx_timer_create(t,n,e,i,c,r,a)              _txe_timer_create((t),(n),(e),(i),(c),(r),(a),(sizeof(TX_TIMER)))
 #define tx_timer_deactivate                         _txe_timer_deactivate
 #define tx_timer_delete                             _txe_timer_delete
@@ -1577,10 +1589,10 @@ VOID        tx_application_define(VOID *first_unused_memory);
 /* Define block memory pool management function prototypes.  */
 
 UINT        _tx_block_allocate(TX_BLOCK_POOL *pool_ptr, VOID **block_ptr, ULONG wait_option);
-UINT        _tx_block_pool_create(TX_BLOCK_POOL *pool_ptr, CHAR *name_ptr, ULONG block_size,
+UINT        _tx_block_pool_create(TX_BLOCK_POOL *pool_ptr, TX_NAME_CONST CHAR *name_ptr, ULONG block_size,
                     VOID *pool_start, ULONG pool_size);
 UINT        _tx_block_pool_delete(TX_BLOCK_POOL *pool_ptr);
-UINT        _tx_block_pool_info_get(TX_BLOCK_POOL *pool_ptr, CHAR **name, ULONG *available_blocks,
+UINT        _tx_block_pool_info_get(TX_BLOCK_POOL *pool_ptr, TX_NAME_CONST CHAR **name, ULONG *available_blocks,
                     ULONG *total_blocks, TX_THREAD **first_suspended,
                     ULONG *suspended_count, TX_BLOCK_POOL **next_pool);
 UINT        _tx_block_pool_performance_info_get(TX_BLOCK_POOL *pool_ptr, ULONG *allocates, ULONG *releases,
@@ -1595,10 +1607,10 @@ UINT        _tx_block_release(VOID *block_ptr);
    application.  */
 
 UINT        _txe_block_allocate(TX_BLOCK_POOL *pool_ptr, VOID **block_ptr, ULONG wait_option);
-UINT        _txe_block_pool_create(TX_BLOCK_POOL *pool_ptr, CHAR *name_ptr, ULONG block_size,
+UINT        _txe_block_pool_create(TX_BLOCK_POOL *pool_ptr, TX_NAME_CONST CHAR *name_ptr, ULONG block_size,
                     VOID *pool_start, ULONG pool_size, UINT pool_control_block_size);
 UINT        _txe_block_pool_delete(TX_BLOCK_POOL *pool_ptr);
-UINT        _txe_block_pool_info_get(TX_BLOCK_POOL *pool_ptr, CHAR **name, ULONG *available_blocks,
+UINT        _txe_block_pool_info_get(TX_BLOCK_POOL *pool_ptr, TX_NAME_CONST CHAR **name, ULONG *available_blocks,
                     ULONG *total_blocks, TX_THREAD **first_suspended,
                     ULONG *suspended_count, TX_BLOCK_POOL **next_pool);
 UINT        _txe_block_pool_prioritize(TX_BLOCK_POOL *pool_ptr);
@@ -1609,10 +1621,10 @@ UINT        _txe_block_release(VOID *block_ptr);
 
 UINT        _tx_byte_allocate(TX_BYTE_POOL *pool_ptr, VOID **memory_ptr, ULONG memory_size,
                     ULONG wait_option);
-UINT        _tx_byte_pool_create(TX_BYTE_POOL *pool_ptr, CHAR *name_ptr, VOID *pool_start,
+UINT        _tx_byte_pool_create(TX_BYTE_POOL *pool_ptr, TX_NAME_CONST CHAR *name_ptr, VOID *pool_start,
                     ULONG pool_size);
 UINT        _tx_byte_pool_delete(TX_BYTE_POOL *pool_ptr);
-UINT        _tx_byte_pool_info_get(TX_BYTE_POOL *pool_ptr, CHAR **name, ULONG *available_bytes,
+UINT        _tx_byte_pool_info_get(TX_BYTE_POOL *pool_ptr, TX_NAME_CONST CHAR **name, ULONG *available_bytes,
                     ULONG *fragments, TX_THREAD **first_suspended,
                     ULONG *suspended_count, TX_BYTE_POOL **next_pool);
 UINT        _tx_byte_pool_performance_info_get(TX_BYTE_POOL *pool_ptr, ULONG *allocates, ULONG *releases,
@@ -1628,10 +1640,10 @@ UINT        _tx_byte_release(VOID *memory_ptr);
 
 UINT        _txe_byte_allocate(TX_BYTE_POOL *pool_ptr, VOID **memory_ptr, ULONG memory_size,
                     ULONG wait_option);
-UINT        _txe_byte_pool_create(TX_BYTE_POOL *pool_ptr, CHAR *name_ptr, VOID *pool_start,
+UINT        _txe_byte_pool_create(TX_BYTE_POOL *pool_ptr, TX_NAME_CONST CHAR *name_ptr, VOID *pool_start,
                     ULONG pool_size, UINT pool_control_block_size);
 UINT        _txe_byte_pool_delete(TX_BYTE_POOL *pool_ptr);
-UINT        _txe_byte_pool_info_get(TX_BYTE_POOL *pool_ptr, CHAR **name, ULONG *available_bytes,
+UINT        _txe_byte_pool_info_get(TX_BYTE_POOL *pool_ptr, TX_NAME_CONST CHAR **name, ULONG *available_bytes,
                     ULONG *fragments, TX_THREAD **first_suspended,
                     ULONG *suspended_count, TX_BYTE_POOL **next_pool);
 UINT        _txe_byte_pool_prioritize(TX_BYTE_POOL *pool_ptr);
@@ -1640,11 +1652,11 @@ UINT        _txe_byte_release(VOID *memory_ptr);
 
 /* Define event flags management function prototypes.  */
 
-UINT        _tx_event_flags_create(TX_EVENT_FLAGS_GROUP *group_ptr, CHAR *name_ptr);
+UINT        _tx_event_flags_create(TX_EVENT_FLAGS_GROUP *group_ptr, TX_NAME_CONST CHAR *name_ptr);
 UINT        _tx_event_flags_delete(TX_EVENT_FLAGS_GROUP *group_ptr);
 UINT        _tx_event_flags_get(TX_EVENT_FLAGS_GROUP *group_ptr, ULONG requested_flags,
                     UINT get_option, ULONG *actual_flags_ptr, ULONG wait_option);
-UINT        _tx_event_flags_info_get(TX_EVENT_FLAGS_GROUP *group_ptr, CHAR **name, ULONG *current_flags,
+UINT        _tx_event_flags_info_get(TX_EVENT_FLAGS_GROUP *group_ptr, TX_NAME_CONST CHAR **name, ULONG *current_flags,
                     TX_THREAD **first_suspended, ULONG *suspended_count,
                     TX_EVENT_FLAGS_GROUP **next_group);
 UINT        _tx_event_flags_performance_info_get(TX_EVENT_FLAGS_GROUP *group_ptr, ULONG *sets, ULONG *gets,
@@ -1659,11 +1671,11 @@ UINT        _tx_event_flags_set_notify(TX_EVENT_FLAGS_GROUP *group_ptr, VOID (*e
 /* Define error checking shells for API services.  These are only referenced by the
    application.  */
 
-UINT        _txe_event_flags_create(TX_EVENT_FLAGS_GROUP *group_ptr, CHAR *name_ptr, UINT event_control_block_size);
+UINT        _txe_event_flags_create(TX_EVENT_FLAGS_GROUP *group_ptr, TX_NAME_CONST CHAR *name_ptr, UINT event_control_block_size);
 UINT        _txe_event_flags_delete(TX_EVENT_FLAGS_GROUP *group_ptr);
 UINT        _txe_event_flags_get(TX_EVENT_FLAGS_GROUP *group_ptr, ULONG requested_flags,
                     UINT get_option, ULONG *actual_flags_ptr, ULONG wait_option);
-UINT        _txe_event_flags_info_get(TX_EVENT_FLAGS_GROUP *group_ptr, CHAR **name, ULONG *current_flags,
+UINT        _txe_event_flags_info_get(TX_EVENT_FLAGS_GROUP *group_ptr, TX_NAME_CONST CHAR **name, ULONG *current_flags,
                     TX_THREAD **first_suspended, ULONG *suspended_count,
                     TX_EVENT_FLAGS_GROUP **next_group);
 UINT        _txe_event_flags_set(TX_EVENT_FLAGS_GROUP *group_ptr, ULONG flags_to_set,
@@ -1678,10 +1690,10 @@ VOID        _tx_initialize_kernel_enter(VOID);
 
 /* Define mutex management function prototypes.  */
 
-UINT        _tx_mutex_create(TX_MUTEX *mutex_ptr, CHAR *name_ptr, UINT inherit);
+UINT        _tx_mutex_create(TX_MUTEX *mutex_ptr, TX_NAME_CONST CHAR *name_ptr, UINT inherit);
 UINT        _tx_mutex_delete(TX_MUTEX *mutex_ptr);
 UINT        _tx_mutex_get(TX_MUTEX *mutex_ptr, ULONG wait_option);
-UINT        _tx_mutex_info_get(TX_MUTEX *mutex_ptr, CHAR **name, ULONG *count, TX_THREAD **owner,
+UINT        _tx_mutex_info_get(TX_MUTEX *mutex_ptr, TX_NAME_CONST CHAR **name, ULONG *count, TX_THREAD **owner,
                     TX_THREAD **first_suspended, ULONG *suspended_count,
                     TX_MUTEX **next_mutex);
 UINT        _tx_mutex_performance_info_get(TX_MUTEX *mutex_ptr, ULONG *puts, ULONG *gets,
@@ -1695,10 +1707,10 @@ UINT        _tx_mutex_put(TX_MUTEX *mutex_ptr);
 /* Define error checking shells for API services.  These are only referenced by the
    application.  */
 
-UINT        _txe_mutex_create(TX_MUTEX *mutex_ptr, CHAR *name_ptr, UINT inherit, UINT mutex_control_block_size);
+UINT        _txe_mutex_create(TX_MUTEX *mutex_ptr, TX_NAME_CONST CHAR *name_ptr, UINT inherit, UINT mutex_control_block_size);
 UINT        _txe_mutex_delete(TX_MUTEX *mutex_ptr);
 UINT        _txe_mutex_get(TX_MUTEX *mutex_ptr, ULONG wait_option);
-UINT        _txe_mutex_info_get(TX_MUTEX *mutex_ptr, CHAR **name, ULONG *count, TX_THREAD **owner,
+UINT        _txe_mutex_info_get(TX_MUTEX *mutex_ptr, TX_NAME_CONST CHAR **name, ULONG *count, TX_THREAD **owner,
                     TX_THREAD **first_suspended, ULONG *suspended_count,
                     TX_MUTEX **next_mutex);
 UINT        _txe_mutex_prioritize(TX_MUTEX *mutex_ptr);
@@ -1707,11 +1719,11 @@ UINT        _txe_mutex_put(TX_MUTEX *mutex_ptr);
 
 /* Define queue management function prototypes.  */
 
-UINT        _tx_queue_create(TX_QUEUE *queue_ptr, CHAR *name_ptr, UINT message_size,
+UINT        _tx_queue_create(TX_QUEUE *queue_ptr, TX_NAME_CONST CHAR *name_ptr, UINT message_size,
                         VOID *queue_start, ULONG queue_size);
 UINT        _tx_queue_delete(TX_QUEUE *queue_ptr);
 UINT        _tx_queue_flush(TX_QUEUE *queue_ptr);
-UINT        _tx_queue_info_get(TX_QUEUE *queue_ptr, CHAR **name, ULONG *enqueued, ULONG *available_storage,
+UINT        _tx_queue_info_get(TX_QUEUE *queue_ptr, TX_NAME_CONST CHAR **name, ULONG *enqueued, ULONG *available_storage,
                     TX_THREAD **first_suspended, ULONG *suspended_count, TX_QUEUE **next_queue);
 UINT        _tx_queue_performance_info_get(TX_QUEUE *queue_ptr, ULONG *messages_sent, ULONG *messages_received,
                     ULONG *empty_suspensions, ULONG *full_suspensions, ULONG *full_errors, ULONG *timeouts);
@@ -1727,11 +1739,11 @@ UINT        _tx_queue_front_send(TX_QUEUE *queue_ptr, VOID *source_ptr, ULONG wa
 /* Define error checking shells for API services.  These are only referenced by the
    application.  */
 
-UINT        _txe_queue_create(TX_QUEUE *queue_ptr, CHAR *name_ptr, UINT message_size,
+UINT        _txe_queue_create(TX_QUEUE *queue_ptr, TX_NAME_CONST CHAR *name_ptr, UINT message_size,
                         VOID *queue_start, ULONG queue_size, UINT queue_control_block_size);
 UINT        _txe_queue_delete(TX_QUEUE *queue_ptr);
 UINT        _txe_queue_flush(TX_QUEUE *queue_ptr);
-UINT        _txe_queue_info_get(TX_QUEUE *queue_ptr, CHAR **name, ULONG *enqueued, ULONG *available_storage,
+UINT        _txe_queue_info_get(TX_QUEUE *queue_ptr, TX_NAME_CONST CHAR **name, ULONG *enqueued, ULONG *available_storage,
                     TX_THREAD **first_suspended, ULONG *suspended_count, TX_QUEUE **next_queue);
 UINT        _txe_queue_prioritize(TX_QUEUE *queue_ptr);
 UINT        _txe_queue_receive(TX_QUEUE *queue_ptr, VOID *destination_ptr, ULONG wait_option);
@@ -1743,10 +1755,10 @@ UINT        _txe_queue_front_send(TX_QUEUE *queue_ptr, VOID *source_ptr, ULONG w
 /* Define semaphore management function prototypes.  */
 
 UINT        _tx_semaphore_ceiling_put(TX_SEMAPHORE *semaphore_ptr, ULONG ceiling);
-UINT        _tx_semaphore_create(TX_SEMAPHORE *semaphore_ptr, CHAR *name_ptr, ULONG initial_count);
+UINT        _tx_semaphore_create(TX_SEMAPHORE *semaphore_ptr, TX_NAME_CONST CHAR *name_ptr, ULONG initial_count);
 UINT        _tx_semaphore_delete(TX_SEMAPHORE *semaphore_ptr);
 UINT        _tx_semaphore_get(TX_SEMAPHORE *semaphore_ptr, ULONG wait_option);
-UINT        _tx_semaphore_info_get(TX_SEMAPHORE *semaphore_ptr, CHAR **name, ULONG *current_value,
+UINT        _tx_semaphore_info_get(TX_SEMAPHORE *semaphore_ptr, TX_NAME_CONST CHAR **name, ULONG *current_value,
                     TX_THREAD **first_suspended, ULONG *suspended_count,
                     TX_SEMAPHORE **next_semaphore);
 UINT        _tx_semaphore_performance_info_get(TX_SEMAPHORE *semaphore_ptr, ULONG *puts, ULONG *gets,
@@ -1761,10 +1773,10 @@ UINT        _tx_semaphore_put_notify(TX_SEMAPHORE *semaphore_ptr, VOID (*semapho
    application.  */
 
 UINT        _txe_semaphore_ceiling_put(TX_SEMAPHORE *semaphore_ptr, ULONG ceiling);
-UINT        _txe_semaphore_create(TX_SEMAPHORE *semaphore_ptr, CHAR *name_ptr, ULONG initial_count, UINT semaphore_control_block_size);
+UINT        _txe_semaphore_create(TX_SEMAPHORE *semaphore_ptr, TX_NAME_CONST CHAR *name_ptr, ULONG initial_count, UINT semaphore_control_block_size);
 UINT        _txe_semaphore_delete(TX_SEMAPHORE *semaphore_ptr);
 UINT        _txe_semaphore_get(TX_SEMAPHORE *semaphore_ptr, ULONG wait_option);
-UINT        _txe_semaphore_info_get(TX_SEMAPHORE *semaphore_ptr, CHAR **name, ULONG *current_value,
+UINT        _txe_semaphore_info_get(TX_SEMAPHORE *semaphore_ptr, TX_NAME_CONST CHAR **name, ULONG *current_value,
                     TX_THREAD **first_suspended, ULONG *suspended_count,
                     TX_SEMAPHORE **next_semaphore);
 UINT        _txe_semaphore_prioritize(TX_SEMAPHORE *semaphore_ptr);
@@ -1776,15 +1788,22 @@ UINT        _txe_semaphore_put_notify(TX_SEMAPHORE *semaphore_ptr, VOID (*semaph
 
 VOID        _tx_thread_context_save(VOID);
 VOID        _tx_thread_context_restore(VOID);
-UINT        _tx_thread_create(TX_THREAD *thread_ptr, CHAR *name_ptr,
+UINT        _tx_thread_create(TX_THREAD *thread_ptr, TX_NAME_CONST CHAR *name_ptr,
                 VOID (*entry_function)(ULONG entry_input), ULONG entry_input,
                 VOID *stack_start, ULONG stack_size,
                 UINT priority, UINT preempt_threshold,
                 ULONG time_slice, UINT auto_start);
+#ifdef TX_ENABLE_POINTER_CONTEXT
+UINT        _tx_thread_create_ptr(TX_THREAD *thread_ptr, TX_NAME_CONST CHAR *name_ptr,
+                VOID (*entry_function)(VOID *entry_input), VOID *entry_input,
+                VOID *stack_start, ULONG stack_size,
+                UINT priority, UINT preempt_threshold,
+                ULONG time_slice, UINT auto_start);
+#endif
 UINT        _tx_thread_delete(TX_THREAD *thread_ptr);
 UINT        _tx_thread_entry_exit_notify(TX_THREAD *thread_ptr, VOID (*thread_entry_exit_notify)(TX_THREAD *notify_thread_ptr, UINT type));
 TX_THREAD  *_tx_thread_identify(VOID);
-UINT        _tx_thread_info_get(TX_THREAD *thread_ptr, CHAR **name, UINT *state, ULONG *run_count,
+UINT        _tx_thread_info_get(TX_THREAD *thread_ptr, TX_NAME_CONST CHAR **name, UINT *state, ULONG *run_count,
                 UINT *priority, UINT *preemption_threshold, ULONG *time_slice,
                 TX_THREAD **next_thread, TX_THREAD **next_suspended_thread);
 UINT        _tx_thread_interrupt_control(UINT new_posture);
@@ -1813,14 +1832,21 @@ UINT        _tx_thread_wait_abort(TX_THREAD *thread_ptr);
 /* Define error checking shells for API services.  These are only referenced by the
    application.  */
 
-UINT        _txe_thread_create(TX_THREAD *thread_ptr, CHAR *name_ptr,
+UINT        _txe_thread_create(TX_THREAD *thread_ptr, TX_NAME_CONST CHAR *name_ptr,
                 VOID (*entry_function)(ULONG entry_input), ULONG entry_input,
                 VOID *stack_start, ULONG stack_size,
                 UINT priority, UINT preempt_threshold,
                 ULONG time_slice, UINT auto_start, UINT thread_control_block_size);
+#ifdef TX_ENABLE_POINTER_CONTEXT
+UINT        _txe_thread_create_ptr(TX_THREAD *thread_ptr, TX_NAME_CONST CHAR *name_ptr,
+                VOID (*entry_function)(VOID *entry_input), VOID *entry_input,
+                VOID *stack_start, ULONG stack_size,
+                UINT priority, UINT preempt_threshold,
+                ULONG time_slice, UINT auto_start, UINT thread_control_block_size);
+#endif
 UINT        _txe_thread_delete(TX_THREAD *thread_ptr);
 UINT        _txe_thread_entry_exit_notify(TX_THREAD *thread_ptr, VOID (*thread_entry_exit_notify)(TX_THREAD *notify_thread_ptr, UINT type));
-UINT        _txe_thread_info_get(TX_THREAD *thread_ptr, CHAR **name, UINT *state, ULONG *run_count,
+UINT        _txe_thread_info_get(TX_THREAD *thread_ptr, TX_NAME_CONST CHAR **name, UINT *state, ULONG *run_count,
                 UINT *priority, UINT *preemption_threshold, ULONG *time_slice,
                 TX_THREAD **next_thread, TX_THREAD **next_suspended_thread);
 UINT        _txe_thread_preemption_change(TX_THREAD *thread_ptr, UINT new_threshold,
@@ -1840,12 +1866,17 @@ UINT        _txe_thread_wait_abort(TX_THREAD *thread_ptr);
 
 UINT        _tx_timer_activate(TX_TIMER *timer_ptr);
 UINT        _tx_timer_change(TX_TIMER *timer_ptr, ULONG initial_ticks, ULONG reschedule_ticks);
-UINT        _tx_timer_create(TX_TIMER *timer_ptr, CHAR *name_ptr,
+UINT        _tx_timer_create(TX_TIMER *timer_ptr, TX_NAME_CONST CHAR *name_ptr,
                 VOID (*expiration_function)(ULONG input), ULONG expiration_input,
                 ULONG initial_ticks, ULONG reschedule_ticks, UINT auto_activate);
+#ifdef TX_ENABLE_POINTER_CONTEXT
+UINT        _tx_timer_create_ptr(TX_TIMER *timer_ptr, TX_NAME_CONST CHAR *name_ptr,
+                VOID (*expiration_function)(VOID *input), VOID *expiration_input,
+                ULONG initial_ticks, ULONG reschedule_ticks, UINT auto_activate);
+#endif
 UINT        _tx_timer_deactivate(TX_TIMER *timer_ptr);
 UINT        _tx_timer_delete(TX_TIMER *timer_ptr);
-UINT        _tx_timer_info_get(TX_TIMER *timer_ptr, CHAR **name, UINT *active, ULONG *remaining_ticks,
+UINT        _tx_timer_info_get(TX_TIMER *timer_ptr, TX_NAME_CONST CHAR **name, UINT *active, ULONG *remaining_ticks,
                 ULONG *reschedule_ticks, TX_TIMER **next_timer);
 UINT        _tx_timer_performance_info_get(TX_TIMER *timer_ptr, ULONG *activates, ULONG *reactivates,
                 ULONG *deactivates, ULONG *expirations, ULONG *expiration_adjusts);
@@ -1861,12 +1892,17 @@ VOID        _tx_time_set(ULONG new_time);
 
 UINT        _txe_timer_activate(TX_TIMER *timer_ptr);
 UINT        _txe_timer_change(TX_TIMER *timer_ptr, ULONG initial_ticks, ULONG reschedule_ticks);
-UINT        _txe_timer_create(TX_TIMER *timer_ptr, CHAR *name_ptr,
+UINT        _txe_timer_create(TX_TIMER *timer_ptr, TX_NAME_CONST CHAR *name_ptr,
                 VOID (*expiration_function)(ULONG input), ULONG expiration_input,
                 ULONG initial_ticks, ULONG reschedule_ticks, UINT auto_activate, UINT timer_control_block_size);
+#ifdef TX_ENABLE_POINTER_CONTEXT
+UINT        _txe_timer_create_ptr(TX_TIMER *timer_ptr, TX_NAME_CONST CHAR *name_ptr,
+                VOID (*expiration_function)(VOID *input), VOID *expiration_input,
+                ULONG initial_ticks, ULONG reschedule_ticks, UINT auto_activate, UINT timer_control_block_size);
+#endif
 UINT        _txe_timer_deactivate(TX_TIMER *timer_ptr);
 UINT        _txe_timer_delete(TX_TIMER *timer_ptr);
-UINT        _txe_timer_info_get(TX_TIMER *timer_ptr, CHAR **name, UINT *active, ULONG *remaining_ticks,
+UINT        _txe_timer_info_get(TX_TIMER *timer_ptr, TX_NAME_CONST CHAR **name, UINT *active, ULONG *remaining_ticks,
                 ULONG *reschedule_ticks, TX_TIMER **next_timer);
 
 
@@ -1897,6 +1933,19 @@ UINT        _tx_trace_interrupt_control(UINT new_posture);
 
 #ifndef TX_THREAD_STACK_ANALYZE_EXTENSION
 #define TX_THREAD_STACK_ANALYZE_EXTENSION
+#endif
+
+
+/* Define the number of consecutive stack fill pattern words the thread stack analyze function must
+   observe, working towards the lowest address of the stack, before it accepts a probe location as
+   unused. A value of one restores the original behavior, where a single word that happens to still
+   hold the fill pattern - an unwritten hole inside an otherwise used region, such as the padding of
+   a partially initialized local array - can make the binary search stop early and under-report the
+   stack usage. Larger values make the result more accurate at the cost of a few additional reads
+   per binary search iteration. This can be re-defined in tx_port.h.  */
+
+#ifndef TX_THREAD_STACK_ANALYZE_FILL_WORDS
+#define TX_THREAD_STACK_ANALYZE_FILL_WORDS              ((ULONG) 8)
 #endif
 
 
@@ -1967,7 +2016,8 @@ TX_THREAD               *_tx_misra_ulong_to_thread_pointer_convert(ULONG value);
 VOID                    *_tx_misra_timer_indirect_to_void_pointer_convert(TX_TIMER_INTERNAL **pointer);
 CHAR                    *_tx_misra_const_char_to_char_pointer_convert(const char *pointer);
 TX_THREAD               *_tx_misra_void_to_thread_pointer_convert(VOID  *pointer);
-UCHAR                   *_tx_misra_char_to_uchar_pointer_convert(CHAR  *pointer);
+const UCHAR             *_tx_misra_char_to_uchar_pointer_convert(TX_NAME_CONST CHAR *pointer);
+const UCHAR             *_tx_misra_const_uchar_pointer_add(const UCHAR *pointer, ULONG amount);
 VOID                    _tx_misra_event_flags_group_not_used(TX_EVENT_FLAGS_GROUP *group_ptr);
 VOID                    _tx_misra_event_flags_set_notify_not_used(VOID (*events_set_notify)(TX_EVENT_FLAGS_GROUP *notify_group_ptr));
 VOID                    _tx_misra_queue_not_used(TX_QUEUE *queue_ptr);
@@ -1979,6 +2029,7 @@ VOID                    _tx_misra_thread_entry_exit_notify_not_used(VOID (*threa
 
 #define TX_MEMSET(a,b,c)                                _tx_misra_memset((a), (UINT) (b), (UINT) (c))
 #define TX_UCHAR_POINTER_ADD(a,b)                       _tx_misra_uchar_pointer_add((UCHAR *) (a), (ULONG) (b))
+#define TX_CONST_UCHAR_POINTER_ADD(a,b)                 _tx_misra_const_uchar_pointer_add((const UCHAR *) (a), (ULONG) (b))
 #define TX_UCHAR_POINTER_SUB(a,b)                       _tx_misra_uchar_pointer_sub((UCHAR *) (a), (ULONG) (b))
 #define TX_UCHAR_POINTER_DIF(a,b)                       _tx_misra_uchar_pointer_dif((UCHAR *) (a), (UCHAR *) (b))
 #define TX_ULONG_POINTER_ADD(a,b)                       _tx_misra_ulong_pointer_add((ULONG *) (a), (ULONG) (b))
@@ -2039,6 +2090,7 @@ VOID                    _tx_misra_thread_entry_exit_notify_not_used(VOID (*threa
 #endif
 
 #define TX_UCHAR_POINTER_ADD(a,b)                       (((UCHAR *) (a)) + ((UINT) (b)))
+#define TX_CONST_UCHAR_POINTER_ADD(a,b)                 (((const UCHAR *) (a)) + ((UINT) (b)))
 #define TX_UCHAR_POINTER_SUB(a,b)                       (((UCHAR *) (a)) - ((UINT) (b)))
 #define TX_UCHAR_POINTER_DIF(a,b)                       ((ULONG)(((UCHAR *) (a)) - ((UCHAR *) (b))))
 #define TX_ULONG_POINTER_ADD(a,b)                       (((ULONG *) (a)) + ((UINT) (b)))
@@ -2086,7 +2138,7 @@ VOID                    _tx_misra_thread_entry_exit_notify_not_used(VOID (*threa
 #endif
 #define TX_CONST_CHAR_TO_CHAR_POINTER_CONVERT(a)        ((CHAR *) ((VOID *) (a)))
 #define TX_VOID_TO_THREAD_POINTER_CONVERT(a)            ((TX_THREAD *) ((VOID *) (a)))
-#define TX_CHAR_TO_UCHAR_POINTER_CONVERT(a)             ((UCHAR *) ((VOID *) (a)))
+#define TX_CHAR_TO_UCHAR_POINTER_CONVERT(a)             ((const UCHAR *) ((const VOID *) (a)))
 #ifndef TX_EVENT_FLAGS_GROUP_NOT_USED
 #define TX_EVENT_FLAGS_GROUP_NOT_USED(a)                ((void)(a))
 #endif
@@ -2128,6 +2180,15 @@ VOID                    _tx_misra_thread_entry_exit_notify_not_used(VOID (*threa
 /* Define safety critical configuration and exception handling.  */
 
 #ifdef TX_SAFETY_CRITICAL
+#ifndef TX_SAFETY_CRITICAL_BUILD_CHECK
+#define TX_SAFETY_CRITICAL_BUILD_CHECK
+#endif
+#ifndef TX_SAFETY_CRITICAL_EXCEPTION_ENABLE
+#define TX_SAFETY_CRITICAL_EXCEPTION_ENABLE
+#endif
+#endif
+
+#ifdef TX_SAFETY_CRITICAL_BUILD_CHECK
 
 /* Ensure the maximum number of priorities is defined in safety critical mode.  */
 #ifndef TX_MAX_PRIORITIES
@@ -2159,11 +2220,6 @@ VOID                    _tx_misra_thread_entry_exit_notify_not_used(VOID (*threa
 #error "TX_DISABLE_STACK_FILLING must not be defined."
 #endif
 
-/* Ensure enable stack checking is not defined.  */
-#ifdef TX_ENABLE_STACK_CHECKING
-#error "TX_ENABLE_STACK_CHECKING must not be defined."
-#endif
-
 /* Ensure disable preemption-threshold is not defined.  */
 #ifdef TX_DISABLE_PREEMPTION_THRESHOLD
 #error "TX_DISABLE_PREEMPTION_THRESHOLD must not be defined."
@@ -2179,11 +2235,6 @@ VOID                    _tx_misra_thread_entry_exit_notify_not_used(VOID (*threa
 #error "TX_NO_TIMER must not be defined."
 #endif
 
-/* Ensure disable notify callbacks is not defined.  */
-#ifdef TX_DISABLE_NOTIFY_CALLBACKS
-#error "TX_DISABLE_NOTIFY_CALLBACKS must not be defined."
-#endif
-
 /* Ensure in-line thread suspend/resume is not defined.  */
 #ifdef TX_INLINE_THREAD_RESUME_SUSPEND
 #error "TX_INLINE_THREAD_RESUME_SUSPEND must not be defined."
@@ -2192,11 +2243,6 @@ VOID                    _tx_misra_thread_entry_exit_notify_not_used(VOID (*threa
 /* Ensure not interruptable is not defined.  */
 #ifdef TX_NOT_INTERRUPTABLE
 #error "TX_NOT_INTERRUPTABLE must not be defined."
-#endif
-
-/* Ensure event trace enable is not defined.  */
-#ifdef TX_ENABLE_EVENT_TRACE
-#error "TX_ENABLE_EVENT_TRACE must not be defined."
 #endif
 
 /* Ensure block pool performance info enable is not defined.  */
@@ -2239,6 +2285,10 @@ VOID                    _tx_misra_thread_entry_exit_notify_not_used(VOID (*threa
 #error "TX_TIMER_ENABLE_PERFORMANCE_INFO must not be defined."
 #endif
 
+#endif
+
+
+#if defined(TX_SAFETY_CRITICAL) || defined(TX_SAFETY_CRITICAL_EXCEPTION_ENABLE)
 
 /* Now define the safety critical exception handler.  */
 
@@ -2252,6 +2302,9 @@ VOID    _tx_safety_critical_exception_handler(CHAR *file_name, INT line_number, 
 #ifndef TX_SAFETY_CRITICAL_EXCEPTION_HANDLER
 #define TX_SAFETY_CRITICAL_EXCEPTION_HANDLER    VOID  _tx_safety_critical_exception_handler(CHAR *file_name, INT line_number, UINT status) \
                                                 { \
+                                                    TX_PARAMETER_NOT_USED(file_name); \
+                                                    TX_PARAMETER_NOT_USED(line_number); \
+                                                    TX_PARAMETER_NOT_USED(status); \
                                                     while(1) \
                                                     { \
                                                     } \
@@ -2377,4 +2430,3 @@ void __ghs_rnerr(char *errMsg, int stackLevels, int stackTraceDisplay, void *hex
 #endif
 
 #endif
-

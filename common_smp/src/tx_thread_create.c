@@ -1,12 +1,15 @@
 /***************************************************************************
- * Copyright (c) 2024 Microsoft Corporation 
- * 
+ * Copyright (c) 2024 Microsoft Corporation
+ * Copyright (c) 2026-present Eclipse ThreadX contributors
+ *
  * This program and the accompanying materials are made available under the
  * terms of the MIT License which is available at
  * https://opensource.org/licenses/MIT.
- * 
+ *
  * SPDX-License-Identifier: MIT
  **************************************************************************/
+
+// Portions of this file were generated with AI assistance.
 
 
 /**************************************************************************/
@@ -75,29 +78,25 @@
 /*    Application Code                                                    */
 /*    _tx_timer_initialize                  Create system timer thread    */
 /*                                                                        */
-/*  RELEASE HISTORY                                                       */
-/*                                                                        */
-/*    DATE              NAME                      DESCRIPTION             */
-/*                                                                        */
-/*  09-30-2020      William E. Lamie        Initial Version 6.1           */
-/*  12-31-2020      Andres Mlinar           Modified comment(s),          */
-/*                                            resulting in version 6.1.3  */
-/*  08-02-2021      Scott Larson            Removed unneeded cast,        */
-/*                                            resulting in version 6.1.8  */
-/*  10-31-2022      Scott Larson            Removed ifdef block to always */
-/*                                            restore interrupts at end   */
-/*                                            of if block,                */
-/*                                            resulting in version 6.2.0  */
-/*  10-31-2023      Xiuwen Cai              Modified comment(s),          */
-/*                                            added option for random     */
-/*                                            number stack filling,       */
-/*                                            resulting in version 6.3.0  */
-/*                                                                        */
+#ifdef TX_ENABLE_POINTER_CONTEXT
+static UINT  _tx_thread_create_initial(TX_THREAD *thread_ptr, TX_NAME_CONST CHAR *name_ptr,
+                                       VOID (*entry_function)(ULONG id), ULONG entry_input,
+                                       VOID (*entry_function_ptr)(VOID *id), VOID *entry_input_ptr,
+                                       VOID *stack_start, ULONG stack_size, UINT priority, UINT preempt_threshold,
+                                       ULONG time_slice, UINT auto_start);
+
 /**************************************************************************/
-UINT  _tx_thread_create(TX_THREAD *thread_ptr, CHAR *name_ptr,
+static UINT  _tx_thread_create_initial(TX_THREAD *thread_ptr, TX_NAME_CONST CHAR *name_ptr,
+                                       VOID (*entry_function)(ULONG id), ULONG entry_input,
+                                       VOID (*entry_function_ptr)(VOID *id), VOID *entry_input_ptr,
+                                       VOID *stack_start, ULONG stack_size, UINT priority, UINT preempt_threshold,
+                                       ULONG time_slice, UINT auto_start)
+#else
+UINT  _tx_thread_create(TX_THREAD *thread_ptr, TX_NAME_CONST CHAR *name_ptr,
                             VOID (*entry_function)(ULONG id), ULONG entry_input,
                             VOID *stack_start, ULONG stack_size, UINT priority, UINT preempt_threshold,
                             ULONG time_slice, UINT auto_start)
+#endif
 {
 
 TX_INTERRUPT_SAVE_AREA
@@ -110,19 +109,27 @@ UCHAR                   *temp_ptr;
 ALIGN_TYPE              new_stack_start;
 ALIGN_TYPE              updated_stack_start;
 #endif
+#if defined(TX_ENABLE_RANDOM_NUMBER_STACK_FILLING) && defined(TX_ENABLE_STACK_CHECKING) && !defined(TX_DISABLE_STACK_FILLING)
+ULONG                   stack_fill_value;
+#endif
 
 
 #ifndef TX_DISABLE_STACK_FILLING
 #if defined(TX_ENABLE_RANDOM_NUMBER_STACK_FILLING) && defined(TX_ENABLE_STACK_CHECKING)
 
     /* Initialize the stack fill value to a 8-bit random value.  */
-    thread_ptr -> tx_thread_stack_fill_value = ((ULONG) TX_RAND()) & 0xFFUL;
+    stack_fill_value =  ((ULONG) TX_RAND()) & 0xFFUL;
 
     /* Duplicate the random value in each of the 4 bytes of the stack fill value.  */
-    thread_ptr -> tx_thread_stack_fill_value = thread_ptr -> tx_thread_stack_fill_value |
-                    (thread_ptr -> tx_thread_stack_fill_value << 8) |
-                    (thread_ptr -> tx_thread_stack_fill_value << 16) |
-                    (thread_ptr -> tx_thread_stack_fill_value << 24);
+    stack_fill_value =  stack_fill_value |
+                    (stack_fill_value << 8) |
+                    (stack_fill_value << 16) |
+                    (stack_fill_value << 24);
+
+    /* Store the fill value in the control block so that the stack fill below picks it up
+       through the TX_STACK_FILL macro.  The control block is cleared further down in this
+       function, so the value is stored again once that has been done.  */
+    thread_ptr -> tx_thread_stack_fill_value =  stack_fill_value;
 #endif
 
     /* Set the thread stack to a pattern prior to creating the initial
@@ -139,7 +146,7 @@ ALIGN_TYPE              updated_stack_start;
     stack_size =  ((stack_size/(sizeof(ULONG))) * (sizeof(ULONG))) - (sizeof(ULONG));
 
     /* Ensure the starting stack address is evenly aligned.  */
-    new_stack_start =  TX_POINTER_TO_ALIGN_TYPE_CONVERT(stack_start);
+    new_stack_start =  (ALIGN_TYPE) ((VOID *) stack_start);
     updated_stack_start =  (((new_stack_start) + ((sizeof(ULONG)) - ((ULONG) 1)) ) & (~((sizeof(ULONG)) - ((ULONG) 1))));
 
     /* Determine if the starting stack address is different.  */
@@ -151,7 +158,7 @@ ALIGN_TYPE              updated_stack_start;
     }
 
     /* Update the starting stack pointer.  */
-    stack_start =  TX_ALIGN_TYPE_TO_POINTER_CONVERT(updated_stack_start);
+    stack_start =  (VOID *) ((ALIGN_TYPE) updated_stack_start);
 #endif
 
     /* Prepare the thread control block prior to placing it on the created
@@ -160,10 +167,22 @@ ALIGN_TYPE              updated_stack_start;
     /* Initialize thread control block to all zeros.  */
     TX_MEMSET(thread_ptr, 0, sizeof(TX_THREAD));
 
+#if defined(TX_ENABLE_RANDOM_NUMBER_STACK_FILLING) && defined(TX_ENABLE_STACK_CHECKING) && !defined(TX_DISABLE_STACK_FILLING)
+
+    /* Clearing the control block reset the stack fill value, so store the value that was
+       actually used to fill the stack again.  Otherwise the stack checking and stack analyze
+       routines would look for a pattern that is not the one present in the stack.  */
+    thread_ptr -> tx_thread_stack_fill_value =  stack_fill_value;
+#endif
+
     /* Place the supplied parameters into the thread's control block.  */
     thread_ptr -> tx_thread_name =                name_ptr;
     thread_ptr -> tx_thread_entry =               entry_function;
     thread_ptr -> tx_thread_entry_parameter =     entry_input;
+#ifdef TX_ENABLE_POINTER_CONTEXT
+    thread_ptr -> tx_thread_entry_ptr =           entry_function_ptr;
+    thread_ptr -> tx_thread_entry_parameter_ptr = entry_input_ptr;
+#endif
     thread_ptr -> tx_thread_stack_start =         stack_start;
     thread_ptr -> tx_thread_stack_size =          stack_size;
     thread_ptr -> tx_thread_priority =            priority;
@@ -401,3 +420,95 @@ ALIGN_TYPE              updated_stack_start;
     return(TX_SUCCESS);
 }
 
+#ifdef TX_ENABLE_POINTER_CONTEXT
+
+
+/**************************************************************************/
+/*                                                                        */
+/*  FUNCTION                                               RELEASE        */
+/*                                                                        */
+/*    _tx_thread_create                                  PORTABLE SMP     */
+/*                                                           6.3.0        */
+/*  AUTHOR                                                                */
+/*                                                                        */
+/*    William E. Lamie, Microsoft Corporation                             */
+/*                                                                        */
+/*  DESCRIPTION                                                           */
+/*                                                                        */
+/*    This function creates a thread with ULONG input parameter.          */
+/*                                                                        */
+/*  INPUT                                                                 */
+/*                                                                        */
+/*    thread_ptr                            Thread control block pointer  */
+/*    name                                  Pointer to thread name string */
+/*    entry_function                        Entry function of the thread  */
+/*    entry_input                           32-bit input value to thread  */
+/*    stack_start                           Pointer to start of stack     */
+/*    stack_size                            Stack size in bytes           */
+/*    priority                              Priority of thread            */
+/*    preempt_threshold                     Preemption threshold          */
+/*    time_slice                            Thread time-slice value       */
+/*    auto_start                            Automatic start selection     */
+/*                                                                        */
+/*  OUTPUT                                                                */
+/*                                                                        */
+/*    return status                         Thread create return status   */
+/*                                                                        */
+/**************************************************************************/
+UINT  _tx_thread_create(TX_THREAD *thread_ptr, TX_NAME_CONST CHAR *name_ptr,
+                        VOID (*entry_function)(ULONG id), ULONG entry_input,
+                        VOID *stack_start, ULONG stack_size, UINT priority, UINT preempt_threshold,
+                        ULONG time_slice, UINT auto_start)
+{
+    return(_tx_thread_create_initial(thread_ptr, name_ptr,
+                                     entry_function, entry_input,
+                                     TX_NULL, TX_NULL,
+                                     stack_start, stack_size, priority, preempt_threshold,
+                                     time_slice, auto_start));
+}
+
+
+/**************************************************************************/
+/*                                                                        */
+/*  FUNCTION                                               RELEASE        */
+/*                                                                        */
+/*    _tx_thread_create_ptr                               PORTABLE SMP     */
+/*                                                           6.3.0        */
+/*  AUTHOR                                                                */
+/*                                                                        */
+/*    William E. Lamie, Microsoft Corporation                             */
+/*                                                                        */
+/*  DESCRIPTION                                                           */
+/*                                                                        */
+/*    This function creates a thread with pointer context input.          */
+/*                                                                        */
+/*  INPUT                                                                 */
+/*                                                                        */
+/*    thread_ptr                            Thread control block pointer  */
+/*    name                                  Pointer to thread name string */
+/*    entry_function                        Entry function of the thread  */
+/*    entry_input                           Pointer input value to thread */
+/*    stack_start                           Pointer to start of stack     */
+/*    stack_size                            Stack size in bytes           */
+/*    priority                              Priority of thread            */
+/*    preempt_threshold                     Preemption threshold          */
+/*    time_slice                            Thread time-slice value       */
+/*    auto_start                            Automatic start selection     */
+/*                                                                        */
+/*  OUTPUT                                                                */
+/*                                                                        */
+/*    return status                         Thread create return status   */
+/*                                                                        */
+/**************************************************************************/
+UINT  _tx_thread_create_ptr(TX_THREAD *thread_ptr, TX_NAME_CONST CHAR *name_ptr,
+                            VOID (*entry_function)(VOID *id), VOID *entry_input,
+                            VOID *stack_start, ULONG stack_size, UINT priority, UINT preempt_threshold,
+                            ULONG time_slice, UINT auto_start)
+{
+    return(_tx_thread_create_initial(thread_ptr, name_ptr,
+                                     TX_NULL, 0,
+                                     entry_function, entry_input,
+                                     stack_start, stack_size, priority, preempt_threshold,
+                                     time_slice, auto_start));
+}
+#endif /* TX_ENABLE_POINTER_CONTEXT */

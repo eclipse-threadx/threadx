@@ -1,12 +1,15 @@
 /***************************************************************************
- * Copyright (c) 2024 Microsoft Corporation 
- * 
+ * Copyright (c) 2024 Microsoft Corporation
+ * Copyright (c) 2026-present Eclipse ThreadX contributors
+ *
  * This program and the accompanying materials are made available under the
  * terms of the MIT License which is available at
  * https://opensource.org/licenses/MIT.
- * 
+ *
  * SPDX-License-Identifier: MIT
  **************************************************************************/
+
+// Portions of this file were generated with AI assistance.
 
 
 /**************************************************************************/
@@ -80,33 +83,23 @@
 /*    _txm_module_manager_stop              Initiate module's stop thread */
 /*    _txm_module_manager_kernel_dispatch   Kernel dispatch function      */
 /*                                                                        */
-/*  RELEASE HISTORY                                                       */
-/*                                                                        */
-/*    DATE              NAME                      DESCRIPTION             */
-/*                                                                        */
-/*  09-30-2020      Scott Larson            Initial Version 6.1           */
-/*  12-31-2020      Scott Larson            Modified comment(s),          */
-/*                                            fix stack overlap checking, */
-/*                                            added 64-bit support,       */
-/*                                            added SMP support,          */
-/*                                            resulting in version 6.1.3  */
-/*  03-08-2023      Scott Larson            Check module stack for        */
-/*                                            overlap,                    */
-/*                                            resulting in version 6.2.1  */
-/*  10-31-2023      Xiuwen Cai, Yajun xia   Modified comment(s),          */
-/*                                            added option for random     */
-/*                                            number stack filling,       */
-/*                                            fixed the kernel stack      */
-/*                                            allocation issue,           */
-/*                                            resulting in version 6.3.0  */
-/*                                                                        */
 /**************************************************************************/
-UINT  _txm_module_manager_thread_create(TX_THREAD *thread_ptr, CHAR *name_ptr,
+#ifdef TX_ENABLE_POINTER_CONTEXT
+static UINT  _txm_module_manager_thread_create_initial(TX_THREAD *thread_ptr, TX_NAME_CONST CHAR *name_ptr,
+                            VOID (*shell_function)(TX_THREAD *, TXM_MODULE_INSTANCE *),
+                            VOID (*entry_function)(ULONG id), ULONG entry_input,
+                            VOID (*entry_function_ptr)(VOID *), VOID *entry_input_ptr,
+                            VOID *stack_start, ULONG stack_size, UINT priority, UINT preempt_threshold,
+                            ULONG time_slice, UINT auto_start,
+                            UINT thread_control_block_size, TXM_MODULE_INSTANCE *module_instance)
+#else
+UINT  _txm_module_manager_thread_create(TX_THREAD *thread_ptr, TX_NAME_CONST CHAR *name_ptr,
                             VOID (*shell_function)(TX_THREAD *, TXM_MODULE_INSTANCE *),
                             VOID (*entry_function)(ULONG id), ULONG entry_input,
                             VOID *stack_start, ULONG stack_size, UINT priority, UINT preempt_threshold,
                             ULONG time_slice, UINT auto_start,
                             UINT thread_control_block_size, TXM_MODULE_INSTANCE *module_instance)
+#endif
 {
 
 TX_INTERRUPT_SAVE_AREA
@@ -122,6 +115,9 @@ UCHAR                   *temp_ptr;
 #ifdef TX_ENABLE_STACK_CHECKING
 ALIGN_TYPE              new_stack_start;
 ALIGN_TYPE              updated_stack_start;
+#endif
+#if defined(TX_ENABLE_RANDOM_NUMBER_STACK_FILLING) && defined(TX_ENABLE_STACK_CHECKING) && !defined(TX_DISABLE_STACK_FILLING)
+ULONG                   stack_fill_value;
 #endif
 TXM_MODULE_THREAD_ENTRY_INFO *thread_entry_info;
 VOID                    *stack_end;
@@ -207,7 +203,11 @@ ULONG                   i;
     }
 
     /* Check for invalid thread entry point.  */
+#ifdef TX_ENABLE_POINTER_CONTEXT
+    if ((entry_function == TX_NULL) && (entry_function_ptr == TX_NULL))
+#else
     if (entry_function == TX_NULL)
+#endif
     {
 
         /* Invalid stack or entry point, return appropriate error code.  */
@@ -280,13 +280,18 @@ ULONG                   i;
 #if defined(TX_ENABLE_RANDOM_NUMBER_STACK_FILLING) && defined(TX_ENABLE_STACK_CHECKING)
 
     /* Initialize the stack fill value to a 8-bit random value.  */
-    thread_ptr -> tx_thread_stack_fill_value = ((ULONG) TX_RAND()) & 0xFFUL;
+    stack_fill_value =  ((ULONG) TX_RAND()) & 0xFFUL;
 
     /* Duplicate the random value in each of the 4 bytes of the stack fill value.  */
-    thread_ptr -> tx_thread_stack_fill_value = thread_ptr -> tx_thread_stack_fill_value |
-                    (thread_ptr -> tx_thread_stack_fill_value << 8) |
-                    (thread_ptr -> tx_thread_stack_fill_value << 16) |
-                    (thread_ptr -> tx_thread_stack_fill_value << 24);
+    stack_fill_value =  stack_fill_value |
+                    (stack_fill_value << 8) |
+                    (stack_fill_value << 16) |
+                    (stack_fill_value << 24);
+
+    /* Store the fill value in the control block so that the stack fill below picks it up
+       through the TX_STACK_FILL macro.  The control block is cleared further down in this
+       function, so the value is stored again once that has been done.  */
+    thread_ptr -> tx_thread_stack_fill_value =  stack_fill_value;
 #endif
 
     /* Set the thread stack to a pattern prior to creating the initial
@@ -303,7 +308,7 @@ ULONG                   i;
     stack_size =  ((stack_size/(sizeof(ULONG))) * (sizeof(ULONG))) - (sizeof(ULONG));
 
     /* Ensure the starting stack address is evenly aligned.  */
-    new_stack_start =  TX_POINTER_TO_ALIGN_TYPE_CONVERT(stack_start);
+    new_stack_start =  (ALIGN_TYPE) ((VOID *) stack_start);
     updated_stack_start =  ((((ULONG) new_stack_start) + ((sizeof(ULONG)) - ((ULONG) 1)) ) & (~((sizeof(ULONG)) - ((ULONG) 1))));
 
     /* Determine if the starting stack address is different.  */
@@ -315,7 +320,7 @@ ULONG                   i;
     }
 
     /* Update the starting stack pointer.  */
-    stack_start =  TX_ALIGN_TYPE_TO_POINTER_CONVERT(updated_stack_start);
+    stack_start =  (VOID *) ((ALIGN_TYPE) updated_stack_start);
 #endif
 
     /* Allocate the thread entry information at the top of thread's stack - Leaving one
@@ -327,6 +332,21 @@ ULONG                   i;
 
     /* Initialize thread control block to all zeros.  */
     TX_MEMSET(thread_ptr, 0, sizeof(TX_THREAD));
+
+#if defined(TX_ENABLE_RANDOM_NUMBER_STACK_FILLING) && defined(TX_ENABLE_STACK_CHECKING) && !defined(TX_DISABLE_STACK_FILLING)
+
+    /* Clearing the control block reset the stack fill value, so store the value that was
+       actually used to fill the stack again.  Otherwise the stack checking and stack analyze
+       routines would look for a pattern that is not the one present in the stack.  */
+    thread_ptr -> tx_thread_stack_fill_value =  stack_fill_value;
+#endif
+
+    /* Note that TX_ENABLE_STACK_CHECKING is not supported for module threads.  A user mode
+       module thread owns two stacks and the scheduler swaps tx_thread_stack_start,
+       tx_thread_stack_end and tx_thread_stack_size over to the kernel stack whenever the
+       thread enters the module manager.  Neither tx_thread_stack_highest_ptr nor the guard
+       pattern beyond the end of the stack is maintained across that switch, so
+       TX_THREAD_STACK_CHECK may report spurious stack errors for module threads.  */
 
     /* If the thread runs on user mode, allocate the kernel stack for syscall.  */
     if((module_instance -> txm_module_instance_property_flags) & TXM_MODULE_USER_MODE)
@@ -350,8 +370,10 @@ ULONG                   i;
         /* Align kernel stack pointer.  */
         thread_ptr -> tx_thread_module_kernel_stack_end = (VOID *) (((ALIGN_TYPE)(thread_ptr -> tx_thread_module_kernel_stack_start) + TXM_MODULE_KERNEL_STACK_SIZE) & ~0x07);
 
-        /* Set kernel stack size.  */
-        thread_ptr -> tx_thread_module_kernel_stack_size = TXM_MODULE_KERNEL_STACK_SIZE;
+        /* Set kernel stack size.  Aligning the end of the kernel stack downwards can consume
+           up to seven bytes of the block returned by the allocator, so the usable size must be
+           derived from the aligned range instead of from TXM_MODULE_KERNEL_STACK_SIZE.  */
+        thread_ptr -> tx_thread_module_kernel_stack_size = (ULONG) ((ALIGN_TYPE) (thread_ptr -> tx_thread_module_kernel_stack_end) - (ALIGN_TYPE) (thread_ptr -> tx_thread_module_kernel_stack_start));
     }
 
 #if TXM_MODULE_MEMORY_PROTECTION
@@ -364,6 +386,10 @@ ULONG                   i;
     thread_ptr -> tx_thread_name =                name_ptr;
     thread_ptr -> tx_thread_entry =               entry_function;
     thread_ptr -> tx_thread_entry_parameter =     entry_input;
+#ifdef TX_ENABLE_POINTER_CONTEXT
+    thread_ptr -> tx_thread_entry_ptr =           entry_function_ptr;
+    thread_ptr -> tx_thread_entry_parameter_ptr = entry_input_ptr;
+#endif
     thread_ptr -> tx_thread_stack_start =         stack_start;
     thread_ptr -> tx_thread_stack_size =          stack_size;
     thread_ptr -> tx_thread_priority =            priority;
@@ -449,6 +475,10 @@ ULONG                   i;
     thread_entry_info -> txm_module_thread_entry_info_code_base_address =        module_instance -> txm_module_instance_code_start;
     thread_entry_info -> txm_module_thread_entry_info_entry =                    thread_ptr -> tx_thread_entry;
     thread_entry_info -> txm_module_thread_entry_info_parameter =                thread_ptr -> tx_thread_entry_parameter;
+#ifdef TX_ENABLE_POINTER_CONTEXT
+    thread_entry_info -> txm_module_thread_entry_info_entry_ptr =               thread_ptr -> tx_thread_entry_ptr;
+    thread_entry_info -> txm_module_thread_entry_info_parameter_ptr =           thread_ptr -> tx_thread_entry_parameter_ptr;
+#endif
     thread_entry_info -> txm_module_thread_entry_info_callback_request_queue =   &(module_instance -> txm_module_instance_callback_request_queue);
     thread_entry_info -> txm_module_thread_entry_info_callback_request_thread =  &(module_instance -> txm_module_instance_callback_request_thread);
 
@@ -761,3 +791,32 @@ ULONG                   i;
     return(TX_SUCCESS);
 }
 
+#ifdef TX_ENABLE_POINTER_CONTEXT
+/* Create a module thread that receives an ULONG entry argument.  */
+UINT  _txm_module_manager_thread_create(TX_THREAD *thread_ptr, TX_NAME_CONST CHAR *name_ptr,
+                            VOID (*shell_function)(TX_THREAD *, TXM_MODULE_INSTANCE *),
+                            VOID (*entry_function)(ULONG id), ULONG entry_input,
+                            VOID *stack_start, ULONG stack_size, UINT priority, UINT preempt_threshold,
+                            ULONG time_slice, UINT auto_start,
+                            UINT thread_control_block_size, TXM_MODULE_INSTANCE *module_instance)
+{
+    return(_txm_module_manager_thread_create_initial(thread_ptr, name_ptr, shell_function,
+                            entry_function, entry_input, TX_NULL, TX_NULL,
+                            stack_start, stack_size, priority, preempt_threshold,
+                            time_slice, auto_start, thread_control_block_size, module_instance));
+}
+
+/* Create a module thread that receives a pointer entry argument.  */
+UINT  _txm_module_manager_thread_create_ptr(TX_THREAD *thread_ptr, TX_NAME_CONST CHAR *name_ptr,
+                            VOID (*shell_function)(TX_THREAD *, TXM_MODULE_INSTANCE *),
+                            VOID (*entry_function)(VOID *id), VOID *entry_input,
+                            VOID *stack_start, ULONG stack_size, UINT priority, UINT preempt_threshold,
+                            ULONG time_slice, UINT auto_start,
+                            UINT thread_control_block_size, TXM_MODULE_INSTANCE *module_instance)
+{
+    return(_txm_module_manager_thread_create_initial(thread_ptr, name_ptr, shell_function,
+                            TX_NULL, 0UL, entry_function, entry_input,
+                            stack_start, stack_size, priority, preempt_threshold,
+                            time_slice, auto_start, thread_control_block_size, module_instance));
+}
+#endif

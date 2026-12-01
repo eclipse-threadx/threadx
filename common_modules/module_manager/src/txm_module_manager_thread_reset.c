@@ -1,12 +1,15 @@
 /***************************************************************************
- * Copyright (c) 2024 Microsoft Corporation 
- * 
+ * Copyright (c) 2024 Microsoft Corporation
+ * Copyright (c) 2026-present Eclipse ThreadX contributors
+ *
  * This program and the accompanying materials are made available under the
  * terms of the MIT License which is available at
  * https://opensource.org/licenses/MIT.
- * 
+ *
  * SPDX-License-Identifier: MIT
  **************************************************************************/
+
+// Portions of this file were generated with AI assistance.
 
 
 /**************************************************************************/
@@ -60,12 +63,6 @@
 /*                                                                        */
 /*    _txm_module_manager_kernel_dispatch   Kernel dispatch function      */
 /*                                                                        */
-/*  RELEASE HISTORY                                                       */
-/*                                                                        */
-/*    DATE              NAME                      DESCRIPTION             */
-/*                                                                        */
-/*  09-30-2020      Scott Larson            Initial Version 6.1           */
-/*                                                                        */
 /**************************************************************************/
 UINT  _txm_module_manager_thread_reset(TX_THREAD *thread_ptr)
 {
@@ -111,6 +108,20 @@ TXM_MODULE_THREAD_ENTRY_INFO    *thread_entry_info;
                 status =  TX_NOT_DONE;
             }
         }
+
+        /* Resetting a thread means rebuilding its stack around a module's shell entry
+           function, so the thread has to be one a module manager created.  A thread the
+           application created carries no module instance, and the fields this function
+           goes on to read from it -- the shell entry function it builds the new stack
+           frame around -- would be read through a null pointer in privileged mode.  A
+           module can name such a thread: any thread the system created can be found by
+           name, and one that has run to completion satisfies the state test above.  */
+        if (thread_ptr -> tx_thread_module_instance_ptr == TX_NULL)
+        {
+
+            /* Not a module thread, so there is nothing here to reset.  */
+            status =  TX_NOT_DONE;
+        }
     }
 
     /* Is the request valid?  */
@@ -122,6 +133,13 @@ TXM_MODULE_THREAD_ENTRY_INFO    *thread_entry_info;
 
         /* Get the module instance.  */
         module_instance =  thread_ptr -> tx_thread_module_instance_ptr;
+
+        /* A module can complete or be terminated while in a kernel call.
+           Restore the module stack and mode before building its entry frame.  */
+        thread_ptr -> tx_thread_stack_start =  thread_ptr -> tx_thread_module_stack_start;
+        thread_ptr -> tx_thread_stack_end =    thread_ptr -> tx_thread_module_stack_end;
+        thread_ptr -> tx_thread_stack_size =   thread_ptr -> tx_thread_module_stack_size;
+        thread_ptr -> tx_thread_module_current_user_mode = thread_ptr -> tx_thread_module_user_mode;
 
         /* Execute Port-Specific completion processing. If needed, it is typically defined in txm_module_port.h.  */
         TXM_MODULE_MANAGER_THREAD_RESET_PORT_COMPLETION(thread_ptr, module_instance)
@@ -137,11 +155,8 @@ TXM_MODULE_THREAD_ENTRY_INFO    *thread_entry_info;
         TX_MEMSET(thread_ptr -> tx_thread_stack_start, ((UCHAR) TX_STACK_FILL), thread_ptr -> tx_thread_stack_size);
 #endif
 
-        /* Setup pointer to the thread entry information structure, which will live at the top of each
-           module thread's stack. This will allow the module thread entry function to avoid direct
-           access to the actual thread control block.  */
-        thread_entry_info =  (TXM_MODULE_THREAD_ENTRY_INFO *) (((UCHAR *) thread_ptr -> tx_thread_stack_end) + (2*sizeof(ULONG)) + 1);
-        thread_entry_info =  (TXM_MODULE_THREAD_ENTRY_INFO *) (((ALIGN_TYPE)(thread_entry_info)) & (~0x3));
+        /* Reuse the entry information above the module stack.  */
+        thread_entry_info =  (TXM_MODULE_THREAD_ENTRY_INFO *) thread_ptr -> tx_thread_module_entry_info_ptr;
 
         /* Place the thread entry information pointer in the thread control block so it can be picked up
            in the following stack build function. This is supplied to the module's shell entry function

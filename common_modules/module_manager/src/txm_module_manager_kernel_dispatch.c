@@ -1,12 +1,14 @@
 /***************************************************************************
- * Copyright (c) 2024 Microsoft Corporation 
- * 
+ * Copyright (c) 2024 Microsoft Corporation
+ * Copyright (c) 2026-present Eclipse ThreadX contributors
+ *
  * This program and the accompanying materials are made available under the
  * terms of the MIT License which is available at
  * https://opensource.org/licenses/MIT.
- * 
+ *
  * SPDX-License-Identifier: MIT
  **************************************************************************/
+// Portions of this file were generated with AI assistance.
 
 
 /**************************************************************************/
@@ -75,22 +77,6 @@
 /*  CALLED BY                                                             */
 /*                                                                        */
 /*    Application code                                                    */
-/*                                                                        */
-/*  RELEASE HISTORY                                                       */
-/*                                                                        */
-/*    DATE              NAME                      DESCRIPTION             */
-/*                                                                        */
-/*  09-30-2020      Scott Larson            Initial Version 6.1           */
-/*  12-31-2020      Scott Larson            Modified comment(s), added    */
-/*                                            port-specific dispatch,     */
-/*                                            resulting in version 6.1.3  */
-/*  04-02-2021      Scott Larson            Modified comment(s),          */
-/*                                            added optional defines to   */
-/*                                            remove unneeded functions,  */
-/*                                            resulting in version 6.1.6  */
-/*  01-31-2022      Scott Larson            Modified comments and added   */
-/*                                            CALL_NOT_USED option,       */
-/*                                            resulting in version 6.1.10 */
 /*                                                                        */
 /**************************************************************************/
 ALIGN_TYPE _txm_module_manager_kernel_dispatch(ULONG kernel_request, ALIGN_TYPE param_0, ALIGN_TYPE param_1, ALIGN_TYPE param_2)
@@ -439,7 +425,7 @@ TXM_MODULE_INSTANCE *module_instance;
         break;
     }
     #endif
-    
+
     #ifndef TXM_QUEUE_SEND_CALL_NOT_USED
     case TXM_QUEUE_SEND_CALL:
     {
@@ -539,7 +525,24 @@ TXM_MODULE_INSTANCE *module_instance;
     #ifndef TXM_THREAD_CREATE_CALL_NOT_USED
     case TXM_THREAD_CREATE_CALL:
     {
-        return_value = _txm_module_manager_tx_thread_create_dispatch(module_instance, param_0, param_1, (ALIGN_TYPE *) param_2);
+        return_value = _txm_module_manager_tx_thread_create_dispatch(module_instance, param_0, param_1, (ALIGN_TYPE *) param_2
+    #if defined(TX_ENABLE_POINTER_CONTEXT) && !defined(TXM_THREAD_CREATE_PTR_CALL_NOT_USED)
+                                                                     , TX_FALSE
+    #endif
+                                                                     );
+        break;
+    }
+    #endif
+
+    #if defined(TX_ENABLE_POINTER_CONTEXT) && !defined(TXM_THREAD_CREATE_PTR_CALL_NOT_USED)
+    case TXM_THREAD_CREATE_PTR_CALL:
+    {
+        return_value = _txm_module_manager_tx_thread_create_dispatch(module_instance, param_0, param_1,
+                                                                     (ALIGN_TYPE *) param_2
+    #ifndef TXM_THREAD_CREATE_CALL_NOT_USED
+                                                                     , TX_TRUE
+    #endif
+                                                                     );
         break;
     }
     #endif
@@ -731,7 +734,25 @@ TXM_MODULE_INSTANCE *module_instance;
     #ifndef TXM_TIMER_CREATE_CALL_NOT_USED
     case TXM_TIMER_CREATE_CALL:
     {
-        return_value = _txm_module_manager_tx_timer_create_dispatch(module_instance, param_0, param_1, (ALIGN_TYPE *) param_2);
+        return_value = _txm_module_manager_tx_timer_create_dispatch(module_instance, param_0, param_1,
+                                                                   (ALIGN_TYPE *) param_2
+    #if defined(TX_ENABLE_POINTER_CONTEXT) && !defined(TXM_TIMER_CREATE_PTR_CALL_NOT_USED)
+                                                                   , TX_FALSE
+    #endif
+                                                                   );
+        break;
+    }
+    #endif
+
+    #if defined(TX_ENABLE_POINTER_CONTEXT) && !defined(TXM_TIMER_CREATE_PTR_CALL_NOT_USED)
+    case TXM_TIMER_CREATE_PTR_CALL:
+    {
+        return_value = _txm_module_manager_tx_timer_create_dispatch(module_instance, param_0, param_1,
+                                                                   (ALIGN_TYPE *) param_2
+    #ifndef TXM_TIMER_CREATE_CALL_NOT_USED
+                                                                   , TX_TRUE
+    #endif
+                                                                   );
         break;
     }
     #endif

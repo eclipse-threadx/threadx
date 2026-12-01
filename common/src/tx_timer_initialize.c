@@ -1,10 +1,11 @@
 /***************************************************************************
- * Copyright (c) 2024 Microsoft Corporation 
- * 
+ * Copyright (c) 2024 Microsoft Corporation
+ * Copyright (c) 2026-present Eclipse ThreadX contributors
+ *
  * This program and the accompanying materials are made available under the
  * terms of the MIT License which is available at
  * https://opensource.org/licenses/MIT.
- * 
+ *
  * SPDX-License-Identifier: MIT
  **************************************************************************/
 
@@ -192,14 +193,6 @@ ULONG               _tx_timer_time_slice;
 /*                                                                        */
 /*    _tx_initialize_high_level         High level initialization         */
 /*                                                                        */
-/*  RELEASE HISTORY                                                       */
-/*                                                                        */
-/*    DATE              NAME                      DESCRIPTION             */
-/*                                                                        */
-/*  05-19-2020     William E. Lamie         Initial Version 6.0           */
-/*  09-30-2020     Yuxin Zhou               Modified comment(s),          */
-/*                                            resulting in version 6.1    */
-/*                                                                        */
 /**************************************************************************/
 VOID  _tx_timer_initialize(VOID)
 {
@@ -252,6 +245,7 @@ UINT    status;
     do
     {
 
+
         /* Create the system timer thread.  */
         status =  _tx_thread_create(&_tx_timer_thread,
                                     TX_CONST_CHAR_TO_CHAR_POINTER_CONVERT("System Timer Thread"),
@@ -260,7 +254,8 @@ UINT    status;
                                     _tx_timer_stack_start, _tx_timer_stack_size,
                                     _tx_timer_priority, _tx_timer_priority, TX_NO_TIME_SLICE, TX_DONT_START);
 
-#ifdef TX_SAFETY_CRITICAL
+
+#if defined(TX_SAFETY_CRITICAL) || defined(TX_SAFETY_CRITICAL_EXCEPTION_ENABLE)
 
         /* Check return from thread create - if an error is detected throw an exception.  */
         if (status != TX_SUCCESS)
@@ -302,4 +297,3 @@ UINT    status;
 #endif
 #endif
 }
-

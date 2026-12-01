@@ -1,12 +1,14 @@
 /***************************************************************************
- * Copyright (c) 2024 Microsoft Corporation 
- * 
+ * Copyright (c) 2024 Microsoft Corporation
+ * Copyright (c) 2026-present Eclipse ThreadX contributors
+ *
  * This program and the accompanying materials are made available under the
  * terms of the MIT License which is available at
  * https://opensource.org/licenses/MIT.
- * 
+ *
  * SPDX-License-Identifier: MIT
  **************************************************************************/
+// Portions of this file were generated with AI assistance.
 
 
 /**************************************************************************/
@@ -38,15 +40,6 @@
 /*    defined. Note that all the defines in this file may also be made on */
 /*    the command line when building Modules library and application      */
 /*    objects.                                                            */
-/*                                                                        */
-/*  RELEASE HISTORY                                                       */
-/*                                                                        */
-/*    DATE              NAME                      DESCRIPTION             */
-/*                                                                        */
-/*  09-30-2020      Scott Larson            Initial Version 6.1           */
-/*  01-31-2022      Scott Larson            Modified comments and added   */
-/*                                            CALL_NOT_USED defines,      */
-/*                                            resulting in version 6.1.10 */
 /*                                                                        */
 /**************************************************************************/
 
@@ -116,6 +109,7 @@
 /* #define TXM_SEMAPHORE_PUT_CALL_NOT_USED */
 /* #define TXM_SEMAPHORE_PUT_NOTIFY_CALL_NOT_USED */
 /* #define TXM_THREAD_CREATE_CALL_NOT_USED */
+/* #define TXM_THREAD_CREATE_PTR_CALL_NOT_USED */
 /* #define TXM_THREAD_DELETE_CALL_NOT_USED */
 /* #define TXM_THREAD_ENTRY_EXIT_NOTIFY_CALL_NOT_USED */
 /* #define TXM_THREAD_IDENTIFY_CALL_NOT_USED */
@@ -140,6 +134,7 @@
 /* #define TXM_TIMER_ACTIVATE_CALL_NOT_USED */
 /* #define TXM_TIMER_CHANGE_CALL_NOT_USED */
 /* #define TXM_TIMER_CREATE_CALL_NOT_USED */
+/* #define TXM_TIMER_CREATE_PTR_CALL_NOT_USED */
 /* #define TXM_TIMER_DEACTIVATE_CALL_NOT_USED */
 /* #define TXM_TIMER_DELETE_CALL_NOT_USED */
 /* #define TXM_TIMER_INFO_GET_CALL_NOT_USED */

@@ -1,12 +1,14 @@
 /***************************************************************************
- * Copyright (c) 2024 Microsoft Corporation 
- * 
+ * Copyright (c) 2024 Microsoft Corporation
+ * Copyright (c) 2026-present Eclipse ThreadX contributors
+ *
  * This program and the accompanying materials are made available under the
  * terms of the MIT License which is available at
  * https://opensource.org/licenses/MIT.
- * 
+ *
  * SPDX-License-Identifier: MIT
  **************************************************************************/
+// Portions of this file were generated with AI assistance.
 
 
 /**************************************************************************/
@@ -73,15 +75,6 @@ extern TXM_MODULE_THREAD_ENTRY_INFO    *_txm_module_entry_info;
 /*                                                                        */
 /*    Initial thread stack frame                                          */
 /*                                                                        */
-/*  RELEASE HISTORY                                                       */
-/*                                                                        */
-/*    DATE              NAME                      DESCRIPTION             */
-/*                                                                        */
-/*  09-30-2020      Scott Larson            Initial Version 6.1           */
-/*  01-31-2022      Scott Larson            Modified comments and added   */
-/*                                            CALL_NOT_USED option,       */
-/*                                            resulting in version 6.1.10 */
-/*                                                                        */
 /**************************************************************************/
 VOID _txm_module_callback_request_thread_entry(ULONG id)
 {
@@ -90,6 +83,9 @@ TX_QUEUE                    *request_queue;
 TXM_MODULE_CALLBACK_MESSAGE callback_message;
 ULONG                       activation_count;
 VOID                        (*timer_callback)(ULONG);
+#if defined(TX_ENABLE_POINTER_CONTEXT) && !defined(TXM_TIMER_CREATE_PTR_CALL_NOT_USED)
+VOID                        (*timer_callback_ptr)(VOID *);
+#endif
 VOID                        (*events_set_notify)(TX_EVENT_FLAGS_GROUP *);
 VOID                        (*semaphore_put_notify)(TX_SEMAPHORE *);
 VOID                        (*queue_send_notify)(TX_QUEUE *);
@@ -140,6 +136,17 @@ UINT                        status;
                 (timer_callback)((ULONG) callback_message.txm_module_callback_message_param_1);
 
                 break;
+
+#if defined(TX_ENABLE_POINTER_CONTEXT) && !defined(TXM_TIMER_CREATE_PTR_CALL_NOT_USED)
+            case TXM_TIMER_CALLBACK_PTR:
+
+                /* Restore the original types used by the module caller.
+                   MISRA C:2023 Rules 11.1 and 11.6 apply to the ABI casts.  */
+                timer_callback_ptr = (VOID (*)(VOID *)) callback_message.txm_module_callback_message_application_function;
+                (timer_callback_ptr)((VOID *) callback_message.txm_module_callback_message_param_1);
+
+                break;
+#endif
 
             case TXM_EVENTS_SET_CALLBACK:
 

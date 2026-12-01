@@ -1,12 +1,15 @@
 /***************************************************************************
- * Copyright (c) 2024 Microsoft Corporation 
- * 
+ * Copyright (c) 2024 Microsoft Corporation
+ * Copyright (c) 2026-present Eclipse ThreadX contributors
+ *
  * This program and the accompanying materials are made available under the
  * terms of the MIT License which is available at
  * https://opensource.org/licenses/MIT.
- * 
+ *
  * SPDX-License-Identifier: MIT
  **************************************************************************/
+
+// Portions of this file were generated with AI assistance.
 
 
 /**************************************************************************/
@@ -34,18 +37,6 @@
 /*                                                                        */
 /*    This file defines the basic module constants, interface structures, */
 /*    and function prototypes.                                            */
-/*                                                                        */
-/*  RELEASE HISTORY                                                       */
-/*                                                                        */
-/*    DATE              NAME                      DESCRIPTION             */
-/*                                                                        */
-/*  09-30-2020      Scott Larson            Initial Version 6.1           */
-/*  12-31-2020      Scott Larson            Modified comment(s), added    */
-/*                                            port-specific extension,    */
-/*                                            resulting in version 6.1.3  */
-/*  01-31-2022      Scott Larson            Modified comment(s), added    */
-/*                                            callback thread prototype,  */
-/*                                            resulting in version 6.1.10 */
 /*                                                                        */
 /**************************************************************************/
 
@@ -233,6 +224,7 @@ extern   "C" {
 #define TXM_QUEUE_SEND_CALLBACK                             2
 #define TXM_SEMAPHORE_PUT_CALLBACK                          3
 #define TXM_THREAD_ENTRY_EXIT_CALLBACK                      4
+#define TXM_TIMER_CALLBACK_PTR                              5
 
 
 /* Determine the ThreadX kernel API call IDs.  */
@@ -333,6 +325,8 @@ extern   "C" {
 #define TXM_MODULE_OBJECT_POINTER_GET_EXTENDED_CALL         94
 #define TXM_MODULE_OBJECT_ALLOCATE_CALL                     95
 #define TXM_MODULE_OBJECT_DEALLOCATE_CALL                   96
+#define TXM_THREAD_CREATE_PTR_CALL                          97
+#define TXM_TIMER_CREATE_PTR_CALL                           98
 
 #define TXM_MODULE_PORT_EXTENSION_API_ID_START              500
 #define TXM_MODULE_PORT_EXTENSION_API_ID_END                999
@@ -502,6 +496,10 @@ typedef struct TXM_MODULE_THREAD_ENTRY_INFO_STRUCT
     VOID                *txm_module_thread_entry_info_reserved;
     ALIGN_TYPE          (*txm_module_thread_entry_info_kernel_call_dispatcher)(ULONG kernel_request, ALIGN_TYPE param_1, ALIGN_TYPE param_2, ALIGN_TYPE param_3);
     TXM_MODULE_THREAD_ENTRY_INFO_USER_EXTENSION
+#ifdef TX_ENABLE_POINTER_CONTEXT
+    VOID                (*txm_module_thread_entry_info_entry_ptr)(VOID *input);
+    VOID                *txm_module_thread_entry_info_parameter_ptr;
+#endif
 } TXM_MODULE_THREAD_ENTRY_INFO;
 
 
@@ -529,6 +527,27 @@ typedef struct TXM_MODULE_ALLOCATED_OBJECT_STRUCT
    manager when the module is created and started.  */
 
 extern ALIGN_TYPE (*_txm_module_kernel_call_dispatcher)(ULONG type, ALIGN_TYPE param_1, ALIGN_TYPE param_2, ALIGN_TYPE param3);
+
+
+#ifdef TXM_MODULE
+#ifdef TX_ENABLE_POINTER_CONTEXT
+/* A pointer entry uses the typed fields reserved at the end of the entry info.  */
+static inline VOID _txm_module_thread_entry_call(const TXM_MODULE_THREAD_ENTRY_INFO *thread_info)
+{
+    if (thread_info -> txm_module_thread_entry_info_entry == TX_NULL)
+    {
+        (thread_info -> txm_module_thread_entry_info_entry_ptr)(thread_info -> txm_module_thread_entry_info_parameter_ptr);
+    }
+    else
+    {
+        (thread_info -> txm_module_thread_entry_info_entry)(thread_info -> txm_module_thread_entry_info_parameter);
+    }
+}
+#define TXM_MODULE_THREAD_ENTRY_CALL(info) _txm_module_thread_entry_call(info)
+#else
+#define TXM_MODULE_THREAD_ENTRY_CALL(info) ((info) -> txm_module_thread_entry_info_entry)((info) -> txm_module_thread_entry_info_parameter)
+#endif
+#endif
 
 
 /* Define specific module function prototypes.  */
@@ -580,9 +599,13 @@ VOID  _txm_module_usbx_duo_callback_request(TXM_MODULE_CALLBACK_MESSAGE *callbac
 
 #define txm_module_manager_initialize                   _txm_module_manager_initialize
 #define txm_module_manager_absolute_load                _txm_module_manager_absolute_load
+#define txm_module_manager_absolute_load_extended       _txm_module_manager_absolute_load_extended
 #define txm_module_manager_in_place_load                _txm_module_manager_in_place_load
 #define txm_module_manager_file_load                    _txm_module_manager_file_load
 #define txm_module_manager_memory_load                  _txm_module_manager_memory_load
+#define txm_module_manager_absolute_load_ext            _txm_module_manager_absolute_load_ext
+#define txm_module_manager_in_place_load_ext            _txm_module_manager_in_place_load_ext
+#define txm_module_manager_memory_load_ext              _txm_module_manager_memory_load_ext
 #define txm_module_manager_object_pointer_get           _txm_module_manager_object_pointer_get
 #define txm_module_manager_object_pointer_get_extended  _txm_module_manager_object_pointer_get_extended
 #define txm_module_manager_object_pool_create           _txm_module_manager_object_pool_create
@@ -607,6 +630,7 @@ extern UINT                                         _txm_module_manager_ready;
 extern TX_MUTEX                                     _txm_module_manager_mutex;
 extern ULONG                                        _txm_module_manager_callback_total_count;
 extern ULONG                                        _txm_module_manager_callback_error_count;
+extern TX_NAME_CONST CHAR                           _txm_module_manager_callback_request_queue_name[];
 #endif
 
 /* Define internal module manager function prototypes.  */
@@ -616,10 +640,16 @@ UINT  _txm_module_manager_application_request(ULONG request, ALIGN_TYPE param_1,
 UINT  _txm_module_manager_file_load(TXM_MODULE_INSTANCE *module_instance, CHAR *module_name, FX_MEDIA *media_ptr, CHAR *file_name);
 #endif
 UINT  _txm_module_manager_initialize(VOID *module_memory_start, ULONG module_memory_size);
+/* The absolute, in-place and memory loaders that take no image length are deprecated: they cannot
+   check the module image against its length. Use the _ext loaders, which take it.  */
 UINT  _txm_module_manager_absolute_load(TXM_MODULE_INSTANCE *module_instance, CHAR *name, VOID *module_location);
+UINT  _txm_module_manager_absolute_load_extended(TXM_MODULE_INSTANCE *module_instance, CHAR *name, VOID *module_location, VOID *module_data_location);
+UINT  _txm_module_manager_absolute_load_ext(TXM_MODULE_INSTANCE *module_instance, CHAR *name, VOID *module_location, ULONG module_size, VOID *module_data_location);
 UINT  _txm_module_manager_in_place_load(TXM_MODULE_INSTANCE *module_instance, CHAR *name, VOID *module_location);
+UINT  _txm_module_manager_in_place_load_ext(TXM_MODULE_INSTANCE *module_instance, CHAR *name, VOID *module_location, ULONG module_size);
 UINT  _txm_module_manager_internal_load(TXM_MODULE_INSTANCE *module_instance, CHAR *name, VOID *module_location,
-                                        ULONG code_size, VOID *code_allocation_ptr, ULONG code_allocation_size);
+                                        ULONG code_size, VOID *code_allocation_ptr, ULONG code_allocation_size,
+                                        ULONG code_alignment);
 ALIGN_TYPE _txm_module_manager_kernel_dispatch(ULONG kernel_request, ALIGN_TYPE param_0, ALIGN_TYPE param_1, ALIGN_TYPE param_2);
 UINT  _txm_module_manager_object_allocate(VOID **object_ptr_ptr, ULONG object_size, TXM_MODULE_INSTANCE *module_instance);
 UINT  _txm_module_manager_object_deallocate(VOID *object_ptr);
@@ -628,13 +658,21 @@ UINT  _txm_module_manager_object_pointer_get_extended(UINT object_type, CHAR *na
 UINT  _txm_module_manager_object_pool_create(VOID *object_memory, ULONG object_memory_size);
 VOID  _txm_module_manager_object_type_set(ULONG object_ptr, ULONG object_size, ULONG object_type);
 UINT  _txm_module_manager_memory_load(TXM_MODULE_INSTANCE *module_instance, CHAR *module_name, VOID *module_location);
+UINT  _txm_module_manager_memory_load_ext(TXM_MODULE_INSTANCE *module_instance, CHAR *module_name, VOID *module_location, ULONG module_size);
 UINT  _txm_module_manager_properties_get(TXM_MODULE_INSTANCE *module_instance, ULONG *module_properties_ptr);
 UINT  _txm_module_manager_start(TXM_MODULE_INSTANCE *module_instance);
 UINT  _txm_module_manager_stop(TXM_MODULE_INSTANCE *module_instance);
-UINT  _txm_module_manager_thread_create(TX_THREAD *thread_ptr, CHAR *name, VOID (*shell_function)(TX_THREAD *, TXM_MODULE_INSTANCE *),
+UINT  _txm_module_manager_thread_create(TX_THREAD *thread_ptr, TX_NAME_CONST CHAR *name, VOID (*shell_function)(TX_THREAD *, TXM_MODULE_INSTANCE *),
                                VOID (*entry_function)(ULONG), ULONG entry_input,
                                VOID *stack_start, ULONG stack_size, UINT priority, UINT preempt_threshold,
                                ULONG time_slice, UINT auto_start, UINT thread_control_block_size, TXM_MODULE_INSTANCE *module_instance);
+#ifdef TX_ENABLE_POINTER_CONTEXT
+UINT  _txm_module_manager_thread_create_ptr(TX_THREAD *thread_ptr, TX_NAME_CONST CHAR *name_ptr,
+                              VOID (*shell_function)(TX_THREAD *, TXM_MODULE_INSTANCE *),
+                              VOID (*entry_function)(VOID *), VOID *entry_input,
+                              VOID *stack_start, ULONG stack_size, UINT priority, UINT preempt_threshold,
+                              ULONG time_slice, UINT auto_start, UINT thread_control_block_size, TXM_MODULE_INSTANCE *module_instance);
+#endif
 UINT  _txm_module_manager_thread_reset(TX_THREAD *thread_ptr);
 VOID  _txm_module_manager_name_build(CHAR *module_name, CHAR *thread_name, CHAR *combined_name);
 VOID  _txm_module_manager_thread_stack_build(TX_THREAD *thread_ptr, VOID (*shell_function)(TX_THREAD *, TXM_MODULE_INSTANCE *));
@@ -676,6 +714,9 @@ VOID  _txm_module_manager_queue_notify_trampoline(TX_QUEUE *queue_ptr);
 VOID  _txm_module_manager_semaphore_notify_trampoline(TX_SEMAPHORE *semaphore_ptr);
 VOID  _txm_module_manager_thread_notify_trampoline(TX_THREAD *thread_ptr, UINT type);
 VOID  _txm_module_manager_timer_notify_trampoline(ULONG id);
+#ifdef TX_ENABLE_POINTER_CONTEXT
+VOID  _txm_module_manager_timer_notify_pointer(VOID *owner, VOID (*callback)(VOID *), VOID *id);
+#endif
 
 
 /* Define port specific module manager prototypes.  */
