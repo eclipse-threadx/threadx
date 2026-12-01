@@ -8,6 +8,7 @@
 /*                                                                         */
 /* SPDX-License-Identifier: MIT                                            */
 /***************************************************************************/
+// Portions of this file were generated with AI assistance.
 
 /* This test is designed to test application timer activation/deactivation services
    from threads and the activation routines.  */
@@ -96,7 +97,7 @@ TX_TIMER_INTERNAL   **current_list_head;
     /* Inform user.  */
     printf("Running Timer Activate/Deactivate Test.............................. ");
 
-#ifndef TX_TIMER_PROCESS_IN_ISR
+#if !defined(TX_TIMER_PROCESS_IN_ISR) && !defined(TX_SAFETY_CRITICAL)
 
     /* Call the timer thread entry function with an invalid value to make sure the code simply returns.  */
     _tx_timer_thread_entry(0);
