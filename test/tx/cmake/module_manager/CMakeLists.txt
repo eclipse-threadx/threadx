@@ -394,6 +394,41 @@ target_compile_options(
 add_test(${CMAKE_BUILD_TYPE}::threadx_module_manager_load_bounds_test
          threadx_module_manager_load_bounds_test)
 
+# This test runs thread create and thread reset against the Cortex-A7 module port,
+# once as shipped and once with the port's MMU support compiled out, which a second
+# force-included header models. Neither calls a dispatcher.
+foreach(reset_stack_variant "" "_no_mmu")
+  set(reset_stack_test threadx_module_manager_thread_reset_stack${reset_stack_variant}_test)
+
+  add_executable(
+    ${reset_stack_test}
+    ${SOURCE_DIR}/threadx_module_manager_thread_reset_stack_test.c
+    ${module_manager_dir}/src/txm_module_manager_thread_create.c
+    ${module_manager_dir}/src/txm_module_manager_thread_reset.c)
+
+  target_include_directories(
+    ${reset_stack_test}
+    PRIVATE ${SOURCE_DIR}
+            ${REPO_ROOT}/common/inc
+            ${REPO_ROOT}/common_modules/inc
+            ${module_manager_dir}/inc
+            ${cortex_a7_module_dir}/inc)
+
+  if(reset_stack_variant STREQUAL "_no_mmu")
+    set(reset_stack_port_header threadx_module_manager_cortex_a7_no_mmu_port.h)
+  else()
+    set(reset_stack_port_header threadx_module_manager_host_test_port.h)
+  endif()
+
+  target_compile_options(
+    ${reset_stack_test}
+    PRIVATE -Wall
+            -Wextra
+            -include ${SOURCE_DIR}/${reset_stack_port_header})
+
+  add_test(${CMAKE_BUILD_TYPE}::${reset_stack_test} ${reset_stack_test})
+endforeach()
+
 # This test checks the module options the Cortex-A35 module ports accept, so it is
 # compiled once against each of their four headers rather than against a stand-in
 # port. The SMP ports take the SMP kernel's headers. These ports are AArch64, whose
