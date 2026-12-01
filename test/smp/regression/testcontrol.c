@@ -550,7 +550,9 @@ void    tx_application_define(void *first_unused_memory)
 {
 
 UCHAR       *pointer;
+#ifndef TX_SAFETY_CRITICAL
 VOID        (*temp_mutex_release)(TX_THREAD *thread_ptr);
+#endif
 TX_THREAD   *temp_thread;
 UINT        old_preemption;
 ULONG       old_time_slice;
@@ -743,6 +745,7 @@ TX_THREAD   *thread_ptr;
     _tx_thread_time_slice();
     _tx_thread_current_ptr[0] =  TX_NULL;
 
+#ifndef TX_SAFETY_CRITICAL
     /* Test to make sure _tx_thread_shell_entry can handle a NULL mutex release function pointer.  */
     temp_mutex_release =  _tx_thread_mutex_release;
     temp_thread =         _tx_thread_execute_ptr[0];
@@ -761,6 +764,7 @@ TX_THREAD   *thread_ptr;
     _tx_thread_current_ptr[0] =  TX_NULL;
     _tx_thread_execute_ptr[0] =  temp_thread;
     _tx_thread_mutex_release =  temp_mutex_release;     /* Recover Mutex release pointer.  */
+#endif
 
     /* Test _tx_thread_system_suspend when not current, preemption is needed but disabled.  */
     temp_thread =         _tx_thread_execute_ptr[0];
