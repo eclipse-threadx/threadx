@@ -1127,6 +1127,7 @@ UINT    _tx_trace_interrupt_control(UINT new_posture);
 #define tx_queue_send                               _tx_queue_send
 #define tx_queue_send_notify                        _tx_queue_send_notify
 #define tx_queue_front_send                         _tx_queue_front_send
+#define tx_queue_peek                               _tx_queue_peek
 #define tx_queue_prioritize                         _tx_queue_prioritize
 
 #define tx_semaphore_ceiling_put                    _tx_semaphore_ceiling_put
@@ -1250,6 +1251,7 @@ UINT    _tx_trace_interrupt_control(UINT new_posture);
 #define tx_queue_send                               _txr_queue_send
 #define tx_queue_send_notify                        _txr_queue_send_notify
 #define tx_queue_front_send                         _txr_queue_front_send
+#define tx_queue_peek                               _txr_queue_peek
 #define tx_queue_prioritize                         _txr_queue_prioritize
 
 #define tx_semaphore_ceiling_put                    _txr_semaphore_ceiling_put
@@ -1361,6 +1363,7 @@ UINT    _tx_el_interrupt_control(UINT new_posture);
 #define tx_queue_send                               _txe_queue_send
 #define tx_queue_send_notify                        _txe_queue_send_notify
 #define tx_queue_front_send                         _txe_queue_front_send
+#define tx_queue_peek                               _txe_queue_peek
 #define tx_queue_prioritize                         _txe_queue_prioritize
 
 #define tx_semaphore_ceiling_put                    _txe_semaphore_ceiling_put
@@ -1620,6 +1623,7 @@ UINT        _tx_queue_receive(TX_QUEUE *queue_ptr, VOID *destination_ptr, ULONG 
 UINT        _tx_queue_send(TX_QUEUE *queue_ptr, VOID *source_ptr, ULONG wait_option);
 UINT        _tx_queue_send_notify(TX_QUEUE *queue_ptr, VOID (*queue_send_notify)(TX_QUEUE *notify_queue_ptr));
 UINT        _tx_queue_front_send(TX_QUEUE *queue_ptr, VOID *source_ptr, ULONG wait_option);
+UINT        _tx_queue_peek(TX_QUEUE *queue_ptr, VOID *destination_ptr, ULONG wait_option);
 
 
 /* Define error checking shells for API services.  These are only referenced by the
@@ -1636,6 +1640,7 @@ UINT        _txe_queue_receive(TX_QUEUE *queue_ptr, VOID *destination_ptr, ULONG
 UINT        _txe_queue_send(TX_QUEUE *queue_ptr, VOID *source_ptr, ULONG wait_option);
 UINT        _txe_queue_send_notify(TX_QUEUE *queue_ptr, VOID (*queue_send_notify)(TX_QUEUE *notify_queue_ptr));
 UINT        _txe_queue_front_send(TX_QUEUE *queue_ptr, VOID *source_ptr, ULONG wait_option);
+UINT        _txe_queue_peek(TX_QUEUE *queue_ptr, VOID *destination_ptr, ULONG wait_option);
 #ifdef TX_ENABLE_MULTI_ERROR_CHECKING
 UINT        _txr_queue_create(TX_QUEUE *queue_ptr, TX_NAME_CONST CHAR *name_ptr, UINT message_size,
                         VOID *queue_start, ULONG queue_size, UINT queue_control_block_size);
@@ -1648,6 +1653,7 @@ UINT        _txr_queue_receive(TX_QUEUE *queue_ptr, VOID *destination_ptr, ULONG
 UINT        _txr_queue_send(TX_QUEUE *queue_ptr, VOID *source_ptr, ULONG wait_option);
 UINT        _txr_queue_send_notify(TX_QUEUE *queue_ptr, VOID (*queue_send_notify)(TX_QUEUE *notify_queue_ptr));
 UINT        _txr_queue_front_send(TX_QUEUE *queue_ptr, VOID *source_ptr, ULONG wait_option);
+UINT        _txr_queue_peek(TX_QUEUE *queue_ptr, VOID *destination_ptr, ULONG wait_option);
 #endif
 
 

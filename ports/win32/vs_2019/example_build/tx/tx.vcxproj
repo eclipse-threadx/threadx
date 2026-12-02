@@ -58,6 +58,7 @@
     <ClCompile Include="..\..\..\..\..\common\src\txe_queue_delete.c" />
     <ClCompile Include="..\..\..\..\..\common\src\txe_queue_flush.c" />
     <ClCompile Include="..\..\..\..\..\common\src\txe_queue_front_send.c" />
+    <ClCompile Include="..\..\..\..\..\common\src\txe_queue_peek.c" />
     <ClCompile Include="..\..\..\..\..\common\src\txe_queue_info_get.c" />
     <ClCompile Include="..\..\..\..\..\common\src\txe_queue_prioritize.c" />
     <ClCompile Include="..\..\..\..\..\common\src\txe_queue_receive.c" />
@@ -141,6 +142,9 @@
     <ClCompile Include="..\..\..\..\..\common\src\tx_queue_delete.c" />
     <ClCompile Include="..\..\..\..\..\common\src\tx_queue_flush.c" />
     <ClCompile Include="..\..\..\..\..\common\src\tx_queue_front_send.c" />
+    <ClCompile Include="..\..\..\..\..\common\src\tx_queue_peek.c" />
+    <ClCompile Include="..\..\..\..\..\common\src\tx_queue_peek_release.c" />
+    <ClCompile Include="..\..\..\..\..\common\src\tx_queue_peek_resume.c" />
     <ClCompile Include="..\..\..\..\..\common\src\tx_queue_info_get.c" />
     <ClCompile Include="..\..\..\..\..\common\src\tx_queue_initialize.c" />
     <ClCompile Include="..\..\..\..\..\common\src\tx_queue_performance_info_get.c" />

@@ -2338,6 +2338,15 @@
             <name>$PROJ_DIR$\..\..\..\..\common\src\tx_queue_front_send.c</name>
         </file>
         <file>
+            <name>$PROJ_DIR$\..\..\..\..\common\src\tx_queue_peek.c</name>
+        </file>
+        <file>
+            <name>$PROJ_DIR$\..\..\..\..\common\src\tx_queue_peek_release.c</name>
+        </file>
+        <file>
+            <name>$PROJ_DIR$\..\..\..\..\common\src\tx_queue_peek_resume.c</name>
+        </file>
+        <file>
             <name>$PROJ_DIR$\..\..\..\..\common\src\tx_queue_info_get.c</name>
         </file>
         <file>
@@ -2690,6 +2699,9 @@
         </file>
         <file>
             <name>$PROJ_DIR$\..\..\..\..\common\src\txe_queue_front_send.c</name>
+        </file>
+        <file>
+            <name>$PROJ_DIR$\..\..\..\..\common\src\txe_queue_peek.c</name>
         </file>
         <file>
             <name>$PROJ_DIR$\..\..\..\..\common\src\txe_queue_info_get.c</name>

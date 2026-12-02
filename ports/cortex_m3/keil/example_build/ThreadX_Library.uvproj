@@ -857,6 +857,21 @@
               <FilePath>..\..\..\..\common\src\tx_queue_front_send.c</FilePath>
             </File>
             <File>
+              <FileName>tx_queue_peek.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\..\..\..\common\src\tx_queue_peek.c</FilePath>
+            </File>
+            <File>
+              <FileName>tx_queue_peek_release.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\..\..\..\common\src\tx_queue_peek_release.c</FilePath>
+            </File>
+            <File>
+              <FileName>tx_queue_peek_resume.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\..\..\..\common\src\tx_queue_peek_resume.c</FilePath>
+            </File>
+            <File>
               <FileName>tx_queue_info_get.c</FileName>
               <FileType>1</FileType>
               <FilePath>..\..\..\..\common\src\tx_queue_info_get.c</FilePath>
@@ -1365,6 +1380,11 @@
               <FileName>txe_queue_front_send.c</FileName>
               <FileType>1</FileType>
               <FilePath>..\..\..\..\common\src\txe_queue_front_send.c</FilePath>
+            </File>
+            <File>
+              <FileName>txe_queue_peek.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\..\..\..\common\src\txe_queue_peek.c</FilePath>
             </File>
             <File>
               <FileName>txe_queue_info_get.c</FileName>

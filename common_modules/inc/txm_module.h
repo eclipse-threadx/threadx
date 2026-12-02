@@ -324,6 +324,7 @@ extern   "C" {
 #define TXM_MODULE_OBJECT_POINTER_GET_EXTENDED_CALL         94
 #define TXM_MODULE_OBJECT_ALLOCATE_CALL                     95
 #define TXM_MODULE_OBJECT_DEALLOCATE_CALL                   96
+#define TXM_QUEUE_PEEK_CALL                                 97
 
 #define TXM_MODULE_PORT_EXTENSION_API_ID_START              500
 #define TXM_MODULE_PORT_EXTENSION_API_ID_END                999

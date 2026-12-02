@@ -90,6 +90,9 @@
 ..\..\..\..\..\common_smp\src\tx_queue_delete.c
 ..\..\..\..\..\common_smp\src\tx_queue_flush.c
 ..\..\..\..\..\common_smp\src\tx_queue_front_send.c
+..\..\..\..\..\common_smp\src\tx_queue_peek.c
+..\..\..\..\..\common_smp\src\tx_queue_peek_release.c
+..\..\..\..\..\common_smp\src\tx_queue_peek_resume.c
 ..\..\..\..\..\common_smp\src\tx_queue_info_get.c
 ..\..\..\..\..\common_smp\src\tx_queue_initialize.c
 ..\..\..\..\..\common_smp\src\tx_queue_performance_info_get.c
@@ -200,6 +203,7 @@
 ..\..\..\..\..\common_smp\src\txe_queue_delete.c
 ..\..\..\..\..\common_smp\src\txe_queue_flush.c
 ..\..\..\..\..\common_smp\src\txe_queue_front_send.c
+..\..\..\..\..\common_smp\src\txe_queue_peek.c
 ..\..\..\..\..\common_smp\src\txe_queue_info_get.c
 ..\..\..\..\..\common_smp\src\txe_queue_prioritize.c
 ..\..\..\..\..\common_smp\src\txe_queue_receive.c

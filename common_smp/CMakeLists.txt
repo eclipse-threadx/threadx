@@ -64,6 +64,9 @@ target_sources(${PROJECT_NAME}
     ${CMAKE_CURRENT_LIST_DIR}/src/tx_queue_delete.c
     ${CMAKE_CURRENT_LIST_DIR}/src/tx_queue_flush.c
     ${CMAKE_CURRENT_LIST_DIR}/src/tx_queue_front_send.c
+    ${CMAKE_CURRENT_LIST_DIR}/src/tx_queue_peek.c
+    ${CMAKE_CURRENT_LIST_DIR}/src/tx_queue_peek_release.c
+    ${CMAKE_CURRENT_LIST_DIR}/src/tx_queue_peek_resume.c
     ${CMAKE_CURRENT_LIST_DIR}/src/tx_queue_info_get.c
     ${CMAKE_CURRENT_LIST_DIR}/src/tx_queue_initialize.c
     ${CMAKE_CURRENT_LIST_DIR}/src/tx_queue_performance_info_get.c
@@ -175,6 +178,7 @@ target_sources(${PROJECT_NAME}
     ${CMAKE_CURRENT_LIST_DIR}/src/txe_queue_delete.c
     ${CMAKE_CURRENT_LIST_DIR}/src/txe_queue_flush.c
     ${CMAKE_CURRENT_LIST_DIR}/src/txe_queue_front_send.c
+    ${CMAKE_CURRENT_LIST_DIR}/src/txe_queue_peek.c
     ${CMAKE_CURRENT_LIST_DIR}/src/txe_queue_info_get.c
     ${CMAKE_CURRENT_LIST_DIR}/src/txe_queue_prioritize.c
     ${CMAKE_CURRENT_LIST_DIR}/src/txe_queue_receive.c

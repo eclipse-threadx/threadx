@@ -9,6 +9,8 @@
  * SPDX-License-Identifier: MIT
  **************************************************************************/
 
+/* Portions of this file were generated with AI assistance. */
+
 
 /**************************************************************************/
 /**************************************************************************/
@@ -82,6 +84,7 @@ UINT            suspended_count;
 TX_THREAD       *next_thread;
 TX_THREAD       *previous_thread;
 UINT            status;
+TX_THREAD       *peek_list;
 #ifndef TX_DISABLE_NOTIFY_CALLBACKS
 VOID            (*queue_send_notify)(struct TX_QUEUE_STRUCT *notify_queue_ptr);
 #endif
@@ -116,6 +119,15 @@ VOID            (*queue_send_notify)(struct TX_QUEUE_STRUCT *notify_queue_ptr);
     {
 
         /* There is room for the message in the queue.  */
+
+        /* Peeking threads get a copy; the message is still delivered below.  */
+        peek_list =  TX_NULL;
+        if (suspended_count != TX_NO_SUSPENSIONS)
+        {
+
+            peek_list =        _tx_queue_peek_release(queue_ptr, source_ptr);
+            suspended_count =  queue_ptr -> tx_queue_suspended_count;
+        }
 
         /* Determine if there are suspended on this queue.  */
         if (suspended_count == TX_NO_SUSPENSIONS)
@@ -159,6 +171,12 @@ VOID            (*queue_send_notify)(struct TX_QUEUE_STRUCT *notify_queue_ptr);
 
             /* Restore interrupts.  */
             TX_RESTORE
+
+            if (peek_list != TX_NULL)
+            {
+
+                _tx_queue_peek_resume(peek_list);
+            }
 
 #ifndef TX_DISABLE_NOTIFY_CALLBACKS
 
@@ -253,6 +271,12 @@ VOID            (*queue_send_notify)(struct TX_QUEUE_STRUCT *notify_queue_ptr);
             /* Resume thread.  */
             _tx_thread_system_resume(thread_ptr);
 #endif
+
+            if (peek_list != TX_NULL)
+            {
+
+                _tx_queue_peek_resume(peek_list);
+            }
 
 #ifndef TX_DISABLE_NOTIFY_CALLBACKS
 

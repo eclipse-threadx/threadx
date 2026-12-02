@@ -224,6 +224,15 @@
     <ClCompile Include="..\..\..\..\..\common\src\tx_queue_front_send.c">
       <Filter>src</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\..\..\..\common\src\tx_queue_peek.c">
+      <Filter>src</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\..\..\..\common\src\tx_queue_peek_release.c">
+      <Filter>src</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\..\..\..\common\src\tx_queue_peek_resume.c">
+      <Filter>src</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\..\..\..\common\src\tx_queue_info_get.c">
       <Filter>src</Filter>
     </ClCompile>
@@ -528,6 +537,9 @@
       <Filter>src</Filter>
     </ClCompile>
     <ClCompile Include="..\..\..\..\..\common\src\txe_queue_front_send.c">
+      <Filter>src</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\..\..\..\common\src\txe_queue_peek.c">
       <Filter>src</Filter>
     </ClCompile>
     <ClCompile Include="..\..\..\..\..\common\src\txe_queue_info_get.c">

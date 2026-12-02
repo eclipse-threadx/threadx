@@ -138,6 +138,9 @@ Below is the revision history for 5.x.
             tx_queue_create.c                               Modified code for MISRA compliance.
             tx_queue_delete.c                               Added macro for port specific post processing.
             tx_queue_front_send.c                           Added suspension sequence to verify cleanup is 
+            tx_queue_peek.c                           Added suspension sequence to verify cleanup is 
+            tx_queue_peek_release.c                           Added suspension sequence to verify cleanup is 
+            tx_queue_peek_resume.c                           Added suspension sequence to verify cleanup is 
                                                             still necessary, added protection against self 
                                                             suspension with the preempt-disable flag set, 
                                                             and modified code for MISRA compliance.
@@ -506,6 +509,9 @@ Below is the revision history for 5.x.
                                                             logging support, and added logic to check for null thread 
                                                             pointer.
             tx_queue_front_send.c                           Removed compound conditionals, added explicit value checking,
+            tx_queue_peek.c                           Removed compound conditionals, added explicit value checking,
+            tx_queue_peek_release.c                           Removed compound conditionals, added explicit value checking,
+            tx_queue_peek_resume.c                           Removed compound conditionals, added explicit value checking,
                                                             added logic to explicitly check for valid pointer, changed 
                                                             some counting variables to type UINT, merged event logging 
                                                             support, and removed unnecessary casting.
@@ -786,6 +792,7 @@ Below is the revision history for 5.x.
             txe_queue_flush.c                               Removed compound conditionals, and added logic to 
                                                             explicitly check for valid pointer.
             txe_queue_front_send.c                          Removed compound conditionals, added explicit value 
+            txe_queue_peek.c                          Removed compound conditionals, added explicit value 
                                                             checking, changed logic to use a macro to get the 
                                                             system state, and added logic to explicitly check for 
                                                             valid pointer.
@@ -1032,6 +1039,9 @@ Below is the revision history for 5.x.
             tx_queue_flush.c                                Added optional logic for non-interruptable operation, 
                                                             and added filter option to trace insert.
             tx_queue_front_send.c                           Added macro to get current thread, made several 
+            tx_queue_peek.c                           Added macro to get current thread, made several 
+            tx_queue_peek_release.c                           Added macro to get current thread, made several 
+            tx_queue_peek_resume.c                           Added macro to get current thread, made several 
                                                             optimizations, added filter option to trace insert, 
                                                             added optional logic for non-interruptable 
                                                             operation, and added macros for message copying.
@@ -1223,6 +1233,7 @@ Below is the revision history for 5.x.
                                                             and added macro to get current thread.
             txe_queue_delete.c                              Added macro to get current thread.
             txe_queue_front_send.c                          Added macro to get current thread.
+            txe_queue_peek.c                          Added macro to get current thread.
             txe_queue_receive.c                             Added macro to get current thread.
             txe_queue_send.c                                Added macro to get current thread.
             txe_semaphore_create.c                          Made optimization to timer thread checking, 
@@ -1275,6 +1286,9 @@ Below is the revision history for 5.x.
             tx_event_flags_set.c                            Corrected problem clearing event flags from ISRs.
             tx_initialize_high_level.c                      Added logic to remove the timer logic.
             tx_queue_front_send.c                           Modify code to not remove the oldest message 
+            tx_queue_peek.c                           Modify code to not remove the oldest message 
+            tx_queue_peek_release.c                           Modify code to not remove the oldest message 
+            tx_queue_peek_resume.c                           Modify code to not remove the oldest message 
                                                             from the queue in order to avoid losing messages
                                                             during timeout processing and optimized message
                                                             copying.

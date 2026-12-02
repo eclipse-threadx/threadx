@@ -80,6 +80,9 @@
 ..\..\..\..\common\src\tx_queue_delete.c
 ..\..\..\..\common\src\tx_queue_flush.c
 ..\..\..\..\common\src\tx_queue_front_send.c
+..\..\..\..\common\src\tx_queue_peek.c
+..\..\..\..\common\src\tx_queue_peek_release.c
+..\..\..\..\common\src\tx_queue_peek_resume.c
 ..\..\..\..\common\src\tx_queue_info_get.c
 ..\..\..\..\common\src\tx_queue_initialize.c
 ..\..\..\..\common\src\tx_queue_performance_info_get.c
@@ -182,6 +185,7 @@
 ..\..\..\..\common\src\txe_queue_delete.c
 ..\..\..\..\common\src\txe_queue_flush.c
 ..\..\..\..\common\src\txe_queue_front_send.c
+..\..\..\..\common\src\txe_queue_peek.c
 ..\..\..\..\common\src\txe_queue_info_get.c
 ..\..\..\..\common\src\txe_queue_prioritize.c
 ..\..\..\..\common\src\txe_queue_receive.c

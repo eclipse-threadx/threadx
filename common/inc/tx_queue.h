@@ -9,6 +9,8 @@
  * SPDX-License-Identifier: MIT
  **************************************************************************/
 
+/* Portions of this file were generated with AI assistance. */
+
 
 /**************************************************************************/
 /**************************************************************************/
@@ -46,6 +48,11 @@
 /* Define queue control specific data definitions.  */
 
 #define TX_QUEUE_ID                             ((ULONG) 0x51554555)
+
+
+/* Value of tx_thread_suspend_option for a thread suspended in tx_queue_peek.  */
+
+#define TX_QUEUE_PEEK_SUSPEND                   ((UINT) 2)
 
 
 /* Determine if in-line component initialization is supported by the
@@ -96,6 +103,8 @@ VOID        _tx_queue_initialize(VOID);
 /* Define internal queue management function prototypes.  */
 
 VOID        _tx_queue_cleanup(TX_THREAD *thread_ptr, ULONG suspension_sequence);
+TX_THREAD   *_tx_queue_peek_release(TX_QUEUE *queue_ptr, VOID *source_ptr);
+VOID        _tx_queue_peek_resume(TX_THREAD *thread_list);
 
 
 /* Queue management component data declarations follow.  */
