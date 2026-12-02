@@ -13,6 +13,8 @@
  * SPDX-License-Identifier: MIT and CC0-1.0
  **************************************************************************/
 
+/* Portions of this file were generated with AI assistance. */
+
 
 /**************************************************************************/
 /**************************************************************************/
@@ -125,6 +127,7 @@
 #define TXM_QUEUE_DELETE_CALL_NOT_USED
 #define TXM_QUEUE_FLUSH_CALL_NOT_USED
 #define TXM_QUEUE_INFO_GET_CALL_NOT_USED
+#define TXM_QUEUE_PEEK_CALL_NOT_USED
 #define TXM_QUEUE_PERFORMANCE_INFO_GET_CALL_NOT_USED
 #define TXM_QUEUE_PERFORMANCE_SYSTEM_INFO_GET_CALL_NOT_USED
 #define TXM_QUEUE_PRIORITIZE_CALL_NOT_USED

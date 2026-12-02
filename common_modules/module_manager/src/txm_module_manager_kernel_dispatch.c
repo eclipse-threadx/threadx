@@ -9,6 +9,8 @@
  * SPDX-License-Identifier: MIT
  **************************************************************************/
 
+/* Portions of this file were generated with AI assistance. */
+
 
 /**************************************************************************/
 /**************************************************************************/
@@ -421,6 +423,14 @@ TXM_MODULE_INSTANCE *module_instance;
     case TXM_QUEUE_RECEIVE_CALL:
     {
         return_value = _txm_module_manager_tx_queue_receive_dispatch(module_instance, param_0, param_1, param_2);
+        break;
+    }
+    #endif
+
+    #ifndef TXM_QUEUE_PEEK_CALL_NOT_USED
+    case TXM_QUEUE_PEEK_CALL:
+    {
+        return_value = _txm_module_manager_tx_queue_peek_dispatch(module_instance, param_0, param_1, param_2);
         break;
     }
     #endif
