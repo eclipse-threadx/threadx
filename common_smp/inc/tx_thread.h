@@ -10,7 +10,6 @@
  **************************************************************************/
 
 // Portions of this file were generated with AI assistance.
-
 /**************************************************************************/
 /**************************************************************************/
 /**                                                                       */
@@ -313,6 +312,8 @@ THREAD_DECLARE  volatile UINT               _tx_thread_preempt_disable;
    termination. This pointer is setup during mutex initialization.  */
 
 THREAD_DECLARE  VOID            (*_tx_thread_mutex_release)(TX_THREAD *thread_ptr);
+/* Optional mutex inheritance update, installed by mutex creation. */
+THREAD_DECLARE  UINT            (*_tx_thread_mutex_priority_update)(TX_THREAD *thread_ptr, UINT new_priority);
 
 
 /* Define the global build options variable.  This contains a bit map representing
@@ -643,20 +644,12 @@ UINT            first_bit_set;
 ULONG           local_priority_map;
 UINT            next_priority;
 
-    local_priority_map =  _tx_thread_priority_maps[0];
-    local_priority_map =  local_priority_map >> priority;
-    next_priority =  priority;
-    if (local_priority_map == ((ULONG) 0))
+    next_priority =  ((UINT) TX_MAX_PRIORITIES);
+    if (priority < ((UINT) TX_MAX_PRIORITIES))
     {
-        next_priority =  ((UINT) TX_MAX_PRIORITIES);
-    }
-    else
-    {
-        if (next_priority >= ((UINT) TX_MAX_PRIORITIES))
-        {
-            next_priority =  ((UINT) TX_MAX_PRIORITIES);
-        }
-        else
+        local_priority_map =  _tx_thread_priority_maps[0];
+        local_priority_map =  local_priority_map >> priority;
+        if (local_priority_map != ((ULONG) 0))
         {
             TX_LOWEST_SET_BIT_CALCULATE(local_priority_map, first_bit_set)
             next_priority =  priority + first_bit_set;

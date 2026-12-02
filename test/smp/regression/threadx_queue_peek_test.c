@@ -19,13 +19,31 @@
 #include   <stdio.h>
 #include   "tx_api.h"
 
+#ifdef TX_ENABLE_EVENT_TRACE
+#define TX_THREAD_SMP_SOURCE_CODE
+#include   "tx_trace.h"
+#include   "tx_initialize.h"
+
+#define PEEK_TRACE_ENTRIES  4U
+#define PEEK_TRACE_INIT     0xF0F0F0F0UL
+#define PEEK_TRACE_ISR      0xFFFFFFFFUL
+
+extern VOID    (*test_isr_dispatch)(void);
+
+static ULONG           trace_buffer[(sizeof(TX_TRACE_HEADER) +
+                                     (PEEK_TRACE_ENTRIES * sizeof(TX_TRACE_BUFFER_ENTRY))) / sizeof(ULONG)];
+static UINT            trace_wraps;
+static volatile UINT   trace_isr_ok;
+#endif
+
 static TX_THREAD       thread_0;
-static TX_THREAD       front_send_thread;
+static TX_THREAD       sender_thread;
 
 static TX_QUEUE        queue_0;
 static TX_TIMER        timer_0;
 
 static volatile ULONG  front_send_count;
+static volatile ULONG  send_count;
 static ULONG           front_send_message[2] = {0xF0F0F0F0, 0x0F0F0F0F};
 
 static volatile ULONG  timer_count;
@@ -37,7 +55,7 @@ static ULONG           timer_message[2];
 /* Define thread prototypes.  */
 
 static void    thread_0_entry(ULONG thread_input);
-static void    front_send_thread_entry(ULONG thread_input);
+static void    sender_thread_entry(ULONG thread_input);
 static void    timer_0_entry(ULONG timer_input);
 
 
@@ -65,6 +83,88 @@ static void    test_error(UINT error_number)
 }
 
 
+#ifdef TX_ENABLE_EVENT_TRACE
+/* Count wraps when a trace notification is installed.  */
+static VOID  trace_full(VOID *buffer)
+{
+    (VOID) buffer;
+    trace_wraps++;
+}
+
+
+/* Verify that the next event records peek in the expected context.  */
+static UINT  trace_peek(ULONG expected_context)
+{
+TX_TRACE_BUFFER_ENTRY  *event = _tx_trace_buffer_current_ptr;
+ULONG                   message[2];
+
+    return((UINT) ((tx_queue_peek(&queue_0, message, TX_NO_WAIT) == TX_QUEUE_EMPTY) &&
+                   (event -> tx_trace_buffer_entry_event_id == TX_TRACE_QUEUE_PEEK) &&
+                   (event -> tx_trace_buffer_entry_thread_pointer == expected_context)));
+}
+
+
+/* Exercise the peek trace event from the regression port's ISR.  */
+static VOID  trace_peek_isr(void)
+{
+    trace_isr_ok = trace_peek(PEEK_TRACE_ISR);
+    test_isr_dispatch = TX_NULL;
+}
+
+
+/* Check trace filtering, context, and buffer wrap on an empty queue.  */
+static VOID  check_trace(void)
+{
+TX_INTERRUPT_SAVE_AREA
+
+TX_TRACE_BUFFER_ENTRY  *event;
+ULONG                   saved_state;
+UINT                    core;
+ULONG                   message[2];
+ULONG                   thread_context = TX_POINTER_TO_ULONG_CONVERT(&thread_0);
+UINT                    trace_ok;
+UINT                    index;
+
+    (VOID) tx_trace_buffer_full_notify(TX_NULL);
+    if (tx_trace_enable(trace_buffer, sizeof(trace_buffer), 0) != TX_SUCCESS)
+        test_error(22);
+
+    TX_DISABLE
+    (VOID) tx_trace_event_filter(TX_TRACE_ALL_EVENTS);
+    event = _tx_trace_buffer_current_ptr;
+    trace_ok = (UINT) ((tx_queue_peek(&queue_0, message, TX_NO_WAIT) == TX_QUEUE_EMPTY) &&
+                       (_tx_trace_buffer_current_ptr == event));
+    (VOID) tx_trace_event_unfilter(TX_TRACE_QUEUE_EVENTS);
+
+    /* Model the initialization context while interrupts are disabled.  */
+    core = TX_SMP_CORE_ID;
+    saved_state = _tx_thread_system_state[core];
+    _tx_thread_system_state[core] = TX_INITIALIZE_IN_PROGRESS;
+    trace_ok &= trace_peek(PEEK_TRACE_INIT);
+    _tx_thread_system_state[core] = saved_state;
+
+    for (index = 0; index < PEEK_TRACE_ENTRIES; index++)
+        trace_ok &= trace_peek(thread_context);
+
+    trace_wraps = 0;
+    (VOID) tx_trace_buffer_full_notify(trace_full);
+    for (index = 0; index < PEEK_TRACE_ENTRIES; index++)
+        trace_ok &= trace_peek(thread_context);
+
+    (VOID) tx_trace_buffer_full_notify(TX_NULL);
+    trace_ok &= (UINT) (trace_wraps == 1);
+    trace_isr_ok = TX_FALSE;
+    test_isr_dispatch = trace_peek_isr;
+    TX_RESTORE
+
+    (VOID) tx_thread_sleep(3);
+    test_isr_dispatch = TX_NULL;
+    if ((tx_trace_disable() != TX_SUCCESS) || (trace_ok == TX_FALSE) || (trace_isr_ok == TX_FALSE))
+        test_error(23);
+}
+#endif
+
+
 /* Define what the initial system looks like.  */
 
 #ifdef CTEST
@@ -82,6 +182,7 @@ CHAR    *pointer;
     pointer =  (CHAR *) first_unused_memory;
 
     front_send_count =  0;
+    send_count =        0;
     timer_count =       0;
 
     status =  tx_thread_create(&thread_0, "thread 0", thread_0_entry, 0,
@@ -89,7 +190,7 @@ CHAR    *pointer;
             16, 16, 100, TX_AUTO_START);
     pointer = pointer + TEST_STACK_SIZE_PRINTF;
 
-    status += tx_thread_create(&front_send_thread, "front send thread", front_send_thread_entry, 0,
+    status += tx_thread_create(&sender_thread, "sender thread", sender_thread_entry, 0,
             pointer, TEST_STACK_SIZE_PRINTF,
             15, 15, 100, TX_DONT_START);
     pointer = pointer + TEST_STACK_SIZE_PRINTF;
@@ -119,6 +220,7 @@ ULONG       message_a[2] = {0x11111111, 0xAAAAAAAA};
 ULONG       message_b[2] = {0x22222222, 0xBBBBBBBB};
 ULONG       message_c[2] = {0x33333333, 0xCCCCCCCC};
 ULONG       message[2];
+ULONG       one_word_storage;
 #ifndef TX_DISABLE_ERROR_CHECKING
 TX_QUEUE    not_a_queue = {0};
 #endif
@@ -185,7 +287,7 @@ TX_QUEUE    not_a_queue = {0};
     /* A front send suspended on a full queue is what receive returns next, so peek returns it too.  */
     tx_queue_send(&queue_0, message_a, TX_NO_WAIT);
     tx_queue_send(&queue_0, message_b, TX_NO_WAIT);
-    tx_thread_resume(&front_send_thread);
+    tx_thread_resume(&sender_thread);
     status =  tx_queue_peek(&queue_0, message, TX_NO_WAIT);
     if ((status != TX_SUCCESS) || (message[0] != front_send_message[0]) || (message[1] != front_send_message[1]))
         test_error(13);
@@ -203,25 +305,57 @@ TX_QUEUE    not_a_queue = {0};
         (timer_message[1] != message_a[1]) || (timer_wait_status != TX_WAIT_ERROR) || (queue_enqueued() != 2))
         test_error(16);
 
+    /* A normal sender suspended on a full queue does not become the front message.  */
+    tx_queue_flush(&queue_0);
+    tx_queue_send(&queue_0, message_a, TX_NO_WAIT);
+    tx_queue_send(&queue_0, message_b, TX_NO_WAIT);
+    tx_thread_resume(&sender_thread);
+    status = tx_queue_peek(&queue_0, message, TX_NO_WAIT);
+    if ((status != TX_SUCCESS) || (message[0] != message_a[0]) || (message[1] != message_a[1]) ||
+        (send_count != 0) || (queue_enqueued() != 2))
+        test_error(17);
+
+    status = tx_queue_receive(&queue_0, message, TX_NO_WAIT);
+    if ((status != TX_SUCCESS) || (message[0] != message_a[0]) || (send_count != 1))
+        test_error(18);
+
+    /* A one-word queue copies only the first word of the destination.  */
+    if ((tx_queue_delete(&queue_0) != TX_SUCCESS) ||
+        (tx_queue_create(&queue_0, "one word queue", TX_1_ULONG, &one_word_storage, sizeof(one_word_storage)) != TX_SUCCESS) ||
+        (tx_queue_send(&queue_0, message_a, TX_NO_WAIT) != TX_SUCCESS))
+        test_error(19);
+
+    message[1] = message_b[1];
+    if ((tx_queue_peek(&queue_0, message, TX_NO_WAIT) != TX_SUCCESS) ||
+        (message[0] != message_a[0]) || (message[1] != message_b[1]))
+        test_error(20);
+
+    if (tx_queue_receive(&queue_0, message, TX_NO_WAIT) != TX_SUCCESS)
+        test_error(21);
+
+#ifdef TX_ENABLE_EVENT_TRACE
+    check_trace();
+#endif
+
+    if (tx_queue_delete(&queue_0) != TX_SUCCESS)
+        test_error(24);
+
     /* Successful test.  */
     printf("SUCCESS!\n");
     test_control_return(0);
 }
 
 
-static void    front_send_thread_entry(ULONG thread_input)
+static void    sender_thread_entry(ULONG thread_input)
 {
 
-    while (1)
-    {
+    if (tx_queue_front_send(&queue_0, front_send_message, TX_WAIT_FOREVER) == TX_SUCCESS)
+        front_send_count++;
 
-        if (tx_queue_front_send(&queue_0, front_send_message, TX_WAIT_FOREVER) == TX_SUCCESS)
-        {
+    tx_thread_suspend(&sender_thread);
 
-            front_send_count++;
-        }
-        tx_thread_suspend(&front_send_thread);
-    }
+    if (tx_queue_send(&queue_0, front_send_message, TX_WAIT_FOREVER) == TX_SUCCESS)
+        send_count++;
 }
 
 

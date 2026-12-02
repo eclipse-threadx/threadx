@@ -202,6 +202,30 @@ Instruction for building the ThreadX as static library using Arm GNU Toolchain a
     $ cmake --build ./build
     ```
 
+    To build ThreadX with module manager support, enable `THREADX_MODULE_MANAGER`:
+
+    ```bash
+    $ cmake -Bbuild-mm -GNinja -DCMAKE_TOOLCHAIN_FILE=cmake/cortex_m4.cmake -DTHREADX_MODULE_MANAGER=ON .
+
+    $ cmake --build ./build-mm
+    ```
+
+    When enabled, the `azrtos::threadx` target includes the module manager kernel sources and public include headers (`txm_module.h`) for downstream targets.
+
+    To build the ThreadX module shim library for dynamically loadable modules, use the Arm GNU toolchain and enable `THREADX_MODULE_LIB`:
+
+    ```bash
+    $ cmake -Bbuild-mod -GNinja -DCMAKE_TOOLCHAIN_FILE=cmake/cortex_m4.cmake -DTHREADX_MODULE_LIB=ON .
+
+    $ cmake --build ./build-mod
+    ```
+
+    Link the loadable module target against `azrtos::threadx_module_lib` to inherit its
+    headers, configuration, and position-independent compile options. Use the port's
+    module preamble and linker script for the module image. Share the same
+    `TX_USER_FILE` across the module and Module Manager builds so their ABI settings agree.
+
+
 ## Licensing
 
 License terms for using Eclipse ThreadX are defined in the LICENSE.txt file of this repo. Please refer to this file for all definitive licensing information for all content, incl. the history of this repo.

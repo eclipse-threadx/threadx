@@ -29,8 +29,8 @@
    word differs.
 
    The start thread exercises the kernel through the module's dispatcher: it
-   allocates and creates a queue, a semaphore and a worker thread, hands the
-   worker a message, waits for the worker to signal back, sleeps on the timer,
+   allocates and creates a queue, a semaphore and a worker thread, peeks at a
+   message, waits for the worker to receive it and signal back, sleeps on the timer,
    and records what it saw in the area the manager shared with it.  Then, if
    the manager supplied the address of a word in kernel memory, it reads that
    word.  A protected module must fault on the read and never record its
@@ -38,7 +38,7 @@
    module that faults never sets it.
 
    MISRA C:2023 deviations, confined to this test module: Rule 1.2 and
-   Directive 4.3 (inline assembly to read CONTROL), and Rule 11.4 (the shared
+   Directive 4.3 (inline assembly to read CPU mode), and Rule 11.4 (the shared
    area and the kernel word are integer addresses supplied at run time).  */
 
 #define TXM_MODULE
@@ -55,7 +55,28 @@ static TX_SEMAPHORE *done_semaphore;
 static ULONG        worker_stack[WORKER_STACK_SIZE / sizeof(ULONG)];
 static ULONG        queue_storage[4];
 
+#ifdef TX_ENABLE_POINTER_CONTEXT
+static TX_THREAD    *pointer_thread;
+static TX_TIMER     *context_timer;
+static ULONG        pointer_stack[WORKER_STACK_SIZE / sizeof(ULONG)];
+static ULONG        callback_context;
+#endif
+
 VOID    module_start(ULONG id);
+
+/* Report unprivileged mode in bit zero, as in Cortex-M CONTROL.  */
+static ULONG  module_control(VOID)
+{
+ULONG control;
+
+#ifdef HARNESS_CORTEX_A7
+    __asm__ volatile ("mrs %0, cpsr" : "=r"(control));
+    control = ((control & 0x1fUL) == 0x10UL) ? 1UL : 0UL;
+#else
+    __asm__ volatile ("mrs %0, control" : "=r"(control));
+#endif
+    return(control);
+}
 
 
 /* Keep the first failing status rather than the last.  */
@@ -72,24 +93,116 @@ static VOID  worker_entry(ULONG thread_input)
 {
 ULONG   message;
 
-    (VOID) thread_input;
-
-    for (;;)
+    message = 0UL;
+    if (tx_queue_receive(message_queue, &message, WAIT_TICKS) == TX_SUCCESS)
     {
-        message = 0UL;
-        if (tx_queue_receive(message_queue, &message, TX_WAIT_FOREVER) == TX_SUCCESS)
+        /* Check the mode restored after the blocking kernel service.  */
+        if ((thread_input == MODULE_QUEUE_MESSAGE) && (module_control() == MODULE_SHARED[MODULE_OUT_CONTROL]))
         {
             MODULE_SHARED[MODULE_OUT_QUEUE_VALUE] = message;
-            MODULE_SHARED[MODULE_OUT_WORKER_RUNS] = MODULE_SHARED[MODULE_OUT_WORKER_RUNS] + 1UL;
-            (VOID) tx_semaphore_put(done_semaphore);
+            MODULE_SHARED[MODULE_OUT_WORKER_RUNS]++;
         }
+        (VOID) tx_semaphore_put(done_semaphore);
     }
 }
+
+#ifdef TX_ENABLE_POINTER_CONTEXT
+/* Count a thread entry only if the pointer still names module data.  */
+static VOID  pointer_worker_entry(VOID *context)
+{
+    if (context == &callback_context)
+    {
+        MODULE_SHARED[MODULE_OUT_POINTER_THREADS]++;
+    }
+    (VOID) tx_semaphore_put(done_semaphore);
+}
+
+/* Count a pointer timer callback in the module's execution mode.  */
+static VOID  pointer_timer_entry(VOID *context)
+{
+ULONG control;
+
+    control = module_control();
+    if ((context == &callback_context) && (control == MODULE_SHARED[MODULE_OUT_CONTROL]))
+    {
+        MODULE_SHARED[MODULE_OUT_POINTER_TIMERS]++;
+    }
+    (VOID) tx_semaphore_put(done_semaphore);
+}
+
+/* Check that the legacy timer still passes its scalar input.  */
+static VOID  legacy_timer_entry(ULONG input)
+{
+    if (input == MODULE_QUEUE_MESSAGE)
+    {
+        MODULE_SHARED[MODULE_OUT_LEGACY_TIMERS]++;
+    }
+    (VOID) tx_semaphore_put(done_semaphore);
+}
+
+/* Exercise pointer delivery, reset, and timer reuse through module calls.  */
+static VOID  check_pointer_services(VOID)
+{
+ULONG status_word = MODULE_OUT_POINTER_STATUS;
+
+    record_status(status_word, txm_module_object_allocate((VOID **) &pointer_thread, sizeof(TX_THREAD)));
+    record_status(status_word, txm_module_object_allocate((VOID **) &context_timer, sizeof(TX_TIMER)));
+    if (MODULE_SHARED[status_word] != TX_SUCCESS)
+    {
+        return;
+    }
+
+    if (tx_thread_create_ptr(pointer_thread, "no entry", TX_NULL, &callback_context,
+                             pointer_stack, sizeof(pointer_stack), 0U, 0U,
+                             TX_NO_TIME_SLICE, TX_DONT_START) != TX_PTR_ERROR)
+    {
+        record_status(status_word, TX_NOT_DONE);
+    }
+
+    /* The higher-priority worker completes before the start thread resets it.  */
+    record_status(status_word, tx_thread_create_ptr(pointer_thread, "pointer worker", pointer_worker_entry,
+                                                     &callback_context, pointer_stack, sizeof(pointer_stack),
+                                                     0U, 0U, TX_NO_TIME_SLICE, TX_AUTO_START));
+    record_status(status_word, tx_semaphore_get(done_semaphore, WAIT_TICKS));
+    record_status(status_word, tx_thread_reset(pointer_thread));
+    record_status(status_word, tx_thread_resume(pointer_thread));
+    record_status(status_word, tx_semaphore_get(done_semaphore, WAIT_TICKS));
+
+    record_status(status_word, tx_timer_create_ptr(context_timer, "pointer timer", pointer_timer_entry,
+                                                    &callback_context, 1UL, 0UL, TX_AUTO_ACTIVATE));
+    record_status(status_word, tx_semaphore_get(done_semaphore, WAIT_TICKS));
+    record_status(status_word, tx_timer_delete(context_timer));
+
+    record_status(status_word, txm_module_object_allocate((VOID **) &context_timer, sizeof(TX_TIMER)));
+    if (MODULE_SHARED[status_word] != TX_SUCCESS)
+    {
+        return;
+    }
+    record_status(status_word, tx_timer_create_ptr(context_timer, "silent timer", TX_NULL,
+                                                    &callback_context, 1UL, 0UL, TX_AUTO_ACTIVATE));
+    (VOID) tx_thread_sleep(SLEEP_TICKS);
+    if (tx_semaphore_get(done_semaphore, TX_NO_WAIT) != TX_NO_INSTANCE)
+    {
+        record_status(status_word, TX_NOT_DONE);
+    }
+    record_status(status_word, tx_timer_delete(context_timer));
+
+    record_status(status_word, txm_module_object_allocate((VOID **) &context_timer, sizeof(TX_TIMER)));
+    if (MODULE_SHARED[status_word] != TX_SUCCESS)
+    {
+        return;
+    }
+    record_status(status_word, tx_timer_create(context_timer, "legacy timer", legacy_timer_entry,
+                                                MODULE_QUEUE_MESSAGE, 1UL, 0UL, TX_AUTO_ACTIVATE));
+    record_status(status_word, tx_semaphore_get(done_semaphore, WAIT_TICKS));
+}
+#endif
 
 
 VOID  module_start(ULONG id)
 {
 ULONG   message;
+ULONG   peeked;
 ULONG   start_time;
 ULONG   control;
 ULONG   kernel_word;
@@ -99,7 +212,7 @@ ULONG   kernel_word;
     MODULE_SHARED[MODULE_OUT_STARTED] =   MODULE_STARTED_MAGIC;
     MODULE_SHARED[MODULE_OUT_CYCLE_SEEN] = MODULE_SHARED[MODULE_IN_CYCLE];
 
-    __asm__ volatile ("mrs %0, control" : "=r"(control));
+    control = module_control();
     MODULE_SHARED[MODULE_OUT_CONTROL] = control;
 
     record_status(MODULE_OUT_OBJECT_STATUS, txm_module_object_allocate((VOID **) &message_queue, sizeof(TX_QUEUE)));
@@ -109,17 +222,31 @@ ULONG   kernel_word;
     record_status(MODULE_OUT_CREATE_STATUS, tx_queue_create(message_queue, "module queue", TX_1_ULONG,
                                                             queue_storage, sizeof(queue_storage)));
     record_status(MODULE_OUT_CREATE_STATUS, tx_semaphore_create(done_semaphore, "module semaphore", 0UL));
-    record_status(MODULE_OUT_CREATE_STATUS, tx_thread_create(worker_thread, "module worker", worker_entry, 0UL,
+    record_status(MODULE_OUT_CREATE_STATUS, tx_thread_create(worker_thread, "module worker", worker_entry,
+                                                             MODULE_QUEUE_MESSAGE,
                                                              worker_stack, sizeof(worker_stack),
-                                                             2U, 2U, TX_NO_TIME_SLICE, TX_AUTO_START));
+                                                             0U, 0U, TX_NO_TIME_SLICE, TX_DONT_START));
 
     message = MODULE_QUEUE_MESSAGE;
     record_status(MODULE_OUT_CREATE_STATUS, tx_queue_send(message_queue, &message, TX_NO_WAIT));
-    MODULE_SHARED[MODULE_OUT_SEMAPHORE_STATUS] = (ULONG) tx_semaphore_get(done_semaphore, WAIT_TICKS);
+    peeked = 0UL;
+    MODULE_SHARED[MODULE_OUT_PEEK_STATUS] = tx_queue_peek(message_queue, &peeked, TX_NO_WAIT);
+    MODULE_SHARED[MODULE_OUT_PEEK_VALUE] = peeked;
+    record_status(MODULE_OUT_CREATE_STATUS, tx_thread_resume(worker_thread));
+    record_status(MODULE_OUT_SEMAPHORE_STATUS, tx_semaphore_get(done_semaphore, WAIT_TICKS));
+
+    record_status(MODULE_OUT_CREATE_STATUS, tx_thread_reset(worker_thread));
+    record_status(MODULE_OUT_CREATE_STATUS, tx_thread_resume(worker_thread));
+    record_status(MODULE_OUT_CREATE_STATUS, tx_queue_send(message_queue, &message, TX_NO_WAIT));
+    record_status(MODULE_OUT_SEMAPHORE_STATUS, tx_semaphore_get(done_semaphore, WAIT_TICKS));
 
     start_time = tx_time_get();
     (VOID) tx_thread_sleep(SLEEP_TICKS);
     MODULE_SHARED[MODULE_OUT_SLEEP_TICKS] = tx_time_get() - start_time;
+
+#ifdef TX_ENABLE_POINTER_CONTEXT
+    check_pointer_services();
+#endif
 
     kernel_word = MODULE_SHARED[MODULE_IN_KERNEL_WORD];
     if (kernel_word != 0UL)

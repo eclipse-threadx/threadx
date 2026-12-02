@@ -46,7 +46,7 @@
 /*  DESCRIPTION                                                           */
 /*                                                                        */
 /*    This function creates a thread and places it on the list of created */
-/*    threads.                                                            */
+/*    threads. Stack alignment preserves the full port-defined address.   */
 /*                                                                        */
 /*  INPUT                                                                 */
 /*                                                                        */
@@ -77,10 +77,24 @@
 /*    Application Code                                                    */
 /*    _tx_timer_initialize                  Create system timer thread    */
 /*                                                                        */
+#ifdef TX_ENABLE_POINTER_CONTEXT
+static UINT  _tx_thread_create_initial(TX_THREAD *thread_ptr, TX_NAME_CONST CHAR *name_ptr,
+                                       VOID (*entry_function)(ULONG id), ULONG entry_input,
+                                       VOID (*entry_function_ptr)(VOID *id), VOID *entry_input_ptr,
+                                       VOID *stack_start, ULONG stack_size, UINT priority, UINT preempt_threshold,
+                                       ULONG time_slice, UINT auto_start);
+
 /**************************************************************************/
+static UINT  _tx_thread_create_initial(TX_THREAD *thread_ptr, TX_NAME_CONST CHAR *name_ptr,
+                                       VOID (*entry_function)(ULONG id), ULONG entry_input,
+                                       VOID (*entry_function_ptr)(VOID *id), VOID *entry_input_ptr,
+                                       VOID *stack_start, ULONG stack_size, UINT priority, UINT preempt_threshold,
+                                       ULONG time_slice, UINT auto_start)
+#else
 UINT  _tx_thread_create(TX_THREAD *thread_ptr, TX_NAME_CONST CHAR *name_ptr, VOID (*entry_function)(ULONG id), ULONG entry_input,
                             VOID *stack_start, ULONG stack_size, UINT priority, UINT preempt_threshold,
                             ULONG time_slice, UINT auto_start)
+#endif
 {
 
 TX_INTERRUPT_SAVE_AREA
@@ -130,12 +144,11 @@ ULONG                   stack_fill_value;
        overflow conditions during run-time.  */
     stack_size =  ((stack_size/(sizeof(ULONG))) * (sizeof(ULONG))) - (sizeof(ULONG));
 
-    /* Ensure the starting stack address is evenly aligned.  */
-#ifdef TX_MISRA_ENABLE
-    new_stack_start = TX_POINTER_TO_ULONG_CONVERT(stack_start);
-#else
-    new_stack_start =  TX_POINTER_TO_ALIGN_TYPE_CONVERT(stack_start);
-#endif /* TX_MISRA_ENABLE */
+    /* Ensure the starting stack address is evenly aligned. The port-defined
+       ALIGN_TYPE preserves all pointer bits, even when ULONG is narrower.
+       MISRA C:2012/2023 Rule 11.6 (C:2004 Rule 11.3) deviation: these
+       pointer/integer conversions are required for address alignment.  */
+    new_stack_start =  (ALIGN_TYPE) ((VOID *) stack_start);
     updated_stack_start =  (((new_stack_start) + ((sizeof(ULONG)) - ((ULONG) 1)) ) & (~((sizeof(ULONG)) - ((ULONG) 1))));
 
     /* Determine if the starting stack address is different.  */
@@ -147,11 +160,7 @@ ULONG                   stack_fill_value;
     }
 
     /* Update the starting stack pointer.  */
-#ifdef TX_MISRA_ENABLE
-    stack_start = TX_ULONG_TO_POINTER_CONVERT(updated_stack_start);
-#else
-    stack_start =  TX_ALIGN_TYPE_TO_POINTER_CONVERT(updated_stack_start);
-#endif /* TX_MISRA_ENABLE */
+    stack_start =  (VOID *) ((ALIGN_TYPE) updated_stack_start);
 #endif
 
     /* Prepare the thread control block prior to placing it on the created
@@ -169,9 +178,13 @@ ULONG                   stack_fill_value;
 #endif
 
     /* Place the supplied parameters into the thread's control block.  */
-    thread_ptr -> tx_thread_name =              name_ptr;
-    thread_ptr -> tx_thread_entry =             entry_function;
-    thread_ptr -> tx_thread_entry_parameter =   entry_input;
+    thread_ptr -> tx_thread_name =                  name_ptr;
+    thread_ptr -> tx_thread_entry =                 entry_function;
+    thread_ptr -> tx_thread_entry_parameter =       entry_input;
+#ifdef TX_ENABLE_POINTER_CONTEXT
+    thread_ptr -> tx_thread_entry_ptr =             entry_function_ptr;
+    thread_ptr -> tx_thread_entry_parameter_ptr =   entry_input_ptr;
+#endif
     thread_ptr -> tx_thread_stack_start =       stack_start;
     thread_ptr -> tx_thread_stack_size =        stack_size;
     thread_ptr -> tx_thread_priority =          priority;
@@ -389,3 +402,95 @@ ULONG                   stack_fill_value;
     return(TX_SUCCESS);
 }
 
+#ifdef TX_ENABLE_POINTER_CONTEXT
+
+
+/**************************************************************************/
+/*                                                                        */
+/*  FUNCTION                                               RELEASE        */
+/*                                                                        */
+/*    _tx_thread_create                                   PORTABLE C      */
+/*                                                           6.3.0        */
+/*  AUTHOR                                                                */
+/*                                                                        */
+/*    William E. Lamie, Microsoft Corporation                             */
+/*                                                                        */
+/*  DESCRIPTION                                                           */
+/*                                                                        */
+/*    This function creates a thread with ULONG input parameter.          */
+/*                                                                        */
+/*  INPUT                                                                 */
+/*                                                                        */
+/*    thread_ptr                            Thread control block pointer  */
+/*    name                                  Pointer to thread name string */
+/*    entry_function                        Entry function of the thread  */
+/*    entry_input                           32-bit input value to thread  */
+/*    stack_start                           Pointer to start of stack     */
+/*    stack_size                            Stack size in bytes           */
+/*    priority                              Priority of thread            */
+/*    preempt_threshold                     Preemption threshold          */
+/*    time_slice                            Thread time-slice value       */
+/*    auto_start                            Automatic start selection     */
+/*                                                                        */
+/*  OUTPUT                                                                */
+/*                                                                        */
+/*    return status                         Thread create return status   */
+/*                                                                        */
+/**************************************************************************/
+UINT  _tx_thread_create(TX_THREAD *thread_ptr, TX_NAME_CONST CHAR *name_ptr,
+                        VOID (*entry_function)(ULONG id), ULONG entry_input,
+                        VOID *stack_start, ULONG stack_size, UINT priority, UINT preempt_threshold,
+                        ULONG time_slice, UINT auto_start)
+{
+    return(_tx_thread_create_initial(thread_ptr, name_ptr,
+                                     entry_function, entry_input,
+                                     TX_NULL, TX_NULL,
+                                     stack_start, stack_size, priority, preempt_threshold,
+                                     time_slice, auto_start));
+}
+
+
+/**************************************************************************/
+/*                                                                        */
+/*  FUNCTION                                               RELEASE        */
+/*                                                                        */
+/*    _tx_thread_create_ptr                               PORTABLE C      */
+/*                                                           6.3.0        */
+/*  AUTHOR                                                                */
+/*                                                                        */
+/*    William E. Lamie, Microsoft Corporation                             */
+/*                                                                        */
+/*  DESCRIPTION                                                           */
+/*                                                                        */
+/*    This function creates a thread with pointer context input.          */
+/*                                                                        */
+/*  INPUT                                                                 */
+/*                                                                        */
+/*    thread_ptr                            Thread control block pointer  */
+/*    name                                  Pointer to thread name string */
+/*    entry_function                        Entry function of the thread  */
+/*    entry_input                           Pointer input value to thread */
+/*    stack_start                           Pointer to start of stack     */
+/*    stack_size                            Stack size in bytes           */
+/*    priority                              Priority of thread            */
+/*    preempt_threshold                     Preemption threshold          */
+/*    time_slice                            Thread time-slice value       */
+/*    auto_start                            Automatic start selection     */
+/*                                                                        */
+/*  OUTPUT                                                                */
+/*                                                                        */
+/*    return status                         Thread create return status   */
+/*                                                                        */
+/**************************************************************************/
+UINT  _tx_thread_create_ptr(TX_THREAD *thread_ptr, TX_NAME_CONST CHAR *name_ptr,
+                            VOID (*entry_function)(VOID *id), VOID *entry_input,
+                            VOID *stack_start, ULONG stack_size, UINT priority, UINT preempt_threshold,
+                            ULONG time_slice, UINT auto_start)
+{
+    return(_tx_thread_create_initial(thread_ptr, name_ptr,
+                                     TX_NULL, 0,
+                                     entry_function, entry_input,
+                                     stack_start, stack_size, priority, preempt_threshold,
+                                     time_slice, auto_start));
+}
+#endif /* TX_ENABLE_POINTER_CONTEXT */
