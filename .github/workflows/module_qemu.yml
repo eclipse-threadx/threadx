@@ -47,6 +47,7 @@ on:
       - "ports_module/cortex_m4/**"
       - "test/tx/cmake/module_qemu/**"
       - "scripts/tx_ci_common.sh"
+      - "CMakeLists.txt"
   pull_request:
     branches: [ master, dev ]
     # Duplicated rather than shared through a YAML anchor, as in r52_fvp.yml.
@@ -59,6 +60,7 @@ on:
       - "ports_module/cortex_m4/**"
       - "test/tx/cmake/module_qemu/**"
       - "scripts/tx_ci_common.sh"
+      - "CMakeLists.txt"
 
 permissions:
   contents: read

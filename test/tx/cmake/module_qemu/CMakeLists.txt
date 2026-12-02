@@ -98,31 +98,13 @@ target_include_directories(threadx_module PUBLIC
     ${REPO_ROOT}/common_modules/module_manager/inc)
 
 # ---------------------------------------------------------------------------
-# The module-side library: the API shims that run inside a module.  It belongs
-# to the module images only; linked into a manager it would redirect the
-# manager's own service calls into a module.
-#
-# Position independent, as everything in a module must be:
-#   -fpic / -fpie                    data references go through the GOT
-#   -msingle-pic-base                r9 is the GOT base, set by the manager's
-#                                    thread stack build
-#   -mno-pic-data-is-text-relative   data is allocated from the manager's pool,
-#                                    not at a fixed offset from the code
-#   -fno-plt                         no procedure linkage table to populate
+# Build the public module shim target used by downstream module images.
 # ---------------------------------------------------------------------------
 
-set(MODULE_PIC_FLAGS -fno-plt -mno-pic-data-is-text-relative -msingle-pic-base)
-
-file(GLOB TXM_MODULE_LIB_SRC
-     ${REPO_ROOT}/common_modules/module_lib/src/*.c
-     ${PORT_DIR}/module_lib/src/*.c)
-
-add_library(txm_module_lib STATIC ${TXM_MODULE_LIB_SRC})
-target_include_directories(txm_module_lib PUBLIC
-    ${PORT_DIR}/inc
-    ${REPO_ROOT}/common/inc
-    ${REPO_ROOT}/common_modules/inc)
-target_compile_options(txm_module_lib PRIVATE -fpic ${MODULE_PIC_FLAGS})
+set(THREADX_ARCH "${MODULE_QEMU_PORT}")
+set(THREADX_TOOLCHAIN gnu)
+set(THREADX_MODULE_LIB ON)
+add_subdirectory("${REPO_ROOT}" threadx_sdk)
 
 # ---------------------------------------------------------------------------
 # A test module: one source, built with a given preamble property word, linked
@@ -137,8 +119,7 @@ function(module_qemu_add_module name source properties)
         ${source})
     target_include_directories(${name}.elf PRIVATE ${HARNESS_SRC})
     target_compile_definitions(${name}.elf PRIVATE TEST_MODULE_PROPERTIES=${properties})
-    target_compile_options(${name}.elf PRIVATE -fpie ${MODULE_PIC_FLAGS})
-    target_link_libraries(${name}.elf PRIVATE txm_module_lib)
+    target_link_libraries(${name}.elf PRIVATE azrtos::threadx_module_lib)
     target_link_options(${name}.elf PRIVATE
         -T${PORT_DIR}/example_build/sample_threadx_module.ld
         -nostartfiles

@@ -1,6 +1,12 @@
 # Copyright (c) 2026 Eclipse ThreadX contributors
 # SPDX-License-Identifier: MIT
 
+if(NOT (THREADX_TOOLCHAIN STREQUAL "gnu" AND CMAKE_C_COMPILER_ID STREQUAL "GNU"))
+    message(FATAL_ERROR
+        "ThreadX module library requires Arm GNU GCC (architecture '${THREADX_ARCH}', "
+        "toolchain '${THREADX_TOOLCHAIN}', compiler '${CMAKE_C_COMPILER_ID}').")
+endif()
+
 add_library(threadx_module_lib STATIC
     ${CMAKE_CURRENT_LIST_DIR}/src/txm_block_allocate.c
     ${CMAKE_CURRENT_LIST_DIR}/src/txm_block_pool_create.c
@@ -130,19 +136,14 @@ if(THREADX_SMP)
     target_compile_definitions(threadx_module_lib PUBLIC "TX_MPCORE")
 endif()
 
-# Position-independent compilation options for GNU toolchain
-if(THREADX_TOOLCHAIN STREQUAL "gnu" OR CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
-    if(THREADX_ARCH MATCHES "^cortex_a35")
-        set(TX_MODULE_LIB_PIC_FLAGS -fpic)
-    else()
-        set(TX_MODULE_LIB_PIC_FLAGS
-            -fpic
-            -fno-plt
-            -mno-pic-data-is-text-relative
-            -msingle-pic-base
-        )
-    endif()
-    target_compile_options(threadx_module_lib PRIVATE ${TX_MODULE_LIB_PIC_FLAGS})
+if(CMAKE_SIZEOF_VOID_P EQUAL 4)
+    # The thread shell calls _gcc_setup before the r9-based GOT is usable.
+    target_compile_options(threadx_module_lib
+        PRIVATE -fpic
+        INTERFACE -fpie
+        PUBLIC -fno-plt -mno-pic-data-is-text-relative -msingle-pic-base -mno-long-calls)
+else()
+    target_compile_options(threadx_module_lib PUBLIC -fpic)
 endif()
 
 # Define consumer check demonstrating compilation against the module library API
@@ -150,6 +151,3 @@ add_library(threadx-module-lib-consumer-check OBJECT EXCLUDE_FROM_ALL
     ${CMAKE_CURRENT_LIST_DIR}/consumer_check.c
 )
 target_link_libraries(threadx-module-lib-consumer-check PRIVATE azrtos::threadx_module_lib)
-if(DEFINED TX_MODULE_LIB_PIC_FLAGS)
-    target_compile_options(threadx-module-lib-consumer-check PRIVATE ${TX_MODULE_LIB_PIC_FLAGS})
-endif()

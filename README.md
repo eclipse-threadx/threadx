@@ -212,7 +212,7 @@ Instruction for building the ThreadX as static library using Arm GNU Toolchain a
 
     When enabled, the `azrtos::threadx` target includes the module manager kernel sources and public include headers (`txm_module.h`) for downstream targets.
 
-    To build the ThreadX module shim library for dynamically loadable modules, enable `THREADX_MODULE_LIB`:
+    To build the ThreadX module shim library for dynamically loadable modules, use the Arm GNU toolchain and enable `THREADX_MODULE_LIB`:
 
     ```bash
     $ cmake -Bbuild-mod -GNinja -DCMAKE_TOOLCHAIN_FILE=cmake/cortex_m4.cmake -DTHREADX_MODULE_LIB=ON .
@@ -220,7 +220,10 @@ Instruction for building the ThreadX as static library using Arm GNU Toolchain a
     $ cmake --build ./build-mod
     ```
 
-    When enabled, the `threadx_module_lib` target (aliased as `azrtos::threadx_module_lib`) provides the position-independent module-side shim library that loadable modules link against.
+    Link the loadable module target against `azrtos::threadx_module_lib` to inherit its
+    headers, configuration, and position-independent compile options. Use the port's
+    module preamble and linker script for the module image. Share the same
+    `TX_USER_FILE` across the module and Module Manager builds so their ABI settings agree.
 
 
 ## Licensing
