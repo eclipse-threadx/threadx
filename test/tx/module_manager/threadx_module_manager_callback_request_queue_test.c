@@ -59,7 +59,8 @@
 #include "txm_module_manager_dispatch.h"
 
 #if defined(TXM_QUEUE_SEND_CALL_NOT_USED) || defined(TXM_QUEUE_FRONT_SEND_CALL_NOT_USED) || \
-    defined(TXM_QUEUE_RECEIVE_CALL_NOT_USED) || defined(TXM_QUEUE_FLUSH_CALL_NOT_USED) || \
+    defined(TXM_QUEUE_RECEIVE_CALL_NOT_USED) || defined(TXM_QUEUE_PEEK_CALL_NOT_USED) || \
+    defined(TXM_QUEUE_FLUSH_CALL_NOT_USED) || \
     defined(TXM_QUEUE_PRIORITIZE_CALL_NOT_USED) || defined(TXM_QUEUE_SEND_NOTIFY_CALL_NOT_USED)
 #error "the queue services under test must be compiled in"
 #endif
@@ -172,6 +173,14 @@ UINT  _txe_queue_receive(TX_QUEUE *queue_ptr, VOID *destination_ptr, ULONG wait_
     return(test_service(queue_ptr));
 }
 
+/* Record the queue handed to the peek service.  */
+UINT  _txe_queue_peek(TX_QUEUE *queue_ptr, VOID *destination_ptr, ULONG wait_option)
+{
+    (VOID) destination_ptr;
+    (VOID) wait_option;
+    return(test_service(queue_ptr));
+}
+
 UINT  _txe_queue_flush(TX_QUEUE *queue_ptr)
 {
     return(test_service(queue_ptr));
@@ -275,7 +284,7 @@ static VOID  test_queue_setup(TX_QUEUE *queue_ptr, TX_NAME_CONST CHAR *name_ptr)
 }
 
 
-/* The six services under test.  */
+/* The queue services under test.  */
 
 #define TEST_SEND           ((UINT) 0)
 #define TEST_FRONT_SEND     ((UINT) 1)
@@ -283,11 +292,12 @@ static VOID  test_queue_setup(TX_QUEUE *queue_ptr, TX_NAME_CONST CHAR *name_ptr)
 #define TEST_FLUSH          ((UINT) 3)
 #define TEST_PRIORITIZE     ((UINT) 4)
 #define TEST_SEND_NOTIFY    ((UINT) 5)
-#define TEST_SERVICE_COUNT  ((UINT) 6)
+#define TEST_PEEK           ((UINT) 6)
+#define TEST_SERVICE_COUNT  ((UINT) 7)
 
 static const char * const   test_service_names[TEST_SERVICE_COUNT] =
 {
-    "send", "front-send", "receive", "flush", "prioritize", "send-notify"
+    "send", "front-send", "receive", "flush", "prioritize", "send-notify", "peek"
 };
 
 
@@ -316,6 +326,10 @@ ALIGN_TYPE  return_value;
 
     case TEST_RECEIVE:
         return_value =  _txm_module_manager_tx_queue_receive_dispatch(module_instance, queue, buffer, TX_NO_WAIT);
+        break;
+
+    case TEST_PEEK:
+        return_value =  _txm_module_manager_tx_queue_peek_dispatch(module_instance, queue, buffer, TX_NO_WAIT);
         break;
 
     case TEST_FLUSH:
@@ -406,9 +420,8 @@ UINT        service;
         test_expect_refused(service, "a protected module's", &test_attacker,
                             &test_victim.txm_module_instance_callback_request_queue, "another module's callback queue");
 
-        /* A module's callback thread receives from its own queue; nothing else of the
-           module touches it.  */
-        if (service == TEST_RECEIVE)
+        /* A module can receive from or peek at its own callback queue.  */
+        if ((service == TEST_RECEIVE) || (service == TEST_PEEK))
         {
             test_expect_accepted(service, "a protected module's", &test_attacker,
                                  &test_attacker.txm_module_instance_callback_request_queue, "its own callback queue");
