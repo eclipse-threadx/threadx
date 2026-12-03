@@ -37,7 +37,9 @@
 #define MODULE_SHARED_BASE          ((ULONG) 0x40200000UL)
 #define MODULE_SHARED_SIZE          ((ULONG) 4096UL)
 #else
+#ifndef MODULE_SHARED_BASE
 #define MODULE_SHARED_BASE          ((ULONG) 0x20100000UL)
+#endif
 #define MODULE_SHARED_SIZE          ((ULONG) 256UL)
 #endif
 #define MODULE_SHARED_WORDS         (MODULE_SHARED_SIZE / ((ULONG) sizeof(ULONG)))
@@ -69,6 +71,8 @@
 #define MODULE_OUT_LEGACY_TIMERS    ((ULONG) 23UL)  /* Legacy callbacks with intact input   */
 #define MODULE_OUT_PEEK_STATUS      ((ULONG) 24UL)  /* Queue peek status                    */
 #define MODULE_OUT_PEEK_VALUE       ((ULONG) 25UL)  /* Message observed without removal     */
+#define MODULE_OUT_SECURE_ALLOC     ((ULONG) 32UL)  /* Secure stack allocation status      */
+#define MODULE_OUT_SECURE_FREE      ((ULONG) 33UL)  /* Secure stack free status            */
 #define MODULE_DONE                 ((ULONG) 31UL)
 
 /* The context switch test points a thread's stack at the bottom of this area,
