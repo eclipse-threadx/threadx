@@ -376,11 +376,9 @@ ULONG                   i;
         thread_ptr -> tx_thread_module_kernel_stack_size = (ULONG) ((ALIGN_TYPE) (thread_ptr -> tx_thread_module_kernel_stack_end) - (ALIGN_TYPE) (thread_ptr -> tx_thread_module_kernel_stack_start));
     }
 
-#if TXM_MODULE_MEMORY_PROTECTION
     /* Place the stack parameters into the thread's control block.  */
     thread_ptr -> tx_thread_module_stack_start =  stack_start;
     thread_ptr -> tx_thread_module_stack_size =   stack_size;
-#endif
 
     /* Place the supplied parameters into the thread's control block.  */
     thread_ptr -> tx_thread_name =                name_ptr;
@@ -424,9 +422,7 @@ ULONG                   i;
     temp_ptr =  TX_VOID_TO_UCHAR_POINTER_CONVERT(stack_start);
     temp_ptr =  (TX_UCHAR_POINTER_ADD(temp_ptr, (stack_size - ((ULONG) 1))));
     thread_ptr -> tx_thread_stack_end =         TX_UCHAR_TO_VOID_POINTER_CONVERT(temp_ptr);
-#if TXM_MODULE_MEMORY_PROTECTION
     thread_ptr -> tx_thread_module_stack_end =  thread_ptr -> tx_thread_stack_end;
-#endif /* TXM_MODULE_MEMORY_PROTECTION */
 
 #ifndef TX_DISABLE_PREEMPTION_THRESHOLD
 
