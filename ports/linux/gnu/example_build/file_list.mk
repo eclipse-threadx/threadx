@@ -61,6 +61,7 @@ txe_queue_create.c \
 txe_queue_delete.c \
 txe_queue_flush.c \
 txe_queue_front_send.c \
+txe_queue_peek.c \
 txe_queue_info_get.c \
 txe_queue_prioritize.c \
 txe_queue_receive.c \
@@ -123,6 +124,7 @@ tx_queue_create.c \
 tx_queue_delete.c \
 tx_queue_flush.c \
 tx_queue_front_send.c \
+tx_queue_peek.c \
 tx_queue_info_get.c \
 tx_queue_initialize.c \
 tx_queue_performance_info_get.c \

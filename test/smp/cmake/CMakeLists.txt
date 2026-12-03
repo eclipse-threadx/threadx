@@ -117,3 +117,9 @@ endif()
 if(THREADX_ARCH STREQUAL "win64")
   add_subdirectory(windows_port)
 endif()
+
+# Check both priority lookup implementations with GCC shift instrumentation.
+if(THREADX_ARCH STREQUAL "linux" AND CMAKE_C_COMPILER_ID STREQUAL "GNU"
+   AND CMAKE_BUILD_TYPE STREQUAL "default_build_coverage")
+  add_subdirectory(next_priority)
+endif()
