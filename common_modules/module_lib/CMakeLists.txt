@@ -52,6 +52,7 @@ add_library(threadx_module_lib STATIC
     ${CMAKE_CURRENT_LIST_DIR}/src/txm_queue_flush.c
     ${CMAKE_CURRENT_LIST_DIR}/src/txm_queue_front_send.c
     ${CMAKE_CURRENT_LIST_DIR}/src/txm_queue_info_get.c
+    ${CMAKE_CURRENT_LIST_DIR}/src/txm_queue_peek.c
     ${CMAKE_CURRENT_LIST_DIR}/src/txm_queue_performance_info_get.c
     ${CMAKE_CURRENT_LIST_DIR}/src/txm_queue_performance_system_info_get.c
     ${CMAKE_CURRENT_LIST_DIR}/src/txm_queue_prioritize.c

@@ -282,7 +282,7 @@ target_compile_options(
 add_test(${CMAKE_BUILD_TYPE}::threadx_module_manager_trace_buffer_full_notify_test
          threadx_module_manager_trace_buffer_full_notify_test)
 
-# This test calls the six queue dispatchers that act on an existing queue, so every
+# This test calls the queue dispatchers that act on an existing queue, so every
 # other guard in the dispatch table is defined.
 add_executable(
   threadx_module_manager_callback_request_queue_test
@@ -302,6 +302,7 @@ list(REMOVE_ITEM callback_request_queue_guards
      TXM_QUEUE_SEND_CALL_NOT_USED
      TXM_QUEUE_FRONT_SEND_CALL_NOT_USED
      TXM_QUEUE_RECEIVE_CALL_NOT_USED
+     TXM_QUEUE_PEEK_CALL_NOT_USED
      TXM_QUEUE_FLUSH_CALL_NOT_USED
      TXM_QUEUE_PRIORITIZE_CALL_NOT_USED
      TXM_QUEUE_SEND_NOTIFY_CALL_NOT_USED)

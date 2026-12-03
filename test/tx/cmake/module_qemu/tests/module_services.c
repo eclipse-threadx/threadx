@@ -29,8 +29,8 @@
    word differs.
 
    The start thread exercises the kernel through the module's dispatcher: it
-   allocates and creates a queue, a semaphore and a worker thread, hands the
-   worker a message, waits for the worker to signal back, sleeps on the timer,
+   allocates and creates a queue, a semaphore and a worker thread, peeks at a
+   message, waits for the worker to receive it and signal back, sleeps on the timer,
    and records what it saw in the area the manager shared with it.  Then, if
    the manager supplied the address of a word in kernel memory, it reads that
    word.  A protected module must fault on the read and never record its
@@ -202,6 +202,7 @@ ULONG status_word = MODULE_OUT_POINTER_STATUS;
 VOID  module_start(ULONG id)
 {
 ULONG   message;
+ULONG   peeked;
 ULONG   start_time;
 ULONG   control;
 ULONG   kernel_word;
@@ -224,10 +225,14 @@ ULONG   kernel_word;
     record_status(MODULE_OUT_CREATE_STATUS, tx_thread_create(worker_thread, "module worker", worker_entry,
                                                              MODULE_QUEUE_MESSAGE,
                                                              worker_stack, sizeof(worker_stack),
-                                                             0U, 0U, TX_NO_TIME_SLICE, TX_AUTO_START));
+                                                             0U, 0U, TX_NO_TIME_SLICE, TX_DONT_START));
 
     message = MODULE_QUEUE_MESSAGE;
     record_status(MODULE_OUT_CREATE_STATUS, tx_queue_send(message_queue, &message, TX_NO_WAIT));
+    peeked = 0UL;
+    MODULE_SHARED[MODULE_OUT_PEEK_STATUS] = tx_queue_peek(message_queue, &peeked, TX_NO_WAIT);
+    MODULE_SHARED[MODULE_OUT_PEEK_VALUE] = peeked;
+    record_status(MODULE_OUT_CREATE_STATUS, tx_thread_resume(worker_thread));
     record_status(MODULE_OUT_SEMAPHORE_STATUS, tx_semaphore_get(done_semaphore, WAIT_TICKS));
 
     record_status(MODULE_OUT_CREATE_STATUS, tx_thread_reset(worker_thread));

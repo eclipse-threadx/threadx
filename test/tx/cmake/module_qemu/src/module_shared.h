@@ -67,6 +67,8 @@
 #define MODULE_OUT_POINTER_THREADS  ((ULONG) 21UL)  /* Thread entries with intact context   */
 #define MODULE_OUT_POINTER_TIMERS   ((ULONG) 22UL)  /* Pointer callbacks with intact context */
 #define MODULE_OUT_LEGACY_TIMERS    ((ULONG) 23UL)  /* Legacy callbacks with intact input   */
+#define MODULE_OUT_PEEK_STATUS      ((ULONG) 24UL)  /* Queue peek status                    */
+#define MODULE_OUT_PEEK_VALUE       ((ULONG) 25UL)  /* Message observed without removal     */
 #define MODULE_DONE                 ((ULONG) 31UL)
 
 /* The context switch test points a thread's stack at the bottom of this area,

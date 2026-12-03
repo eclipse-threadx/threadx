@@ -33,6 +33,8 @@ VOID  harness_check_services(ULONG cycle)
     harness_expect("module saw the load cycle", MODULE_SHARED[MODULE_OUT_CYCLE_SEEN], cycle);
     harness_expect("module object allocation", MODULE_SHARED[MODULE_OUT_OBJECT_STATUS], (ULONG) TX_SUCCESS);
     harness_expect("module object creation and queue send", MODULE_SHARED[MODULE_OUT_CREATE_STATUS], (ULONG) TX_SUCCESS);
+    harness_expect("module peeked at the queue", MODULE_SHARED[MODULE_OUT_PEEK_STATUS], (ULONG) TX_SUCCESS);
+    harness_expect("module peeked at the expected message", MODULE_SHARED[MODULE_OUT_PEEK_VALUE], MODULE_QUEUE_MESSAGE);
     harness_expect("module worker received the message", MODULE_SHARED[MODULE_OUT_QUEUE_VALUE], MODULE_QUEUE_MESSAGE);
     harness_expect("module worker ran before and after reset", MODULE_SHARED[MODULE_OUT_WORKER_RUNS], 2UL);
     harness_expect("module semaphore get", MODULE_SHARED[MODULE_OUT_SEMAPHORE_STATUS], (ULONG) TX_SUCCESS);

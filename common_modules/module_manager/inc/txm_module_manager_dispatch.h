@@ -1626,6 +1626,45 @@ TX_QUEUE *queue_ptr;
 }
 #endif
 
+#ifndef TXM_QUEUE_PEEK_CALL_NOT_USED
+/* UINT _txe_queue_peek(
+    TX_QUEUE *queue_ptr, -> param_0
+    VOID *destination_ptr, -> param_1
+    ULONG wait_option -> param_2
+   ); */
+static ALIGN_TYPE _txm_module_manager_tx_queue_peek_dispatch(TXM_MODULE_INSTANCE *module_instance, ALIGN_TYPE param_0, ALIGN_TYPE param_1, ALIGN_TYPE param_2)
+{
+
+ALIGN_TYPE return_value;
+TX_QUEUE *queue_ptr;
+
+    if (module_instance -> txm_module_instance_property_flags & TXM_MODULE_MEMORY_PROTECTION)
+    {
+        if (!TXM_MODULE_MANAGER_PARAM_CHECK_TYPED_OBJECT_FOR_USE(module_instance, param_0, TXM_QUEUE_OBJECT))
+            return(TXM_MODULE_INVALID_MEMORY);
+
+        /* A module peeks only at its own callback request queue.  */
+        if ((TXM_MODULE_MANAGER_CALLBACK_REQUEST_QUEUE(param_0)) &&
+            (((TX_QUEUE *) param_0) != &(module_instance -> txm_module_instance_callback_request_queue)))
+        {
+            return(TXM_MODULE_INVALID_MEMORY);
+        }
+
+        /* We need to get the max size of the buffer from the queue.  */
+        queue_ptr =  (TX_QUEUE *) param_0;
+        if (!TXM_MODULE_MANAGER_PARAM_CHECK_BUFFER_WRITE(module_instance, param_1, sizeof(ULONG)*queue_ptr -> tx_queue_message_size))
+            return(TXM_MODULE_INVALID_MEMORY);
+    }
+
+    return_value = (ALIGN_TYPE) _txe_queue_peek(
+        (TX_QUEUE *) param_0,
+        (VOID *) param_1,
+        (ULONG) param_2
+    );
+    return(return_value);
+}
+#endif
+
 #ifndef TXM_QUEUE_SEND_CALL_NOT_USED
 /* UINT _txe_queue_send(
     TX_QUEUE *queue_ptr, -> param_0
