@@ -164,6 +164,13 @@ typedef unsigned long long ALIGN_TYPE;
 
 #define TX_INLINE_INITIALIZATION
 
+/* Publish kernel and application initialization before both startup stores.
+   The final store is control-dependent on the secondary acknowledgements.
+   Board overrides of this hook must preserve the release ordering. */
+#ifndef TX_PORT_SPECIFIC_PRE_SCHEDULER_INITIALIZATION
+#define TX_PORT_SPECIFIC_PRE_SCHEDULER_INITIALIZATION __asm__ volatile ("fence rw, w" ::: "memory");
+#endif
+
 /* Determine whether or not stack checking is enabled. By default, ThreadX stack checking is
    disabled. When the following is defined, ThreadX thread stack checking is enabled.  If stack
    checking is enabled (TX_ENABLE_STACK_CHECKING is defined), the TX_DISABLE_STACK_FILLING
