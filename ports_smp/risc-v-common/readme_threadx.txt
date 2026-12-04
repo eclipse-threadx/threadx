@@ -1,5 +1,8 @@
 Eclipse ThreadX SMP on RISC-V GNU
 
+RISC-V SMP contributions by
+Eyck-Alexander Jentzsch, MINRES Technologies GmbH
+
 Use THREADX_SMP=ON with THREADX_ARCH=risc-v32 or risc-v64 and
 THREADX_TOOLCHAIN=gnu. The ports run in machine mode and require the A and
 Zicsr extensions. RV32 supports ILP32 without hardware FP and ILP32D. RV64

@@ -41,6 +41,7 @@
 /*                                                                        */
 /*    Akif Ejaz, 10xEngineers                                             */
 /*    Wei-Chen Lai, National Cheng Kung University                        */
+/*    Eyck-Alexander Jentzsch, MINRES Technologies GmbH                   */
 /*                                                                        */
 /*  DESCRIPTION                                                           */
 /*                                                                        */

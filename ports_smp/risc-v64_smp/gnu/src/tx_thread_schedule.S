@@ -33,6 +33,7 @@
 /*  AUTHOR                                                                */
 /*                                                                        */
 /*    Scott Larson, Microsoft Corporation                                 */
+/*    Eyck-Alexander Jentzsch, MINRES Technologies GmbH                   */
 /*                                                                        */
 /*  DESCRIPTION                                                           */
 /*                                                                        */

@@ -1,4 +1,6 @@
 # Copyright (c) 2026 Eclipse ThreadX contributors
+# RISC-V SMP contributions by
+# Eyck-Alexander Jentzsch, MINRES Technologies GmbH
 # Portions of this file were generated with AI assistance.
 # SPDX-License-Identifier: MIT
 

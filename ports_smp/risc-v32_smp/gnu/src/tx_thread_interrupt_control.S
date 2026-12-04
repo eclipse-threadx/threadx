@@ -30,6 +30,7 @@
 /*  AUTHOR                                                                */
 /*                                                                        */
 /*    Akif Ejaz, 10xEngineers                                             */
+/*    Eyck-Alexander Jentzsch, MINRES Technologies GmbH                   */
 /*                                                                        */
 /*  DESCRIPTION                                                           */
 /*                                                                        */
