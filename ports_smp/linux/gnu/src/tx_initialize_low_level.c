@@ -379,17 +379,23 @@ void    _tx_linux_thread_resume_handler(int sig)
 
 void    _tx_linux_thread_suspend_handler(int sig)
 {
+/* The handler runs on the preempted thread, and sigsuspend() always sets errno
+   to EINTR. Restore the thread's errno, as POSIX requires of signal handlers.  */
+int saved_errno = errno;
+
     if(pthread_equal(pthread_self(), _tx_linux_timer_id))
         tx_linux_sem_post(&_tx_linux_thread_timer_wait);
     else
         tx_linux_sem_post(&_tx_linux_thread_other_wait);
 
-    if(_tx_linux_thread_suspended)
-        return;
+    if(!_tx_linux_thread_suspended)
+    {
+        _tx_linux_thread_suspended = 1;
+        sigsuspend(&_tx_linux_thread_wait_mask);
+        _tx_linux_thread_suspended = 0;
+    }
 
-    _tx_linux_thread_suspended = 1;
-    sigsuspend(&_tx_linux_thread_wait_mask);
-    _tx_linux_thread_suspended = 0;
+    errno = saved_errno;
 }
 
 void    _tx_linux_thread_suspend(pthread_t thread_id)

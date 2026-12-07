@@ -190,3 +190,8 @@ endif()
 if((THREADX_ARCH STREQUAL "win32") OR (THREADX_ARCH STREQUAL "win64"))
   add_subdirectory(windows_port)
 endif()
+
+# Port-level tests for the Linux simulator.
+if(THREADX_ARCH STREQUAL "linux")
+  add_subdirectory(linux_port)
+endif()
