@@ -114,7 +114,7 @@ new thread would reach LCX, tx_thread_create or tx_thread_reset raises FCD.
 The ThreadX timer uses STM0 compare 0 with TX_TIMER_TICKS_PER_SECOND (1000
 by default) ticks per second. The timer interrupt has the priority
 TX_PORT_TRICORE_TIMER_INTERRUPT_PRIORITY (2 by default). If STM has passed
-the next compare value, for example after a debugger halt, the ticks in
+the next compare value or is within STM_CMP0_MARGIN of it, the ticks in
 between are lost.
 
 TX_DISABLE clears ICR.IE by default. With TX_PORT_USE_CCPN defined, it

@@ -62,6 +62,9 @@
 #define STM_ICR_CMP0EN              0x00000001UL    /* CMP0OS = 0: service request STMIR0 */
 #define STM_ISCR_CMP0IRR            0x00000001UL
 
+/* Minimum distance of the next compare from TIM0, in STM ticks.  */
+#define STM_CMP0_MARGIN             64UL
+
 /* Service request STMIR0 of STM0.  */
 #define SRC_STM0SR0                 (*(volatile unsigned int *) 0xF0038300UL)
 
@@ -163,16 +166,14 @@ TX_PORT_TRICORE_INTERRUPT(_tx_timer_isr, TX_PORT_TRICORE_TIMER_INTERRUPT_PRIORIT
 
     STM0_ISCR = STM_ISCR_CMP0IRR;
 
-    /* The next compare follows the previous one by one period. If the timer
-       has already passed that value, for example after a debugger halt, the
-       next compare is one period from now and the ticks in between are lost.
-       Without this check, the next interrupt would occur only after the
-       32-bit timer wraps.  */
+    /* The next compare follows the previous one by one period. If it is
+       not more than STM_CMP0_MARGIN ahead of the timer, it is one period from
+       now; a passed compare would match only after the 32-bit timer wraps.  */
     timer_jitter_seed = (timer_jitter_seed * 1664525UL) + 1013904223UL;
     jitter = timer_jitter_seed >> 24;
     next = STM0_CMP0 - timer_jitter + timer_period + jitter;
     now  = STM0_TIM0;
-    if ((LONG) (next - now) <= 0)
+    if ((LONG) (next - now) <= (LONG) STM_CMP0_MARGIN)
     {
         next = now + timer_period;
         jitter = 0U;
