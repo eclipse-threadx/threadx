@@ -33,11 +33,6 @@
 #include "tx_thread.h"
 
 
-#ifdef TX_LOW_POWER
-VOID    tx_low_power_exit(VOID);
-#endif
-
-
 /**************************************************************************/
 /*                                                                        */
 /*  FUNCTION                                               RELEASE        */
@@ -67,7 +62,6 @@ VOID    tx_low_power_exit(VOID);
 /*                                                                        */
 /*  CALLS                                                                 */
 /*                                                                        */
-/*    tx_low_power_exit                     With TX_LOW_POWER             */
 /*    _tx_timer_expiration_process                                        */
 /*    _tx_thread_time_slice                                               */
 /*                                                                        */
@@ -86,17 +80,6 @@ VOID    tx_low_power_exit(VOID);
 /**************************************************************************/
 VOID   _tx_timer_interrupt(VOID)
 {
-
-#ifdef TX_LOW_POWER
-TX_INTERRUPT_SAVE_AREA
-
-    /* The timer interrupt is a wake interrupt. tx_low_power_exit adds the
-       ticks of the low-power period before this tick is counted. Another
-       wake interrupt shall not run tx_low_power_exit at the same time.  */
-    TX_DISABLE
-    tx_low_power_exit();
-    TX_RESTORE
-#endif
 
     /* Increment the system clock.  */
     _tx_timer_system_clock++;

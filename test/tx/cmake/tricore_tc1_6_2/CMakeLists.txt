@@ -27,8 +27,7 @@ set(BUILD_CONFIGURATIONS default_build disable_notify_callbacks_build
                          trace_build misra_build misra_trace_build
                          disable_inline_build port_use_ccpn_build
                          timer_process_in_isr_build not_interruptable_build
-                         execution_profile_build low_power_build
-                         low_power_wait_build
+                         execution_profile_build
                          release_build minsizerel_build)
 set(CMAKE_CONFIGURATION_TYPES
     ${BUILD_CONFIGURATIONS}
@@ -62,10 +61,6 @@ set(port_use_ccpn_build -DTX_QUEUE_MESSAGE_MAX_SIZE=32 -DTX_PORT_USE_CCPN)
 set(timer_process_in_isr_build -DTX_QUEUE_MESSAGE_MAX_SIZE=32 -DTX_TIMER_PROCESS_IN_ISR)
 set(not_interruptable_build -DTX_QUEUE_MESSAGE_MAX_SIZE=32 -DTX_NOT_INTERRUPTABLE)
 set(execution_profile_build -DTX_QUEUE_MESSAGE_MAX_SIZE=32 -DTX_EXECUTION_PROFILE_ENABLE)
-set(low_power_build -DTX_QUEUE_MESSAGE_MAX_SIZE=32 -DTX_LOW_POWER)
-# The low-power callback waits for the next interrupt.
-set(low_power_wait_build -DTX_QUEUE_MESSAGE_MAX_SIZE=32 -DTX_LOW_POWER
-    "-DTX_LOW_POWER_USER_ENTER=__asm__ volatile (\"wait\")")
 
 # The configurations with the optimisation of the Release and MinSizeRel build
 # types of the toolchain file. All other configurations compile with -O0.

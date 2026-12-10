@@ -49,16 +49,13 @@ run.bat build all
 The configurations are those of `test/tx/cmake/CMakeLists.txt`:
 `default_build`, `disable_notify_callbacks_build`, `stack_checking_build`,
 `stack_checking_rand_fill_build`, `trace_build`, `misra_build` and
-`misra_trace_build`. Seven more configurations each set an option that has
+`misra_trace_build`. Five more configurations each set an option that has
 code of its own in the port: `disable_inline_build` (`TX_DISABLE_INLINE`),
 `port_use_ccpn_build` (`TX_PORT_USE_CCPN`), `timer_process_in_isr_build`
 (`TX_TIMER_PROCESS_IN_ISR`), `not_interruptable_build`
-(`TX_NOT_INTERRUPTABLE`), `execution_profile_build`
-(`TX_EXECUTION_PROFILE_ENABLE`, with `utility/execution_profile_kit`),
-`low_power_build` (`TX_LOW_POWER`, with `utility/low_power`) and
-`low_power_wait_build` (`TX_LOW_POWER` with a `TX_LOW_POWER_USER_ENTER`
-that executes `wait`). Each one
-builds into `build/<configuration>/regression/`:
+(`TX_NOT_INTERRUPTABLE`) and `execution_profile_build`
+(`TX_EXECUTION_PROFILE_ENABLE`, with `utility/execution_profile_kit`). Each
+one builds into `build/<configuration>/regression/`:
 `regression.elf`, `regression.map` and `regression.hex`.
 
 `release_build` and `minsizerel_build` set no option. They compile with the
@@ -72,14 +69,8 @@ and `_tx_execution_thread_exit()`, and the timer interrupt calls
 `_tx_execution_isr_enter()` and `_tx_execution_isr_exit()`. No test reads
 the measured times.
 
-With `TX_LOW_POWER`, the idle loop of the scheduler calls
-`tx_low_power_enter()` with interrupts enabled, and the timer interrupt
-calls `tx_low_power_exit()` before it counts the tick. `low_power_build`
-defines none of the `TX_LOW_POWER_*` macros, so the CPU does not wait and no
-timer ticks are adjusted. In `low_power_wait_build`, the CPU waits in
-`TX_LOW_POWER_USER_ENTER` until the next interrupt, and the timer interrupt
-ends the wait. Neither configuration defines `TX_LOW_POWER_TIMER_SETUP`, so
-the timer keeps its period of one tick during the wait.
+The port does not support `TX_LOW_POWER` (section 9 of the port's
+`readme_threadx.txt`), so no configuration sets it.
 
 ## Board support
 

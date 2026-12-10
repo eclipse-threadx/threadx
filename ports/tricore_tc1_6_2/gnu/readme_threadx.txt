@@ -149,13 +149,12 @@ STM0 (TX_TRACE_TIME_SOURCE in tx_port.h).
 
 For TX_EXECUTION_PROFILE_ENABLE the port implements only the callouts.
 
-With TX_LOW_POWER, the idle loop calls tx_low_power_enter with interrupts
-enabled, so TX_LOW_POWER_USER_ENTER can wait for an interrupt, for example
-with WAIT. _tx_timer_interrupt calls tx_low_power_exit; any other wake
-interrupt shall call it with interrupts disabled. Otherwise the idle loop
-calls it after TX_LOW_POWER_USER_ENTER returns. TX_LOW_POWER_USER_ENTER
-shall not wait if _tx_thread_execute_ptr is not TX_NULL. The port defines
-none of the TX_LOW_POWER_* macros.
+Limitation: the port does not support TX_LOW_POWER. The idle loop of the
+scheduler calls neither tx_low_power_enter nor tx_low_power_exit and keeps
+the CPU running. A wait in the idle loop would run with interrupts enabled:
+an interrupt that makes a thread ready between the check of
+_tx_thread_execute_ptr and the wait would not end the wait, and the thread
+would not run before the next interrupt.
 
 
 10. Improving Performance
