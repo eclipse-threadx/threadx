@@ -56,10 +56,10 @@ target_link_libraries(regression PRIVATE
     -Wl,--whole-archive aurix_lite_kit_v2_bsp -Wl,--no-whole-archive
     azrtos::threadx)
 target_link_options(regression PRIVATE
-    "SHELL:-T ${EXAMPLE_DIR}/sample_threadx.ld"
-    "SHELL:-T ${BSP_DIR}/regression.ld"
+    "SHELL:-T ${EXAMPLE_DIR}/Lcf_Gnuc_Tricore_Tc.lsl"
     -Wl,-Map=${CMAKE_CURRENT_BINARY_DIR}/regression.map)
-set_target_properties(regression PROPERTIES SUFFIX ".elf")
+set_target_properties(regression PROPERTIES SUFFIX ".elf"
+    LINK_DEPENDS ${EXAMPLE_DIR}/Lcf_Gnuc_Tricore_Tc.lsl)
 if(TX_TRICORE_COVERAGE)
     target_link_options(regression PRIVATE --coverage)
 endif()

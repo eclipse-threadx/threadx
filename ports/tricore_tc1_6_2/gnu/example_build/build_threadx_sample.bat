@@ -16,7 +16,7 @@ rem Builds the ThreadX library tx.a and sample_threadx.elf for the AURIX TC375
 rem Lite Kit without a driver library, as build_threadx_sample.sh does. The
 rem start-up code is crt0-tc38xx.o of the AURIX GCC: the compiler has no TC37x
 rem device, and the TC38x start-up code applies to the TC375 unchanged.
-rem sample_threadx.ld replaces the memory description of the TC38x.
+rem Lcf_Gnuc_Tricore_Tc.lsl places it at the reset address 0xA0000000.
 rem
 rem CROSS_COMPILE selects the toolchain prefix. The default is the AURIX GCC
 rem (tricore-elf-), which shall be on PATH.
@@ -52,6 +52,6 @@ for %%f in (sample_threadx.c tx_initialize_low_level.c) do (
     "%CC%" %CFLAGS% %INCLUDES% -c "%%f" -o "%BUILD_DIR%/sample/%%~nf.o" || exit /b 1
 )
 
-"%CC%" -mcpu=tc38xx -T sample_threadx.ld -Wl,--gc-sections -Wl,-Map=sample_threadx.map ^
+"%CC%" -mcpu=tc38xx -T Lcf_Gnuc_Tricore_Tc.lsl -Wl,--gc-sections -Wl,-Map=sample_threadx.map ^
     -o sample_threadx.elf %BUILD_DIR%/sample/sample_threadx.o ^
     %BUILD_DIR%/sample/tx_initialize_low_level.o tx.a || exit /b 1

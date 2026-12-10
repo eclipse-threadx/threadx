@@ -15,8 +15,8 @@
 # Builds the ThreadX library tx.a and sample_threadx.elf for the AURIX TC375
 # Lite Kit without a driver library. The start-up code is crt0-tc38xx.o of
 # the AURIX GCC: the compiler has no TC37x device, and the TC38x start-up
-# code applies to the TC375 unchanged. sample_threadx.ld replaces the memory
-# description of the TC38x.
+# code applies to the TC375 unchanged. Lcf_Gnuc_Tricore_Tc.lsl places it at
+# the reset address 0xA0000000.
 #
 # CROSS_COMPILE selects the toolchain prefix. The default is the AURIX GCC
 # (tricore-elf-), which shall be on PATH.
@@ -49,5 +49,5 @@ for src in sample_threadx.c tx_initialize_low_level.c; do
     "${CC}" ${CFLAGS} ${INCLUDES} -c "${src}" -o "${obj}"
 done
 
-"${CC}" -mcpu=tc38xx -T sample_threadx.ld -Wl,--gc-sections -Wl,-Map=sample_threadx.map \
+"${CC}" -mcpu=tc38xx -T Lcf_Gnuc_Tricore_Tc.lsl -Wl,--gc-sections -Wl,-Map=sample_threadx.map \
     -o sample_threadx.elf "${BUILD_DIR}"/sample/*.o tx.a

@@ -22,7 +22,6 @@
 
 #include <stddef.h>
 #include <stdio.h>
-#include <string.h>
 #include "tx_api.h"
 
 
@@ -160,16 +159,8 @@ void external_exit(UINT code)
 }
 
 
-/* Start and end of the test memory in DSPR1, from regression.ld. The start-up
-   code clears only the sections of the default linker script.  */
-extern unsigned char __bss_cpu1_start[];
-extern unsigned char __bss_cpu1_end[];
-
-
 int main(void)
 {
-    memset(__bss_cpu1_start, 0, (size_t) (__bss_cpu1_end - __bss_cpu1_start));
-
     uart_init();
     setvbuf(stdout, NULL, _IONBF, 0);
     printf("\n**** REGRESSION START ****\n");

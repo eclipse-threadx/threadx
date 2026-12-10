@@ -86,12 +86,12 @@ the back-up clock of 100 MHz. `bsp/` adds:
   Without the offset, the timer can stay in phase with a test loop that
   waits for the interrupt, and the test never ends.
 - `main.c` replaces `main()` of the example's `sample_threadx.c`, which the
-  test does not build. It clears the test memory, initialises ASCLIN0
-  (P14.0, 115200 baud from the fast ASCLIN clock of 100 MHz), sends `printf`
-  output to it through `write()`, provides `external_exit()` and starts the
-  test control.
-- `regression.ld`, given with `-T` after the example's `sample_threadx.ld`,
-  places the section `.bss_cpu1` in DSPR1.
+  test does not build. It initialises ASCLIN0 (P14.0, 115200 baud from the
+  fast ASCLIN clock of 100 MHz), sends `printf` output to it through
+  `write()`, provides `external_exit()` and starts the test control.
+
+The test links with the example's linker script `Lcf_Gnuc_Tricore_Tc.lsl`.
+It places the section `.bss_cpu1` in DSPR1, and the start-up code clears it.
 
 The build further changes the regression suite:
 
@@ -99,15 +99,15 @@ The build further changes the regression suite:
   `tx_regression_main`. `regression/CMakeLists.txt` sets
   `TEST_CONTROL_MEMORY_SIZE` to 0x6000 bytes and `TESTS_MEMORY_SIZE` to
   0x1C000 bytes, and `TEST_MEMORY_PLACEMENT` places both arrays in DSPR1
-  (`.bss_cpu1` of `bsp/regression.ld`). The default of 0x60000 bytes each
-  does not fit the RAM of the TC375. The largest test uses about 94 KiB.
+  (`.bss_cpu1`). The default of 0x60000 bytes each does not fit the RAM of
+  the TC375. The largest test uses about 94 KiB.
 - `threadx_initialize_kernel_setup_test.c` is not built. It has its own `main`
   and is not part of `test_control_tests[]`.
 
-The CSA area of CPU0 (`__CSA_SIZE`, 16 KiB, in `sample_threadx.ld`) holds
-the CSA chains of the 25 threads of the multi-level preemption threshold
-test. With 8 KiB, that test raises the free context list depletion trap
-(FCD); 12 KiB suffice.
+The CSA area of CPU0 (`LCF_CSA0_SIZE`, 16 KiB, in `Lcf_Gnuc_Tricore_Tc.lsl`)
+holds the CSA chains of the 25 threads of the multi-level preemption
+threshold test. With 8 KiB, that test runs out of free CSAs (FCX 0); 12 KiB
+suffice.
 
 ## Expected output
 

@@ -43,14 +43,16 @@ This builds tx.a and sample_threadx.elf for the TC375 Lite Kit from:
   tx_initialize_low_level.c  low-level initialisation, trap vector table
                              with the ThreadX system call and timer
                              interrupt
-  sample_threadx.ld          memory description of CPU0 of the TC375
+  Lcf_Gnuc_Tricore_Tc.lsl    linker script of the TC375
 
 The start-up code is crt0-tc38xx.o of the AURIX GCC. The AURIX GCC has no
 TC37x device; -mcpu=tc38xx selects the same TC1.6.2 core and start-up code
-that applies to the TC375 unchanged. sample_threadx.ld, given with -T,
-replaces the TC38x memory description of the compiler. The start-up code is
-located at 0x80000000, the cached address of 0xA0000000, at which the boot
-mode header of the board starts CPU0. The build produces no boot mode header.
+that applies to the TC375 unchanged. Lcf_Gnuc_Tricore_Tc.lsl, given with -T,
+replaces the default linker script of the compiler. The start-up code is
+located at 0xA0000000, at which the boot mode header of the board starts
+CPU0, and occupies the first 1 KiB of program flash bank 0. The linker
+script therefore places the trap vector table of the example after it, not
+at LCF_TRAPVEC0_START. The build produces no boot mode header.
 
 The clock system keeps its reset state: the system runs from the back-up
 clock of 100 MHz, and the caches stay disabled. CPU1 and CPU2 stay halted.
@@ -65,11 +67,12 @@ so traps and interrupts switch to the interrupt stack.
 
 _tx_initialize_low_level:
 
-  - sets the first unused memory to __TX_FREE_MEM, which sample_threadx.ld
-    defines after the CSAs; the remaining data RAM of CPU0 is free for
-    tx_application_define,
+  - sets the first unused memory to __TX_FREE_MEM, which
+    Lcf_Gnuc_Tricore_Tc.lsl defines after the heap; the data RAM of CPU0
+    (LCF_DSPR0_SIZE) up to the user stack is free for tx_application_define,
   - loads BTV with _tx_trap_table and BIV with __INTTAB_CPU0, the vector
-    table of sample_threadx.ld; it clears the CPU0 ENDINIT bit for both,
+    table of Lcf_Gnuc_Tricore_Tc.lsl; it clears the CPU0 ENDINIT bit for
+    both,
   - sets up the ThreadX timer (section 7),
   - sets up the dispatch interrupt: TX_PORT_TRICORE_DISPATCH_SRC for CPU0
     with TX_PORT_TRICORE_DISPATCH_PRIORITY, enabled (section 5).
@@ -103,10 +106,11 @@ FPU without setup.
 
 CSA budget: a suspended thread holds one CSA per call level plus two; each
 active interrupt or trap holds two plus one per call level. ThreadX stack
-checking does not cover the CSAs. The CSA area of CPU0 (__CSA_SIZE, 16 KiB,
-in sample_threadx.ld) shall hold the chains of all threads plus the deepest
-interrupt nesting, up to LCX as set by the start-up code. If the CSAs for a
-new thread would reach LCX, tx_thread_create or tx_thread_reset raises FCD.
+checking does not cover the CSAs. The CSA area of CPU0 (LCF_CSA0_SIZE,
+16 KiB, in Lcf_Gnuc_Tricore_Tc.lsl) shall hold the chains of all threads
+plus the deepest interrupt nesting, up to LCX as set by the start-up code.
+If the CSAs for a new thread would reach LCX, tx_thread_create or
+tx_thread_reset raises FCD.
 
 
 7.  Timer and Interrupt Handling
@@ -129,12 +133,12 @@ _tx_thread_context_restore have no effect on this port.
 TX_PORT_TRICORE_INTERRUPT(isr, priority) in tx_port.h defines such a handler
 and places its vector table entry in the section .intvec_tc0_<priority>.
 The linker script shall locate this section at BIV + 32 * priority;
-sample_threadx.ld does so for the priorities 1 to 15.
+Lcf_Gnuc_Tricore_Tc.lsl does so for the priorities 0 to 255.
 
 Interrupts and traps taken from a thread switch to the CPU0 interrupt stack
-(__ISTACK_SIZE, 4 KiB, in sample_threadx.ld). It holds the local data of all
-nested handlers, including the scheduler's idle wait, so thread stacks need
-no interrupt reserve.
+(LCF_ISTACK0_SIZE, 1 KiB, in Lcf_Gnuc_Tricore_Tc.lsl). It holds the local
+data of all nested handlers, including the scheduler's idle wait, so thread
+stacks need no interrupt reserve.
 
 
 8.  Event Trace
