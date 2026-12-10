@@ -270,6 +270,17 @@ VOID _tx_thread_syscall_handler(UCHAR id )
             break;
 
         default:
+            /* A trap keeps the CCPN of the calling thread. The hook runs on
+               the interrupt stack, so the dispatch interrupt shall not switch
+               the thread out of the hook, even if the hook enables
+               interrupts. The CCPN is only raised: with TX_PORT_USE_CCPN, a
+               thread may call the hook with ICR.CCPN = TX_PORT_CCPN. RFE
+               restores the CCPN of the thread.  */
+            if ((__get_interrupt_posture() & TX_PORT_TRICORE_ICR_CCPN_MSK) < TX_PORT_TRICORE_DISPATCH_PRIORITY)
+            {
+                __set_ccpn_value(TX_PORT_TRICORE_DISPATCH_PRIORITY);
+            }
+
             tx_port_tricore_syscall_hook((UINT) id);
             break;
     }

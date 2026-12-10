@@ -254,7 +254,10 @@ extern TEST_FLAG        test_forced_mutex_timeout;
 /* System call that enters the scheduler.  */
 #define TX_PORT_TRICORE_SYSCALL_ID_SCHEDULE              0
 
-/* Receives every other system call number. The weak default stops the CPU.  */
+/* Receives every other system call number. The weak default stops the CPU.
+   The hook runs on the interrupt stack with ICR.IE = 0 and ICR.CCPN at least
+   TX_PORT_TRICORE_DISPATCH_PRIORITY. If the hook enables interrupts, higher
+   priorities nest, but the dispatch interrupt waits until the hook returns.  */
 VOID    tx_port_tricore_syscall_hook(UINT id);
 
 

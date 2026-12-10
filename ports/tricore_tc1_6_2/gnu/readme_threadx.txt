@@ -81,7 +81,11 @@ ThreadX enters the scheduler through system call
 TX_PORT_TRICORE_SYSCALL_ID_SCHEDULE. The class 6 trap entry shall save the
 lower context with SVLCX and call _tx_thread_syscall_handler with the trap
 identification number. Any other number goes to tx_port_tricore_syscall_hook,
-which runs like an interrupt handler; its weak default stops the CPU.
+which runs like an interrupt handler; its weak default stops the CPU. The
+hook runs on the interrupt stack with ICR.CCPN raised to at least
+TX_PORT_TRICORE_DISPATCH_PRIORITY, so the dispatch interrupt cannot switch
+the calling thread out of the hook, even if the hook enables interrupts. A
+thread that the hook makes ready runs once the hook returns.
 
 An interrupt or trap handler that makes another thread ready requests the
 dispatch interrupt _tx_thread_dispatch_isr, a software request on the SRC at
