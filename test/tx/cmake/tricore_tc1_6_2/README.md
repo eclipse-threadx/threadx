@@ -9,7 +9,7 @@ one after the other. The test output goes to the UART of the Lite Kit.
 
 - AURIX TC375 Lite Kit (TC375TP)
 - AURIX GCC with `tricore-elf-gcc` on `PATH` (see [Compiler](#compiler))
-- CMake 3.13 or later and Ninja
+- CMake 3.13 or later and Ninja; the coverage build needs CMake 3.18 or later
 - A terminal on the virtual COM port of the Lite Kit: 115200 baud
 
 ## Compiler

@@ -123,6 +123,11 @@ endif()
 if(TX_TRICORE_COVERAGE)
     # Per source file, so that TX_TRICORE_COVERAGE_SKIP, a regular expression,
     # can leave sources out. -fno-profile-arcs cannot undo --coverage.
+    # Before CMake 3.18, set_source_files_properties() reads TARGET_DIRECTORY
+    # and the target name as file names and leaves the library uninstrumented.
+    if(CMAKE_VERSION VERSION_LESS 3.18)
+        message(FATAL_ERROR "TX_TRICORE_COVERAGE requires CMake 3.18 or later")
+    endif()
     get_target_property(_tx_sources threadx SOURCES)
     list(FILTER _tx_sources INCLUDE REGEX "\\.c$")
     if(TX_TRICORE_COVERAGE_SKIP)
