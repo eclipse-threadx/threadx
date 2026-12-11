@@ -21,6 +21,8 @@ set(THREADX_TOOLCHAIN "gnu")
 # -mcpu=cortex-m52 option instead.
 # The hard float ABI is not optional here: -mcpu=cortex-m52 implies Helium, and
 # the soft-float variant has no matching library.
+# TODO: Replace the -mcpu=cortex-m52 option with -mcpu=cortex-m42 when GCC
+# supports it.
 set(MCPU_FLAGS "-mthumb -mcpu=cortex-m52")
 set(VFP_FLAGS "-mfloat-abi=hard")
 set(SPEC_FLAGS "--specs=nosys.specs")
@@ -37,6 +39,8 @@ include(${CMAKE_CURRENT_LIST_DIR}/arm-none-eabi.cmake)
 # As in cortex_r52.cmake, the default below serves local builds and nothing
 # else -- no CI job has that directory, so on a runner the EXISTS check falls
 # through and the compiler comes from PATH.  See the longer note there.
+# TODO: Update corresponding GCC version in the path below, when GCC supports
+# Cortex-M42.
 if(NOT DEFINED ARM_TOOLCHAIN_PATH)
     set(ARM_TOOLCHAIN_PATH
         "$ENV{HOME}/toolchains/arm-gnu-toolchain-14.3.rel1-x86_64-arm-none-eabi/bin")
