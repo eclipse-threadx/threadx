@@ -1,0 +1,80 @@
+# Copyright (c) 2026 Eclipse ThreadX contributors
+# SPDX-License-Identifier: MIT
+# Portions of this file were generated with AI assistance.
+
+name: module_a53_qemu
+
+on:
+  push:
+    branches: [master, dev]
+    paths:
+      - ".github/workflows/module_a53_qemu.yml"
+      - "cmake/aarch64-none-elf.cmake"
+      - "cmake/cortex_a53.cmake"
+      - "ports_module/cortex_a53/**"
+      - "scripts/tx_ci_common.sh"
+      - "test/tx/cmake/module_a53_qemu/**"
+      - "test/tx/cmake/module_qemu/run_qemu_test.py"
+  pull_request:
+    branches: [master, dev]
+    paths:
+      - ".github/workflows/module_a53_qemu.yml"
+      - "cmake/aarch64-none-elf.cmake"
+      - "cmake/cortex_a53.cmake"
+      - "ports_module/cortex_a53/**"
+      - "scripts/tx_ci_common.sh"
+      - "test/tx/cmake/module_a53_qemu/**"
+      - "test/tx/cmake/module_qemu/run_qemu_test.py"
+
+permissions:
+  contents: read
+
+jobs:
+  module_a53_qemu:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      GCC_VERSION: 14.3.rel1
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Cache the AArch64 Arm GNU toolchain
+        id: cache-arm64
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: toolchain64
+          key: arm-gnu-toolchain-${{ env.GCC_VERSION }}-x86_64-aarch64-none-elf
+
+      - name: Install the AArch64 Arm GNU toolchain
+        if: steps.cache-arm64.outputs.cache-hit != 'true'
+        run: |
+          set -eu
+          base="https://developer.arm.com/-/media/Files/downloads/gnu/$GCC_VERSION/binrel"
+          archive="arm-gnu-toolchain-$GCC_VERSION-x86_64-aarch64-none-elf.tar.xz"
+          mkdir -p toolchain64
+          cd toolchain64
+          curl -fsSLO "$base/$archive"
+          curl -fsSLO "$base/$archive.sha256asc"
+          sha256sum -c "$archive.sha256asc"
+          tar xf "$archive"
+          rm -f "$archive"
+
+      - name: Install missing build and test dependencies
+        run: |
+          set -eu
+          . scripts/tx_ci_common.sh
+          packages=()
+          command -v qemu-system-aarch64 >/dev/null 2>&1 || packages+=(qemu-system-arm)
+          command -v ninja >/dev/null 2>&1 || packages+=(ninja-build)
+          if ((${#packages[@]})); then
+            retry sudo "${TIMEOUT[@]}" apt-get "${APT_OPTIONS[@]}" update || true
+            retry sudo "${TIMEOUT[@]}" apt-get "${APT_OPTIONS[@]}" install -y --no-install-recommends "${packages[@]}"
+          fi
+
+      - name: Verify the Cortex-A53 EL0 mappings
+        run: |
+          set -eu
+          export PATH="$GITHUB_WORKSPACE/toolchain64/arm-gnu-toolchain-$GCC_VERSION-x86_64-aarch64-none-elf/bin:$PATH"
+          cmake -S test/tx/cmake/module_a53_qemu -B build/module_a53_qemu -G Ninja \
+            -DCMAKE_TOOLCHAIN_FILE="$PWD/cmake/cortex_a53.cmake"
+          cmake --build build/module_a53_qemu
+          ctest --test-dir build/module_a53_qemu --output-on-failure --no-tests=error
