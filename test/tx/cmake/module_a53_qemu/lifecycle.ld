@@ -37,7 +37,10 @@ SECTIONS
         . = ALIGN(16);
         . += 8192;
         system_stack_top = .;
-        . = ALIGN(4096);
+        /* A separate L2 block lets the table-pressure fixture force a split. */
+        . = ALIGN(0x200000);
+        *(.module_pool)
+        . = ALIGN(0x200000) + 4096;
         kernel_data_end = .;
     } :data
 

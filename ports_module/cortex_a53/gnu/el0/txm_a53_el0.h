@@ -20,7 +20,8 @@
 #include "txm_a53_mmu.h"
 
 /* Configure the single-core EL1h port once, with IRQs masked and the MMU off.
-   The identity map must cover resident code, data, stacks, tables and devices.
+   The identity map must cover resident code (including the SVC gateway), data,
+   stacks, tables and devices.
    Resident code and its C runtime must not use FP or SIMD registers.  */
 UINT _txm_a53_el0_initialize(const TXM_A53_MMU_REGION *regions, size_t count);
 VOID _txm_a53_select_root(const VOID *root);

@@ -37,6 +37,21 @@ endfunction()
 add_a53_mmu_image(virt 0x40080000 --cpu cortex-a53)
 add_a53_mmu_image(raspi3b 0x00080000)
 
+function(add_a53_lifecycle_case test_name scenario)
+  set(image ${test_name}.elf)
+  set(script "${CMAKE_CURRENT_LIST_DIR}/lifecycle.ld")
+  add_executable(${image} lifecycle_boot.S lifecycle_module.S test_a53_lifecycle.c)
+  target_link_libraries(${image} PRIVATE threadx_a53_el0)
+  target_compile_definitions(${image} PRIVATE A53_TEST_CASE=${scenario})
+  target_compile_options(${image} PRIVATE -Wall -Wextra -Werror)
+  target_link_options(${image} PRIVATE -nostartfiles -Wl,--build-id=none -T${script})
+  set_target_properties(${image} PROPERTIES LINK_DEPENDS ${script})
+  add_test(NAME cortex_a53::${test_name}
+    COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_LIST_DIR}/../module_qemu/run_qemu_test.py
+            --qemu ${QEMU_SYSTEM_AARCH64} --machine virt,gic-version=2 --cpu cortex-a53 --timeout 10
+            --elf $<TARGET_FILE:${image}>)
+endfunction()
+
 function(add_a53_lifecycle_image)
   get_filename_component(repo "${CMAKE_CURRENT_LIST_DIR}/../../../.." ABSOLUTE)
   set(el0 "${mmu_dir}/../el0")
@@ -58,17 +73,13 @@ function(add_a53_lifecycle_image)
   add_subdirectory("${repo}/common" lifecycle_kernel)
   add_subdirectory("${repo}/common_modules/module_manager" lifecycle_manager)
 
-  set(script "${CMAKE_CURRENT_LIST_DIR}/lifecycle.ld")
-  add_executable(test_a53_module_lifecycle.elf lifecycle_boot.S lifecycle_module.S test_a53_lifecycle.c)
-  target_link_libraries(test_a53_module_lifecycle.elf PRIVATE ${PROJECT_NAME})
-  target_compile_options(test_a53_module_lifecycle.elf PRIVATE -Wall -Wextra -Werror)
-  target_link_options(test_a53_module_lifecycle.elf PRIVATE
-    -nostartfiles -Wl,--build-id=none -T${script})
-  set_target_properties(test_a53_module_lifecycle.elf PROPERTIES LINK_DEPENDS ${script})
-  add_test(NAME cortex_a53::test_module_lifecycle_virt
-    COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_LIST_DIR}/../module_qemu/run_qemu_test.py
-            --qemu ${QEMU_SYSTEM_AARCH64} --machine virt,gic-version=2 --cpu cortex-a53 --timeout 10
-            --elf $<TARGET_FILE:test_a53_module_lifecycle.elf>)
+  add_a53_lifecycle_case(test_module_lifecycle_virt TEST_LIFECYCLE)
+  add_a53_lifecycle_case(test_module_table_pressure TEST_TABLE_PRESSURE)
+  add_a53_lifecycle_case(test_schedule_without_thread TEST_NO_CURRENT_THREAD)
+  add_a53_lifecycle_case(test_module_call_from_el1 TEST_RESIDENT_SVC)
+  add_a53_lifecycle_case(test_el0_without_module TEST_UNOWNED_EL0)
+  add_a53_lifecycle_case(test_dispatch_without_module_root TEST_UNMAPPED_MODULE)
+  add_a53_lifecycle_case(test_unload_without_module_root TEST_UNOWNED_ROOT)
 endfunction()
 
 add_a53_lifecycle_image()

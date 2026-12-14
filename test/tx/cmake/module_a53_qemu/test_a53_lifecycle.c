@@ -25,6 +25,19 @@
 extern UCHAR kernel_code_start[], kernel_code_end[], kernel_data_start[], kernel_data_end[];
 extern UCHAR system_stack_top[];
 extern UCHAR lifecycle_module_image[], lifecycle_module_end[];
+extern const UCHAR _txm_a53_gateway[];
+
+/* Terminal fail-closed cases use separate boots so a panic cannot mask a later check.  */
+typedef enum A53_TEST_CASE_ENUM
+{
+    TEST_LIFECYCLE,
+    TEST_TABLE_PRESSURE,
+    TEST_NO_CURRENT_THREAD,
+    TEST_RESIDENT_SVC,
+    TEST_UNOWNED_EL0,
+    TEST_UNMAPPED_MODULE,
+    TEST_UNOWNED_ROOT
+} A53_TEST_SCENARIO;
 
 typedef char EXPECT_GATEWAY_OFFSET[(offsetof(TXM_MODULE_THREAD_ENTRY_INFO, txm_module_thread_entry_info_kernel_call_dispatcher) == 88U) ? 1 : -1];
 typedef char EXPECT_START_OFFSET[(offsetof(TXM_MODULE_THREAD_ENTRY_INFO, txm_module_thread_entry_info_entry) == 32U) ? 1 : -1];
@@ -43,10 +56,12 @@ typedef struct LIFECYCLE_STATE_STRUCT
     ULONG stopped;
 } LIFECYCLE_STATE;
 
-static TX_THREAD controller;
+static TX_THREAD controller, preemption_probe;
+static TX_TIMER preemption_timer;
 static TXM_MODULE_INSTANCE module, other, excess;
 static uint64_t controller_stack[512];
-static uint64_t module_pool[16384];
+static uint64_t preemption_stack[512];
+static uint64_t module_pool[16384] __attribute__((section(".module_pool")));
 static uint64_t object_pool[4096];
 static union
 {
@@ -56,6 +71,9 @@ static union
 static uint64_t interval;
 static ULONG module_irq_count;
 static ULONG module_fault_count;
+static volatile UINT probe_ready;
+static volatile UINT probe_ran;
+static UINT expected_panic;
 
 VOID _tx_timer_interrupt(VOID);
 
@@ -134,6 +152,37 @@ static VOID print_hex(uint64_t value)
 /* Output the exception registers for any unexpected resident fault.  */
 VOID _txm_a53_board_panic(uint64_t syndrome, uint64_t pc, uint64_t address)
 {
+    if (expected_panic != TX_FALSE)
+    {
+        switch ((A53_TEST_SCENARIO) A53_TEST_CASE)
+        {
+        case TEST_NO_CURRENT_THREAD:
+            expect((_tx_thread_current_ptr == TX_NULL) && (syndrome == UINT64_C(0x56000001)),
+                   "scheduler SVC without a current thread");
+            break;
+        case TEST_RESIDENT_SVC:
+            expect((_tx_thread_current_ptr == &controller) && (syndrome == UINT64_C(0x56000000)),
+                   "module SVC issued by a resident thread");
+            break;
+        case TEST_UNOWNED_EL0:
+            expect((_tx_thread_current_ptr == &controller) && ((syndrome >> 26U) == UINT64_C(0x20)) &&
+                   (address == (uintptr_t) kernel_code_start), "EL0 instruction abort without a module");
+            break;
+        case TEST_UNMAPPED_MODULE:
+            expect((syndrome == 0U) && (pc == 0U) && (address == (uintptr_t) &module),
+                   "dispatch without a module root");
+            break;
+        case TEST_UNOWNED_ROOT:
+            expect((syndrome == 0U) && (pc == 0U) && (address == (uintptr_t) &excess),
+                   "release without an owned root");
+            break;
+        default:
+            expect(TX_FALSE, "unexpected test panic");
+            break;
+        }
+        finish("ALL CHECKS PASSED (A53 fail-closed path)\n", 0U);
+    }
+
     print_hex(syndrome);
     print_hex(pc);
     print_hex(address);
@@ -219,23 +268,50 @@ VOID _txm_a53_board_irq(VOID)
 /* Install the EL1 map and start the QEMU virt GICv2 timer.  */
 VOID _tx_initialize_low_level(VOID)
 {
-    TXM_A53_MMU_REGION map[] = {
-        {(uintptr_t) kernel_code_start, (uintptr_t) kernel_code_end - (uintptr_t) kernel_code_start, TXM_A53_MMU_KERNEL_CODE},
+    TXM_A53_MMU_REGION map[9] = {
+        {(uintptr_t) kernel_code_start, (uintptr_t) _txm_a53_gateway - (uintptr_t) kernel_code_start, TXM_A53_MMU_KERNEL_CODE},
         {(uintptr_t) kernel_data_start, (uintptr_t) kernel_data_end - (uintptr_t) kernel_data_start, TXM_A53_MMU_KERNEL_DATA},
-        {GICD_BASE, UINT64_C(0x20000), TXM_A53_MMU_KERNEL_DEVICE}
+        {GICD_BASE, UINT64_C(0x20000), TXM_A53_MMU_KERNEL_DEVICE},
+        {(uintptr_t) _txm_a53_gateway, TXM_A53_MMU_PAGE_SIZE, TXM_A53_MMU_KERNEL_CODE}
     };
     volatile uint32_t *distributor = (volatile uint32_t *) GICD_BASE;
     volatile uint32_t *cpu = (volatile uint32_t *) GICC_BASE;
     TXM_A53_MMU_REGION invalid = {0U, TXM_A53_MMU_PAGE_SIZE, TXM_A53_MMU_MODULE_DATA};
+    size_t count = 4U;
 
     _tx_thread_system_stack_ptr = system_stack_top;
-    expect_status(_txm_a53_el0_initialize(TX_NULL, 0U), TX_NOT_AVAILABLE, "reject a missing resident map");
-    expect_status(_txm_a53_el0_initialize(&invalid, 1U), TXM_MODULE_INVALID_MEMORY, "reject EL0 resident permissions");
-    invalid.access = TXM_A53_MMU_KERNEL_DATA;
-    invalid.base = 1U;
-    expect_status(_txm_a53_el0_initialize(&invalid, 1U), TXM_MODULE_INVALID_MEMORY, "reject unaligned resident map");
-    expect_status(_txm_a53_el0_initialize(map, sizeof(map) / sizeof(map[0])), TX_SUCCESS, "resident MMU setup");
-    expect_status(_txm_a53_el0_initialize(map, sizeof(map) / sizeof(map[0])), TX_NOT_AVAILABLE, "reject active root replacement");
+    if (A53_TEST_CASE == TEST_LIFECYCLE)
+    {
+        excess.txm_module_instance_property_flags = TXM_MODULE_GNU_COMPILER;
+        expect_status(_txm_a53_module_setup(&excess), TXM_MODULE_INVALID_MEMORY, "reject a load before port initialization");
+        expect_status(_txm_a53_el0_initialize(TX_NULL, 1U), TX_NOT_AVAILABLE, "reject a missing resident map");
+        expect_status(_txm_a53_el0_initialize(map, 0U), TX_NOT_AVAILABLE, "reject an empty resident map");
+        expect_status(_txm_a53_el0_initialize(map, sizeof(map) / sizeof(map[0])), TX_NOT_AVAILABLE, "reject oversized resident map");
+        expect_status(_txm_a53_el0_initialize(&invalid, 1U), TXM_MODULE_INVALID_MEMORY, "reject EL0 resident permissions");
+        invalid.access = TXM_A53_MMU_KERNEL_DATA;
+        invalid.base = 1U;
+        expect_status(_txm_a53_el0_initialize(&invalid, 1U), TXM_MODULE_INVALID_MEMORY, "reject unaligned resident map");
+        expect_status(_txm_a53_el0_initialize(map, count - 1U), TXM_MODULE_INVALID_MEMORY, "reject a missing SVC gateway");
+    }
+    if (A53_TEST_CASE == TEST_TABLE_PRESSURE)
+    {
+        /* Reserve two L3 tables per range, leaving no table for the module pool's L2 block split.  */
+        map[0].size = (uintptr_t) kernel_code_end - (uintptr_t) kernel_code_start;
+        count = 8U;
+        for (size_t i = 3U; i < count; i++)
+        {
+            map[i] = (TXM_A53_MMU_REGION){UINT64_C(0x40fff000) + (i - 3U) * UINT64_C(0x400000),
+                                        2U * TXM_A53_MMU_PAGE_SIZE, TXM_A53_MMU_KERNEL_DATA};
+        }
+    }
+    expect_status(_txm_a53_el0_initialize(map, count), TX_SUCCESS, "resident MMU setup");
+    expect_status(_txm_a53_el0_initialize(map, count), TX_NOT_AVAILABLE, "reject active root replacement");
+    if (A53_TEST_CASE == TEST_NO_CURRENT_THREAD)
+    {
+        expected_panic = TX_TRUE;
+        _tx_thread_system_return();
+        expect(TX_FALSE, "SVC without a thread returned");
+    }
     __asm__ volatile ("mrs %0, cntfrq_el0" : "=r" (interval));
     interval /= 500U;
     distributor[0] = 1U;
@@ -296,12 +372,129 @@ static VOID run_lifecycle(ULONG induce_fault)
            "unload released root slot");
 }
 
+/* Resume a higher-priority thread from a timer IRQ while preemption is disabled.  */
+static VOID make_probe_ready(ULONG input)
+{
+    (VOID) input;
+    expect_status(tx_thread_resume(&preemption_probe), TX_SUCCESS, "resume preemption probe in IRQ");
+    probe_ready = TX_TRUE;
+}
+
+/* Record actual dispatch, distinct from the timer making this thread ready.  */
+static VOID run_probe(ULONG input)
+{
+    (VOID) input;
+    probe_ran = TX_TRUE;
+}
+
+/* A timer IRQ cannot switch away during a ThreadX preemption-disabled section.  */
+static VOID check_deferred_preemption(VOID)
+{
+    expect_status(tx_thread_create(&preemption_probe, "Preemption probe", run_probe, 0U,
+                                   preemption_stack, sizeof(preemption_stack), 2U, 2U, 0U, TX_DONT_START),
+                  TX_SUCCESS, "create preemption probe");
+    _tx_thread_preempt_disable++;
+    expect_status(tx_timer_create(&preemption_timer, "Ready preemption probe", make_probe_ready, 0U, 1U, 0U,
+                                  TX_AUTO_ACTIVATE), TX_SUCCESS, "start preemption timer");
+    while (probe_ready == TX_FALSE)
+    {
+    }
+    expect((_tx_thread_execute_ptr == &preemption_probe) && (probe_ran == TX_FALSE), "IRQ deferred the thread switch");
+    _tx_thread_preempt_disable--;
+    _tx_thread_system_preempt_check();
+    expect(probe_ran == TX_TRUE, "deferred switch ran when preemption was enabled");
+    expect_status(tx_timer_delete(&preemption_timer), TX_SUCCESS, "delete preemption timer");
+    expect_status(tx_thread_delete(&preemption_probe), TX_SUCCESS, "delete preemption probe");
+}
+
+/* Unsafe page designations are rejected before installing or claiming a root.  */
+static VOID check_private_ranges(const TXM_MODULE_INSTANCE *loaded)
+{
+    TXM_MODULE_INSTANCE candidate = *loaded;
+    uint64_t start = (uintptr_t) loaded->txm_module_instance_data_start;
+    uint64_t end = (uintptr_t) loaded->txm_module_instance_data_end;
+
+    expect(_txm_a53_inside_data(loaded, end, 1U) == TX_TRUE, "final data byte belongs to the module");
+    expect(_txm_a53_inside_data(loaded, end, 2U) == TX_FALSE, "range cannot straddle the module data boundary");
+    expect(_txm_a53_inside_data(loaded, start, 0U) == TX_FALSE, "reject empty data range");
+    expect(_txm_a53_inside_data(loaded, start - 1U, 1U) == TX_FALSE, "reject byte before data");
+    expect(_txm_a53_inside_data(loaded, end + 2U, 1U) == TX_FALSE, "reject byte past data");
+
+    candidate.txm_module_instance_a53_root = TX_NULL;
+    candidate.txm_module_instance_code_allocation_size = TXM_A53_MMU_PAGE_SIZE - 1U;
+    expect_status(_txm_a53_module_setup(&candidate), TXM_MODULE_INVALID_MEMORY, "reject code crossing its allocation");
+    candidate.txm_module_instance_code_allocation_size = loaded->txm_module_instance_code_allocation_size;
+    candidate.txm_module_instance_data_allocation_size = TXM_A53_MMU_PAGE_SIZE;
+    expect_status(_txm_a53_module_setup(&candidate), TXM_MODULE_INVALID_MEMORY, "reject data crossing its allocation");
+    candidate.txm_module_instance_data_allocation_size = loaded->txm_module_instance_data_allocation_size;
+    candidate.txm_module_instance_data_size--;
+    expect_status(_txm_a53_module_setup(&candidate), TXM_MODULE_INVALID_MEMORY, "reject non-page-sized data mapping");
+    candidate.txm_module_instance_data_size = loaded->txm_module_instance_data_size;
+
+    candidate.txm_module_instance_code_start = kernel_code_start;
+    candidate.txm_module_instance_code_allocation_ptr = kernel_code_start;
+    expect_status(_txm_a53_module_setup(&candidate), TXM_MODULE_INVALID_MEMORY, "reject module code in resident text");
+    candidate.txm_module_instance_code_start = loaded->txm_module_instance_code_start;
+    candidate.txm_module_instance_code_allocation_ptr = loaded->txm_module_instance_code_allocation_ptr;
+    candidate.txm_module_instance_data_start = loaded->txm_module_instance_code_start;
+    candidate.txm_module_instance_data_allocation_ptr = loaded->txm_module_instance_code_start;
+    expect_status(_txm_a53_module_setup(&candidate), TXM_MODULE_INVALID_MEMORY, "reject overlapping module code and data");
+    expect(candidate.txm_module_instance_a53_root == TX_NULL, "rejected layout has no root");
+}
+
+/* Drive the requested standalone fail-closed scenario from a resident thread.  */
+static VOID check_terminal_scenario(ULONG size)
+{
+    ULONG free_bytes = _txm_module_manager_byte_pool.tx_byte_pool_available;
+
+    switch ((A53_TEST_SCENARIO) A53_TEST_CASE)
+    {
+    case TEST_TABLE_PRESSURE:
+        expect_status(txm_module_manager_memory_load_ext(&module, "Needs one more page table", lifecycle_module_image, size),
+                      TX_NO_MEMORY, "reject a module root that cannot fit");
+        expect((module.txm_module_instance_id == 0U) && (module.txm_module_instance_a53_root == TX_NULL) &&
+               (_txm_module_manger_loaded_count == 0U) &&
+               (_txm_module_manager_byte_pool.tx_byte_pool_available == free_bytes), "table failure rolls back the load");
+        finish("ALL CHECKS PASSED (A53 table pressure)\n", 0U);
+        break;
+    case TEST_RESIDENT_SVC:
+        expected_panic = TX_TRUE;
+        __asm__ volatile ("svc #0" : : : "memory");
+        break;
+    case TEST_UNOWNED_EL0:
+        expected_panic = TX_TRUE;
+        __asm__ volatile ("msr elr_el1, %0\nmsr spsr_el1, xzr\neret"
+                          : : "r" ((uintptr_t) kernel_code_start) : "memory");
+        break;
+    case TEST_UNMAPPED_MODULE:
+        expect_status(txm_module_manager_memory_load_ext(&module, "Missing root", lifecycle_module_image, size),
+                      TX_SUCCESS, "load module for dispatch rejection");
+        module.txm_module_instance_a53_root = TX_NULL;
+        expect_status(txm_module_manager_start(&module), TX_SUCCESS, "queue module start");
+        expected_panic = TX_TRUE;
+        (VOID) tx_thread_suspend(&controller);
+        break;
+    case TEST_UNOWNED_ROOT:
+        expected_panic = TX_TRUE;
+        _txm_a53_module_unload(&excess);
+        break;
+    default:
+        break;
+    }
+
+    expect(TX_FALSE, "terminal path returned");
+}
+
 /* Drive the test from a resident thread that can be woken by a timer IRQ.  */
 static VOID control_thread(ULONG input)
 {
     ULONG size = (ULONG) ((uintptr_t) lifecycle_module_end - (uintptr_t) lifecycle_module_image);
 
     (VOID) input;
+    if (A53_TEST_CASE != TEST_LIFECYCLE)
+    {
+        check_terminal_scenario(size);
+    }
     expect(size <= (ULONG) sizeof(invalid_image.bytes), "fixture size");
     (VOID) memcpy(invalid_image.bytes, lifecycle_module_image, size);
     invalid_image.preamble.txm_module_preamble_property_flags &= ~TXM_MODULE_COMPILER_MASK;
@@ -311,10 +504,8 @@ static VOID control_thread(ULONG input)
                   TXM_MODULE_INVALID_MEMORY, "reject an in-place image");
     expect_status(txm_module_manager_memory_load_ext(&other, "Inactive module", lifecycle_module_image, size),
                   TX_SUCCESS, "load second module");
-    expect(_txm_a53_inside_data(&other, (uintptr_t) other.txm_module_instance_data_end, 1U) == TX_TRUE,
-           "final data byte belongs to the module");
-    expect(_txm_a53_inside_data(&other, (uintptr_t) other.txm_module_instance_data_end, 2U) == TX_FALSE,
-           "range cannot straddle the module data boundary");
+    check_private_ranges(&other);
+    check_deferred_preemption();
     run_lifecycle(0U);
     run_lifecycle(1U);
     expect(txm_module_manager_unload(&other) == TX_SUCCESS, "unload second module");

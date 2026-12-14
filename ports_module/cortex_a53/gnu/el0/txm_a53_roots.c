@@ -26,8 +26,8 @@
 extern const UCHAR _txm_a53_vectors[];
 extern const UCHAR _txm_a53_gateway[];
 
-static TXM_A53_MMU_REGION kernel_regions[BASE_REGIONS];
-static size_t kernel_region_count;
+static TXM_A53_MMU_REGION module_regions[BASE_REGIONS + 2U];
+static size_t module_region_count;
 static uint64_t roots[1U + MODULE_ROOTS][TABLES_PER_ROOT * (PAGE / sizeof(uint64_t))]
     __attribute__((aligned(PAGE)));
 static TXM_MODULE_INSTANCE *owners[MODULE_ROOTS];
@@ -109,16 +109,23 @@ UINT _txm_a53_el0_initialize(const TXM_A53_MMU_REGION *regions, size_t count)
         {
             return(TXM_MODULE_INVALID_MEMORY);
         }
-        kernel_regions[i] = regions[i];
     }
 
-    if (_txm_a53_mmu_build(roots[0], (uintptr_t) roots[0], TABLES_PER_ROOT, kernel_regions, count, &used) !=
+    if (_txm_a53_mmu_build(roots[0], (uintptr_t) roots[0], TABLES_PER_ROOT, regions, count, &used) !=
         TXM_A53_MMU_SUCCESS)
     {
         return(TXM_MODULE_INVALID_MEMORY);
     }
 
-    kernel_region_count = count;
+    /* Check the board's gateway mapping before enabling the resident root.  */
+    (VOID) memcpy(module_regions, regions, count * sizeof(regions[0]));
+    if (!overlay(module_regions, &count, (uintptr_t) _txm_a53_gateway, PAGE,
+                 TXM_A53_MMU_KERNEL_CODE, TXM_A53_MMU_MODULE_CODE))
+    {
+        return(TXM_MODULE_INVALID_MEMORY);
+    }
+
+    module_region_count = count;
     __asm__ volatile ("msr mair_el1, %0\n"
                       "msr tcr_el1, %1\n"
                       "msr vbar_el1, %2\n"
@@ -152,7 +159,7 @@ static VOID sync_code(uint64_t address, uint64_t size)
 UINT _txm_a53_module_setup(TXM_MODULE_INSTANCE *instance)
 {
     TXM_A53_MMU_REGION map[BASE_REGIONS + 6U];
-    size_t count = kernel_region_count;
+    size_t count = module_region_count;
     size_t used;
     uint64_t code = (uintptr_t) instance->txm_module_instance_code_start;
     uint64_t data = (uintptr_t) instance->txm_module_instance_data_start;
@@ -174,9 +181,8 @@ UINT _txm_a53_module_setup(TXM_MODULE_INSTANCE *instance)
         return(TXM_MODULE_INVALID_MEMORY);
     }
 
-    (VOID) memcpy(map, kernel_regions, count * sizeof(map[0]));
-    if (!overlay(map, &count, (uintptr_t) _txm_a53_gateway, PAGE, TXM_A53_MMU_KERNEL_CODE, TXM_A53_MMU_MODULE_CODE) ||
-        !overlay(map, &count, code, code_pages, TXM_A53_MMU_KERNEL_DATA, TXM_A53_MMU_MODULE_CODE) ||
+    (VOID) memcpy(map, module_regions, count * sizeof(map[0]));
+    if (!overlay(map, &count, code, code_pages, TXM_A53_MMU_KERNEL_DATA, TXM_A53_MMU_MODULE_CODE) ||
         !overlay(map, &count, data, data_pages, TXM_A53_MMU_KERNEL_DATA, TXM_A53_MMU_MODULE_DATA))
     {
         return(TXM_MODULE_INVALID_MEMORY);
