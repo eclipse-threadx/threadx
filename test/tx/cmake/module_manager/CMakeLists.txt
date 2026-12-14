@@ -502,3 +502,18 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_C_COMPILER_ID STREQUAL "GNU")
   add_test(${CMAKE_BUILD_TYPE}::threadx_module_manager_secure_stack_guard_test
            threadx_module_manager_secure_stack_guard_test)
 endif()
+
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_C_COMPILER_ID STREQUAL "GNU")
+  set(a53_mmu_dir ${REPO_ROOT}/ports_module/cortex_a53/gnu/mmu)
+  set(a53_mmu_source ${a53_mmu_dir}/txm_a53_mmu.c)
+  set(a53_mmu_test threadx_module_manager_a53_mmu_test)
+  add_executable(${a53_mmu_test} ${SOURCE_DIR}/${a53_mmu_test}.c ${a53_mmu_source})
+  target_include_directories(${a53_mmu_test} PRIVATE ${a53_mmu_dir})
+  target_compile_options(${a53_mmu_test} PRIVATE -Wall -Wextra -UNDEBUG)
+  if(TX_COVERAGE OR CMAKE_BUILD_TYPE MATCHES ".*_coverage")
+    set_source_files_properties(${a53_mmu_source} PROPERTIES
+                                COMPILE_OPTIONS "-fprofile-arcs;-ftest-coverage")
+    target_link_options(${a53_mmu_test} PRIVATE -fprofile-arcs -ftest-coverage)
+  endif()
+  add_test(${CMAKE_BUILD_TYPE}::${a53_mmu_test} ${a53_mmu_test})
+endif()
