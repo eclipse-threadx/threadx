@@ -1,0 +1,45 @@
+/* Copyright (c) 2026 Eclipse ThreadX contributors
+ * SPDX-License-Identifier: MIT
+ * Portions of this file were generated with AI assistance.
+ */
+
+ENTRY(_start)
+
+PHDRS
+{
+    code PT_LOAD FLAGS(5);
+    data PT_LOAD FLAGS(6);
+}
+
+SECTIONS
+{
+    . = 0x40080000;
+    .text :
+    {
+        kernel_code_start = .;
+        KEEP(*(.text.start))
+        *(.text .text.*)
+        *(.rodata .rodata.*)
+        . = ALIGN(4096);
+        KEEP(*(.a53_gateway))
+        kernel_code_end = .;
+    } :code
+
+    .data :
+    {
+        kernel_data_start = .;
+        *(.data .data.*)
+    } :data
+
+    .bss (NOLOAD) : ALIGN(16)
+    {
+        *(.bss .bss.* COMMON)
+        . = ALIGN(16);
+        . += 8192;
+        system_stack_top = .;
+        . = ALIGN(4096);
+        kernel_data_end = .;
+    } :data
+
+    /DISCARD/ : { *(.comment .eh_frame .note*) }
+}

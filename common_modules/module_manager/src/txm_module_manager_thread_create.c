@@ -35,6 +35,9 @@
 #include "tx_timer.h"
 #include "txm_module.h"
 
+#ifndef TXM_MODULE_THREAD_ENTRY_ALIGNMENT
+#define TXM_MODULE_THREAD_ENTRY_ALIGNMENT 4U
+#endif
 
 /**************************************************************************/
 /*                                                                        */
@@ -465,7 +468,7 @@ ULONG                   i;
        module thread's stack. This will allow the module thread entry function to avoid direct
        access to the actual thread control block.  */
     thread_entry_info =  (TXM_MODULE_THREAD_ENTRY_INFO *) (((UCHAR *) thread_ptr -> tx_thread_stack_end) + (2*sizeof(ULONG)) + 1);
-    thread_entry_info =  (TXM_MODULE_THREAD_ENTRY_INFO *) (((ALIGN_TYPE)(thread_entry_info)) & (~0x3));
+    thread_entry_info =  (TXM_MODULE_THREAD_ENTRY_INFO *) (((ALIGN_TYPE)(thread_entry_info)) & ~((ALIGN_TYPE) TXM_MODULE_THREAD_ENTRY_ALIGNMENT - 1U));
 
     /* Build the thread entry information structure.  */
     thread_entry_info -> txm_module_thread_entry_info_thread =                   thread_ptr;

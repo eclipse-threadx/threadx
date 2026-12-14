@@ -36,3 +36,39 @@ endfunction()
 
 add_a53_mmu_image(virt 0x40080000 --cpu cortex-a53)
 add_a53_mmu_image(raspi3b 0x00080000)
+
+function(add_a53_lifecycle_image)
+  get_filename_component(repo "${CMAKE_CURRENT_LIST_DIR}/../../../.." ABSOLUTE)
+  set(el0 "${mmu_dir}/../el0")
+  set(base_port "${repo}/ports/cortex_a53/gnu/src")
+  set(PROJECT_NAME threadx_a53_el0)
+  add_library(${PROJECT_NAME} STATIC
+    ${el0}/txm_a53_context.S
+    ${el0}/txm_a53_roots.c
+    ${el0}/txm_a53_scheduler.c
+    ${mmu_dir}/txm_a53_mmu.c
+    ${base_port}/tx_thread_interrupt_control.S
+    ${base_port}/tx_thread_interrupt_disable.S
+    ${base_port}/tx_thread_interrupt_restore.S
+    ${base_port}/tx_timer_interrupt.S)
+  add_library(azrtos::threadx ALIAS ${PROJECT_NAME})
+  target_include_directories(${PROJECT_NAME} PUBLIC ${el0} ${mmu_dir})
+  target_compile_options(${PROJECT_NAME} PUBLIC -O2 -ffreestanding -mgeneral-regs-only)
+  target_compile_definitions(${PROJECT_NAME} PUBLIC TX_TIMER_PROCESS_IN_ISR)
+  add_subdirectory("${repo}/common" lifecycle_kernel)
+  add_subdirectory("${repo}/common_modules/module_manager" lifecycle_manager)
+
+  set(script "${CMAKE_CURRENT_LIST_DIR}/lifecycle.ld")
+  add_executable(test_a53_module_lifecycle.elf lifecycle_boot.S lifecycle_module.S test_a53_lifecycle.c)
+  target_link_libraries(test_a53_module_lifecycle.elf PRIVATE ${PROJECT_NAME})
+  target_compile_options(test_a53_module_lifecycle.elf PRIVATE -Wall -Wextra -Werror)
+  target_link_options(test_a53_module_lifecycle.elf PRIVATE
+    -nostartfiles -Wl,--build-id=none -T${script})
+  set_target_properties(test_a53_module_lifecycle.elf PROPERTIES LINK_DEPENDS ${script})
+  add_test(NAME cortex_a53::test_module_lifecycle_virt
+    COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_LIST_DIR}/../module_qemu/run_qemu_test.py
+            --qemu ${QEMU_SYSTEM_AARCH64} --machine virt,gic-version=2 --cpu cortex-a53 --timeout 10
+            --elf $<TARGET_FILE:test_a53_module_lifecycle.elf>)
+endfunction()
+
+add_a53_lifecycle_image()
