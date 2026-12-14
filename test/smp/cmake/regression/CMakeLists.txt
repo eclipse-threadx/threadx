@@ -69,6 +69,7 @@ set(regression_test_cases
     ${SOURCE_DIR}/threadx_queue_front_send_test.c
     ${SOURCE_DIR}/threadx_queue_full_suspension_test.c
     ${SOURCE_DIR}/threadx_queue_information_test.c
+    ${SOURCE_DIR}/threadx_queue_peek_test.c
     ${SOURCE_DIR}/threadx_queue_prioritize.c
     ${SOURCE_DIR}/threadx_queue_suspension_timeout_test.c
     ${SOURCE_DIR}/threadx_queue_thread_terminate_test.c

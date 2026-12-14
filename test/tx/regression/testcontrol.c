@@ -195,6 +195,7 @@ void    threadx_queue_flush_no_suspension_application_define(void *);
 void    threadx_queue_front_send_application_define(void *);
 void    threadx_queue_prioritize_application_define(void *);
 void    threadx_queue_information_application_define(void *);
+void    threadx_queue_peek_application_define(void *);
 
 void    threadx_semaphore_basic_application_define(void *);
 void    threadx_semaphore_delete_application_define(void *);
@@ -317,6 +318,7 @@ TEST_ENTRY  test_control_tests[] =
     threadx_queue_front_send_application_define,
     threadx_queue_prioritize_application_define,
     threadx_queue_information_application_define,
+    threadx_queue_peek_application_define,
 
     threadx_semaphore_basic_application_define,
     threadx_semaphore_delete_application_define,
