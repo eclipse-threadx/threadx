@@ -15,10 +15,9 @@
 #
 """Run a module harness image on QEMU and assert its result.
 
-Modelled on the Cortex-R52 FVP runner.  Every image reports through Arm
-semihosting and ends the simulation itself with SYS_EXIT, so the runner only
-launches QEMU, captures what the image printed, and judges it.  Both the
-result line and QEMU's exit status must say the image passed.
+Modelled on the Cortex-R52 FVP runner. Every image reports through Arm
+semihosting or the emulated UART and ends the simulation with SYS_EXIT.
+Both the result line and QEMU's exit status must say the image passed.
 
 A missing result line is a failure, never a pass: a hang, or a crash before
 the first check, must not be able to look like success.
@@ -42,14 +41,14 @@ def as_text(stream):
     return stream
 
 
-def run(qemu, machine, elf, timeout, cpu=None, secure_elf=None):
+def run(qemu, machine, elf, timeout, cpu=None, secure_elf=None, uart=False):
     command = [
         qemu,
         "-M", machine,
         "-nodefaults",
         "-nographic",
         "-monitor", "none",
-        "-serial", "none",
+        "-serial", "stdio" if uart else "none",
         "-semihosting-config", "enable=on,target=native",
         "-kernel", secure_elf or elf,
     ]
@@ -103,9 +102,10 @@ def main():
     parser.add_argument("--cpu", help="QEMU CPU when the board has no fixed model")
     parser.add_argument("--elf", required=True, help="image to run")
     parser.add_argument("--secure-elf", help="secure boot image for a dual-state test")
+    parser.add_argument("--uart", action="store_true", help="capture the emulated serial console")
     parser.add_argument("--timeout", type=int, default=60, help="seconds before a hang is declared")
     args = parser.parse_args()
-    return run(args.qemu, args.machine, args.elf, args.timeout, cpu=args.cpu, secure_elf=args.secure_elf)
+    return run(args.qemu, args.machine, args.elf, args.timeout, cpu=args.cpu, secure_elf=args.secure_elf, uart=args.uart)
 
 
 if __name__ == "__main__":

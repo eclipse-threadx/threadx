@@ -13,7 +13,7 @@ PHDRS
 
 SECTIONS
 {
-    . = 0x40080000;
+    . = image_base;
     .text :
     {
         kernel_code_start = .;
@@ -33,6 +33,7 @@ SECTIONS
 
     .bss (NOLOAD) : ALIGN(16)
     {
+        kernel_bss_start = .;
         *(.bss .bss.* COMMON)
         . = ALIGN(16);
         . += 8192;
@@ -40,6 +41,8 @@ SECTIONS
         /* A separate L2 block lets the table-pressure fixture force a split. */
         . = ALIGN(0x200000);
         *(.module_pool)
+        . = ALIGN(16);
+        kernel_bss_end = .;
         . = ALIGN(0x200000) + 4096;
         kernel_data_end = .;
     } :data

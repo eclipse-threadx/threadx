@@ -17,8 +17,50 @@
     .global _start
 _start:
     msr     daifset, #0xf
+    mrs     x0, mpidr_el1
+    tst     x0, #0xff
+    b.ne    .Lpark
+
+    mrs     x0, CurrentEL
+    cmp     x0, #12
+    b.ne    .Lcheck_el2
+    mov     x0, #0x531
+    msr     scr_el3, x0
+    mov     x0, #0x3c9
+    msr     spsr_el3, x0
+    adr     x0, .Lel2
+    msr     elr_el3, x0
+    eret
+
+.Lcheck_el2:
+    cmp     x0, #8
+    b.ne    .Lel1
+.Lel2:
+    mov     x0, #(1 << 31)
+    msr     hcr_el2, x0
+    mov     x0, #3
+    msr     cnthctl_el2, x0
+    msr     cntvoff_el2, xzr
+    mov     x0, #0x3c5
+    msr     spsr_el2, x0
+    adr     x0, .Lel1
+    msr     elr_el2, x0
+    eret
+
+.Lel1:
     msr     spsel, #1
     ldr     x0, =system_stack_top
     mov     sp, x0
+    // The Pi firmware loads raw bytes; it does not zero the ELF BSS.
+    ldr     x0, =kernel_bss_start
+    ldr     x1, =kernel_bss_end
+.Lzero:
+    stp     xzr, xzr, [x0], #16
+    cmp     x0, x1
+    b.lo    .Lzero
     bl      _tx_initialize_kernel_enter
     brk     #0
+
+.Lpark:
+    wfe
+    b       .Lpark

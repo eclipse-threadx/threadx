@@ -18,9 +18,13 @@
 #include "tx_thread.h"
 #include "txm_a53_el0.h"
 
+#ifdef A53_BOARD_PI3
+#include "lifecycle_pi3.h"
+#else
 #define GICD_BASE UINT64_C(0x08000000)
 #define GICC_BASE UINT64_C(0x08010000)
 #define TIMER_IRQ 27U
+#endif
 
 extern UCHAR kernel_code_start[], kernel_code_end[], kernel_data_start[], kernel_data_end[];
 extern UCHAR system_stack_top[];
@@ -102,26 +106,36 @@ VOID *memcpy(VOID *destination, const VOID *source, size_t size)
     return(destination);
 }
 
-/* Write one string through QEMU semihosting.  */
+/* Write one string through the board's diagnostic transport.  */
 static VOID print(const char *text)
 {
+#ifdef A53_BOARD_PI3
+    a53_pi3_uart_write(text);
+#else
     register uint64_t operation __asm__("x0") = 4U;
     register uintptr_t argument __asm__("x1") = (uintptr_t) text;
     __asm__ volatile ("hlt #0xf000" : "+r" (operation), "+r" (argument) : : "memory");
+#endif
 }
 
 /* Report a terminal test result to the runner.  */
 static VOID finish(const char *text, uint64_t status) __attribute__((noreturn));
 static VOID finish(const char *text, uint64_t status)
 {
-    uint64_t result[] = {UINT64_C(0x20026), status};
     print(text);
 
+#if !defined(A53_BOARD_PI3) || defined(A53_PI3_QEMU_EXIT)
+    uint64_t result[] = {UINT64_C(0x20026), status};
     register uint64_t operation __asm__("x0") = 0x20U;
     register uintptr_t argument __asm__("x1") = (uintptr_t) result;
     __asm__ volatile ("hlt #0xf000" : "+r" (operation), "+r" (argument) : : "memory");
+#else
+    (VOID) status;
+#endif
+    __asm__ volatile ("msr daifset, #0xf" : : : "memory");
     for (;;)
     {
+        __asm__ volatile ("wfe");
     }
 }
 
@@ -238,11 +252,15 @@ static UINT el0_fault(const VOID *address, UINT write)
 /* Handle a real virtual timer IRQ and check permissions on entry from EL0.  */
 VOID _txm_a53_board_irq(VOID)
 {
+    uint64_t pstate;
+#ifdef A53_BOARD_PI3
+    expect(a53_pi3_timer_pending() != 0U, "core-local virtual timer IRQ");
+#else
     volatile uint32_t *cpu = (volatile uint32_t *) GICC_BASE;
     uint32_t irq = cpu[0x0cU / 4U];
-    uint64_t pstate;
 
     expect((irq & 1023U) == TIMER_IRQ, "timer interrupt ID");
+#endif
     __asm__ volatile ("mrs %0, spsr_el1" : "=r" (pstate));
     if ((pstate & 31U) == 0U)
     {
@@ -262,24 +280,39 @@ VOID _txm_a53_board_irq(VOID)
     }
     arm_tick();
     _tx_timer_interrupt();
+#ifndef A53_BOARD_PI3
     cpu[0x10U / 4U] = irq;
+#endif
 }
 
-/* Install the EL1 map and start the QEMU virt GICv2 timer.  */
+/* Install the EL1 map and start the board's virtual timer IRQ.  */
 VOID _tx_initialize_low_level(VOID)
 {
     TXM_A53_MMU_REGION map[9] = {
         {(uintptr_t) kernel_code_start, (uintptr_t) _txm_a53_gateway - (uintptr_t) kernel_code_start, TXM_A53_MMU_KERNEL_CODE},
         {(uintptr_t) kernel_data_start, (uintptr_t) kernel_data_end - (uintptr_t) kernel_data_start, TXM_A53_MMU_KERNEL_DATA},
+#ifdef A53_BOARD_PI3
+        {PI3_GPIO_BASE, UINT64_C(0x2000), TXM_A53_MMU_KERNEL_DEVICE},
+        {PI3_LOCAL_BASE, TXM_A53_MMU_PAGE_SIZE, TXM_A53_MMU_KERNEL_DEVICE},
+#else
         {GICD_BASE, UINT64_C(0x20000), TXM_A53_MMU_KERNEL_DEVICE},
+#endif
         {(uintptr_t) _txm_a53_gateway, TXM_A53_MMU_PAGE_SIZE, TXM_A53_MMU_KERNEL_CODE}
     };
+#ifdef A53_BOARD_PI3
+    size_t count = 5U;
+#else
     volatile uint32_t *distributor = (volatile uint32_t *) GICD_BASE;
     volatile uint32_t *cpu = (volatile uint32_t *) GICC_BASE;
-    TXM_A53_MMU_REGION invalid = {0U, TXM_A53_MMU_PAGE_SIZE, TXM_A53_MMU_MODULE_DATA};
     size_t count = 4U;
+#endif
+    TXM_A53_MMU_REGION invalid = {0U, TXM_A53_MMU_PAGE_SIZE, TXM_A53_MMU_MODULE_DATA};
 
     _tx_thread_system_stack_ptr = system_stack_top;
+#ifdef A53_BOARD_PI3
+    a53_pi3_uart_initialize();
+    print("ThreadX Cortex-A53: Pi 3 UART ready at EL1\n");
+#endif
     if (A53_TEST_CASE == TEST_LIFECYCLE)
     {
         excess.txm_module_instance_property_flags = TXM_MODULE_GNU_COMPILER;
@@ -314,10 +347,15 @@ VOID _tx_initialize_low_level(VOID)
     }
     __asm__ volatile ("mrs %0, cntfrq_el0" : "=r" (interval));
     interval /= 500U;
+#ifdef A53_BOARD_PI3
+    a53_pi3_timer_route();
+    print("ThreadX Cortex-A53: resident MMU on; virtual timer routed\n");
+#else
     distributor[0] = 1U;
     distributor[0x100U / 4U] = 1U << TIMER_IRQ;
     cpu[0x04U / 4U] = 0xffU;
     cpu[0] = 1U;
+#endif
     arm_tick();
 }
 
@@ -370,6 +408,8 @@ static VOID run_lifecycle(ULONG induce_fault)
     expect(txm_module_manager_unload(&module) == TX_SUCCESS, "unload module");
     expect((module.txm_module_instance_a53_root == TX_NULL) && (module.txm_module_instance_state == TXM_MODULE_UNLOADED),
            "unload released root slot");
+    print((induce_fault == 0U) ? "PASS: EL0 start, IRQ preemption, blocking SVC, stop and unload\n" :
+                               "PASS: EL0 permission fault, stop and unload\n");
 }
 
 /* Resume a higher-priority thread from a timer IRQ while preemption is disabled.  */
