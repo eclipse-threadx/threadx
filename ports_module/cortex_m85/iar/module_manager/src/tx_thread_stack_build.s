@@ -6,7 +6,8 @@
  * terms of the MIT License which is available at
  * https://opensource.org/licenses/MIT.
  *
- * AI Disclosure: This file was adapted with AI assistance (GPT-5.6 Terra).
+ * AI Disclosure: This file was adapted from MIT-licensed ThreadX sources.
+ * Portions of the adaptation were AI-generated using GPT-5.6 Terra.
  *
  * SPDX-License-Identifier: MIT
  **************************************************************************/
