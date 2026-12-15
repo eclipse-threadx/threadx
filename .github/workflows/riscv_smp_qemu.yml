@@ -1,0 +1,56 @@
+# Copyright (c) 2026 Eclipse ThreadX contributors
+# SPDX-License-Identifier: MIT
+# Portions of this file were generated with AI assistance.
+
+name: riscv_smp_qemu
+
+on:
+  push:
+    branches: [master, dev]
+    paths:
+      - ".github/workflows/riscv_smp_qemu.yml"
+      - "CMakeLists.txt"
+      - "cmake/riscv*_gnu.cmake"
+      - "cmake/riscv*-unknown-elf.cmake"
+      - "common_smp/**"
+      - "ports_smp/risc-v*/**"
+      - "scripts/install_riscv.sh"
+      - "scripts/tx_ci_common.sh"
+      - "test/smp/cmake/riscv_qemu/**"
+      - "test/tx/cmake/riscv/bsp/**"
+  pull_request:
+    branches: [master, dev]
+    paths:
+      - ".github/workflows/riscv_smp_qemu.yml"
+      - "CMakeLists.txt"
+      - "cmake/riscv*_gnu.cmake"
+      - "cmake/riscv*-unknown-elf.cmake"
+      - "common_smp/**"
+      - "ports_smp/risc-v*/**"
+      - "scripts/install_riscv.sh"
+      - "scripts/tx_ci_common.sh"
+      - "test/smp/cmake/riscv_qemu/**"
+      - "test/tx/cmake/riscv/bsp/**"
+
+permissions:
+  contents: read
+
+jobs:
+  riscv_smp_qemu:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install RISC-V toolchains and QEMU
+        run: scripts/install_riscv.sh
+      - name: Run the two-hart RV32 and RV64 smoke tests
+        run: |
+          set -eu
+          for width in 32 64; do
+            build="build/riscv${width}_smp"
+            cmake -S test/smp/cmake/riscv_qemu -B "$build" -G Ninja \
+              -DCMAKE_TOOLCHAIN_FILE="$PWD/cmake/riscv${width}_gnu.cmake" \
+              -DCMAKE_BUILD_TYPE=Release
+            cmake --build "$build"
+            ctest --test-dir "$build" --output-on-failure --no-tests=error
+          done

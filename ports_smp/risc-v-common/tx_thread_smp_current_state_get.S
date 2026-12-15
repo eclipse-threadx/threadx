@@ -14,9 +14,13 @@
     .global _tx_thread_smp_current_state_get
     .type   _tx_thread_smp_current_state_get, @function
 _tx_thread_smp_current_state_get:
-    csrr    t0, mhartid                               // Pickup current hart ID
-    la      t1, _tx_thread_system_state               // Base of per-hart system-state array
-    slli    t0, t0, 2                      // Build offset into array
-    add     t1, t1, t0                                // Select this hart's slot
-    lw    a0, 0(t1)                                 // Return current system state
+    /* A preempted thread can resume on a different hart. */
+    csrrci  t2, mstatus, 0x08
+    csrr    t0, mhartid
+    la      t1, _tx_thread_system_state
+    slli    t0, t0, 2
+    add     t1, t1, t0
+    lw      a0, 0(t1)
+    andi    t2, t2, 0x08
+    csrs    mstatus, t2
     ret
