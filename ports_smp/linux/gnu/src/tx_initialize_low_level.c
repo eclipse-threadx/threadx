@@ -57,7 +57,6 @@ extern TX_THREAD_SMP_PROTECT    _tx_thread_smp_protection;
 #define RESUME_SIG  SIGUSR2
 
 static sigset_t     _tx_linux_thread_wait_mask;
-static __thread int _tx_linux_thread_suspended;
 static sem_t        _tx_linux_thread_timer_wait;
 static sem_t        _tx_linux_thread_other_wait;
 static sem_t        _tx_linux_sleep_sema;
@@ -388,13 +387,8 @@ int saved_errno = errno;
     else
         tx_linux_sem_post(&_tx_linux_thread_other_wait);
 
-    if(!_tx_linux_thread_suspended)
-    {
-        _tx_linux_thread_suspended = 1;
-        sigsuspend(&_tx_linux_thread_wait_mask);
-        _tx_linux_thread_suspended = 0;
-    }
-
+    /* The wait mask permits RESUME_SIG but still blocks SUSPEND_SIG.  */
+    sigsuspend(&_tx_linux_thread_wait_mask);
     errno = saved_errno;
 }
 
