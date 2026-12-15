@@ -48,7 +48,6 @@
 /*                                                                        */
 /**************************************************************************/
 
-// Portions of this file were generated with AI assistance.
 #ifndef TX_PORT_H
 #define TX_PORT_H
 
