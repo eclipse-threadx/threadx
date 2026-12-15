@@ -4,9 +4,9 @@
 #
 # Toolchain file for Arm Cortex-M42 using GNU tools.
 #
-# The FPU and the MVE unit come with the core, so the hard float ABI
-# is selected here rather than left to the caller. scripts/check_clang.sh
-# builds this core the same way.
+# This configuration requires Helium with floating-point support.
+# Compile and link the application and BSP with the same CPU and ABI
+# flags as the library: -mthumb -mcpu=cortex-m52 -mfloat-abi=hard.
 
 # Name of the target
 set(CMAKE_SYSTEM_NAME Generic)
@@ -15,12 +15,8 @@ set(CMAKE_SYSTEM_PROCESSOR cortex-m42)
 set(THREADX_ARCH "cortex_m42")
 set(THREADX_TOOLCHAIN "gnu")
 
-# The Cortex-M42 and Cortex-M52 have the same Armv8.1-M architecture, only
-# differ in Memory Subsystem (Cache/TCM/Bus/Interface). They have no difference
-# in compiler flags. Since GCC does not support Cortex-M42 yet, we use the
-# -mcpu=cortex-m52 option instead.
-# The hard float ABI is not optional here: -mcpu=cortex-m52 implies Helium, and
-# the soft-float variant has no matching library.
+# The reference GCC 14 toolchain does not recognize Cortex-M42. Use the
+# compatible Armv8.1-M instruction set selected by -mcpu=cortex-m52.
 # TODO: Replace the -mcpu=cortex-m52 option with -mcpu=cortex-m42 when GCC
 # supports it.
 set(MCPU_FLAGS "-mthumb -mcpu=cortex-m52")
