@@ -450,6 +450,19 @@ UINT                    status;
         module_instance -> txm_module_instance_stop_thread_entry =  TX_NULL;
     }
 
+#ifdef TXM_MODULE_MANAGER_MODULE_SETUP_CHECK
+    /* A port that builds a translation root must finish before publishing the module.  */
+    status = TXM_MODULE_MANAGER_MODULE_SETUP_CHECK(module_instance);
+    if (status != TX_SUCCESS)
+    {
+        module_instance -> txm_module_instance_id = 0;
+        TX_RESTORE
+        _tx_byte_release(module_instance -> txm_module_instance_data_allocation_ptr);
+        _tx_mutex_put(&_txm_module_manager_mutex);
+        return(status);
+    }
+#endif
+
     /* Load the module control block with port-specific information. */
     TXM_MODULE_MANAGER_MODULE_SETUP(module_instance);
 
