@@ -2,6 +2,7 @@ cmake_minimum_required(VERSION 3.13 FATAL_ERROR)
 cmake_policy(SET CMP0057 NEW)
 
 project(module_manager_test LANGUAGES C)
+enable_testing()
 
 set(REPO_ROOT ${CMAKE_CURRENT_LIST_DIR}/../../../..)
 set(SOURCE_DIR ${REPO_ROOT}/test/tx/module_manager)
@@ -395,6 +396,39 @@ target_compile_options(
 add_test(${CMAKE_BUILD_TYPE}::threadx_module_manager_load_bounds_test
          threadx_module_manager_load_bounds_test)
 
+add_executable(
+  threadx_module_manager_thread_stack_checking_test
+  ${SOURCE_DIR}/threadx_module_manager_thread_stack_checking_test.c
+  ${module_manager_dir}/src/txm_module_manager_thread_create.c
+  ${module_manager_dir}/src/txm_module_manager_object_allocate.c
+  ${module_manager_dir}/src/txm_module_manager_object_deallocate.c
+  ${module_manager_dir}/src/txm_module_manager_util.c
+  ${REPO_ROOT}/common/src/tx_thread_stack_analyze.c
+  ${REPO_ROOT}/common/src/tx_trace_initialize.c
+  ${REPO_ROOT}/common/src/tx_trace_object_register.c)
+
+target_include_directories(
+  threadx_module_manager_thread_stack_checking_test
+  PRIVATE ${SOURCE_DIR}
+          ${REPO_ROOT}/common/inc
+          ${REPO_ROOT}/common_modules/inc
+          ${module_manager_dir}/inc
+          ${cortex_a7_module_dir}/inc)
+
+target_compile_definitions(
+  threadx_module_manager_thread_stack_checking_test
+  PRIVATE TXM_MODULE_MANAGER
+          TX_ENABLE_STACK_CHECKING)
+
+target_compile_options(
+  threadx_module_manager_thread_stack_checking_test
+  PRIVATE -Wall
+          -Wextra
+          -include ${SOURCE_DIR}/threadx_module_manager_host_test_port.h)
+
+add_test(${CMAKE_BUILD_TYPE}::threadx_module_manager_thread_stack_checking_test
+         threadx_module_manager_thread_stack_checking_test)
+
 # This test runs thread create and thread reset against the Cortex-A7 module port,
 # once as shipped and once with the port's MMU support compiled out, which a second
 # force-included header models. Neither calls a dispatcher.
@@ -501,6 +535,21 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_C_COMPILER_ID STREQUAL "GNU")
   endif()
   add_test(${CMAKE_BUILD_TYPE}::threadx_module_manager_secure_stack_guard_test
            threadx_module_manager_secure_stack_guard_test)
+endif()
+
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_C_COMPILER_ID STREQUAL "GNU")
+  set(a53_mmu_dir ${REPO_ROOT}/ports_module/cortex_a53/gnu/mmu)
+  set(a53_mmu_source ${a53_mmu_dir}/txm_a53_mmu.c)
+  set(a53_mmu_test threadx_module_manager_a53_mmu_test)
+  add_executable(${a53_mmu_test} ${SOURCE_DIR}/${a53_mmu_test}.c ${a53_mmu_source})
+  target_include_directories(${a53_mmu_test} PRIVATE ${a53_mmu_dir})
+  target_compile_options(${a53_mmu_test} PRIVATE -Wall -Wextra -UNDEBUG)
+  if(TX_COVERAGE OR CMAKE_BUILD_TYPE MATCHES ".*_coverage")
+    set_source_files_properties(${a53_mmu_source} PROPERTIES
+                                COMPILE_OPTIONS "-fprofile-arcs;-ftest-coverage")
+    target_link_options(${a53_mmu_test} PRIVATE -fprofile-arcs -ftest-coverage)
+  endif()
+  add_test(${CMAKE_BUILD_TYPE}::${a53_mmu_test} ${a53_mmu_test})
 endif()
 
 # Use native LP64 targets to exercise ELF32 conversion with a 64-bit long.

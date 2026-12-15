@@ -8,6 +8,7 @@
  *
  * SPDX-License-Identifier: MIT
  **************************************************************************/
+// Portions of this file were generated with AI assistance.
 
 
 /**************************************************************************/
@@ -224,7 +225,7 @@ VOID                                            _tx_thread_interrupt_restore(UIN
 #else
 
 #define TX_INTERRUPT_SAVE_AREA                  UINT interrupt_save;
-#define TX_DISABLE                              {interrupt_save = ((UINT)__builtin_rx_mvfc(0u) && 0x8u); __builtin_rx_clrpsw(8u);};
+#define TX_DISABLE                              {interrupt_save = ((UINT)((__builtin_rx_mvfc(0u) & 0x00010000u) != 0u)); __builtin_rx_clrpsw(8u);};
 #define TX_RESTORE                              {if(interrupt_save != 0u) {__builtin_rx_setpsw(8u);}};
 
 #define _tx_thread_system_return                _tx_thread_system_return_inline

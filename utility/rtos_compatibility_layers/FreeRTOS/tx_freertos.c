@@ -731,13 +731,17 @@ eTaskState eTaskGetState(TaskHandle_t xTask)
 
 void vTaskDelayUntil(TickType_t * const pxPreviousWakeTime, const TickType_t xTimeIncrement)
 {
-    TickType_t tick_cur;
+    TickType_t elapsed;
 
-    tick_cur = (uint16_t)tx_time_get();
+    /* Keep the subtraction modulo the configured tick width, even when
+       16-bit ticks are promoted to int.  */
+    elapsed = (TickType_t)(xTaskGetTickCount() - *pxPreviousWakeTime);
+    *pxPreviousWakeTime = (TickType_t)(*pxPreviousWakeTime + xTimeIncrement);
 
-    tx_thread_sleep(xTimeIncrement - (tick_cur - *pxPreviousWakeTime));
-
-    *pxPreviousWakeTime = *pxPreviousWakeTime + xTimeIncrement;
+    if (elapsed < xTimeIncrement)
+    {
+        tx_thread_sleep(xTimeIncrement - elapsed);
+    }
 }
 
 
