@@ -1,10 +1,11 @@
 # ThreadX regression test on the TriCore TC1.6.2 port
 
 This directory builds the ThreadX regression suite in `test/tx/regression` for
-the AURIX TC375 Lite Kit. All tests of the suite run in one image:
+the AURIX TC375 Lite Kit. 97 of the 100 tests of the suite run in one image:
 `testcontrol.c` is built without `CTEST`, so its control thread runs every test
-in `test_control_tests[]` one after the other. The tests of the port run in
-images of their own (see [Port tests](#port-tests)). The test output goes to
+in `test_control_tests[]` one after the other. The other three tests of the
+suite (see [Separate tests](#separate-tests)) and the tests of the port (see
+[Port tests](#port-tests)) run in images of their own. The test output goes to
 the UART of the Lite Kit.
 
 ## Requirements
@@ -74,6 +75,29 @@ times; `threadx_tricore_execution_profile_test.c` does (see
 The port does not support `TX_LOW_POWER` (section 9 of the port's
 `readme_threadx.txt`), so no configuration sets it.
 
+## Separate tests
+
+Three tests of the suite are not in `test_control_tests[]`. Each one builds
+into an image of its own in the same directory, with a `.elf`, a `.map` and a
+`.hex` file:
+
+| Image | Test | Build |
+|-------|------|-------|
+| `thread_misaligned_stack` | `threadx_thread_misaligned_stack_test.c` | `testcontrol.c` with `CTEST`, as for the port tests |
+| `trace_entry_update` | `threadx_trace_entry_update_test.c` | `testcontrol.c` with `CTEST`, as for the port tests |
+| `initialize_kernel_setup` | `threadx_initialize_kernel_setup_test.c` | Without `testcontrol.c`, whose variables the test defines itself; `main` is renamed to `tx_regression_main` and `exit` to `external_exit` |
+
+`trace_entry_update` reaches the trace code that it tests only in
+`trace_build` and `misra_trace_build`.
+
+`thread_misaligned_stack` and `trace_entry_update` end with the same lines as
+a port test image. `initialize_kernel_setup` prints no summary:
+
+```
+Running Initialize Kernel Setup Test................................ SUCCESS!
+**** REGRESSION EXIT CODE 0 ****
+```
+
 ## Port tests
 
 Each test of the port, `regression/threadx_tricore_<name>_test.c`, builds into
@@ -128,8 +152,6 @@ The build further changes the regression suite:
   0x1C000 bytes, and `TEST_MEMORY_PLACEMENT` places both arrays in DSPR1
   (`.bss_cpu1`). The default of 0x60000 bytes each does not fit the RAM of
   the TC375. The largest test uses about 94 KiB.
-- `threadx_initialize_kernel_setup_test.c` is not built. It has its own `main`
-  and is not part of `test_control_tests[]`.
 
 The CSA area of CPU0 (`LCF_CSA0_SIZE`, 16 KiB, in `Lcf_Gnuc_Tricore_Tc.lsl`)
 holds the CSA chains of the 25 threads of the multi-level preemption
@@ -165,7 +187,7 @@ system. `bsp/tx_gcov.c` replaces `__gcov_init`, `__gcov_merge_add` and
 `__gcov_exit`; it only records the `gcov_info` records in `tx_gcov_info`, and
 the counters stay in DSPR0. A run is evaluated with a debugger:
 
-1. Run `regression.elf`, and each port test image, to a breakpoint on
+1. Run `regression.elf`, and each of the other images, to a breakpoint on
    `external_exit`.
    `test_control_failed_tests` and `test_control_system_errors` shall be 0.
 2. Save DSPR0, for example with TRACE32:
