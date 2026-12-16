@@ -187,18 +187,9 @@ The tests do not execute the following code of the port:
     TX_PORT_TRICORE_SYSCALL_ID_SCHEDULE returns to the first thread, never
     to _tx_thread_schedule. The loop only stops the CPU if it returns.
 
-  - The weak default of tx_port_tricore_syscall_hook. ThreadX issues only
-    the system call TX_PORT_TRICORE_SYSCALL_ID_SCHEDULE; another number is
-    an application error unless the application provides the hook
-    (section 5). The weak default stops the CPU and does not return. The
-    port test threadx_tricore_syscall_hook_test.c provides the hook and
-    executes the default case of _tx_thread_syscall_handler.
-
-  - The branch of _tx_thread_stack_build for a free context list without
-    two CSAs, and its loop. The branch is reached only if the CSA area is
-    too small (section 6). The two SVLCX instructions then raise FCU or FCD,
-    whose trap handler stops the CPU. The loop is reached only if an FCD
-    handler returns.
+  - The body of the weak default of tx_port_tricore_syscall_hook, which stops
+    the CPU. The port test threadx_tricore_syscall_hook_test.c reaches the
+    hook, but replaces the weak default with its own function.
 
   - _tx_thread_context_save and _tx_thread_context_restore. Both functions
     are empty and exist for interrupt handlers written for other ports

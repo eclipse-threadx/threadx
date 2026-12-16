@@ -89,6 +89,7 @@ example, not the copy in `bsp/`.
 | `threadx_tricore_syscall_hook_test.c` | `tx_port_tricore_syscall_hook` runs at a CCPN of at least `TX_PORT_TRICORE_DISPATCH_PRIORITY` and never lowers the CCPN of the calling thread; a hook that enables interrupts and makes a thread ready is not switched out before it returns |
 | `threadx_tricore_timer_compare_test.c` | The ThreadX timer keeps running when the timer interrupt is so late that STM0 has passed the next compare or is about to reach it |
 | `threadx_tricore_execution_profile_test.c` | The times of the execution profile kit are correct when interrupts nest, in a thread and in the idle loop; built only in `execution_profile_build` |
+| `threadx_tricore_csa_depletion_test.c` | The setup of a thread succeeds with two CSAs left before `LCX`; with fewer, it raises the context list depletion trap (FCD), and the CPU stays in the loop of `_tx_thread_stack_build` if the trap handler returns |
 
 A port test image prints its result and ends with:
 
