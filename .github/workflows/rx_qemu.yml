@@ -15,9 +15,10 @@ name: rx_qemu
 #
 # The rx-elf toolchain is Renesas' GNURX, built from its published sources by
 # scripts/install_rx.sh, because its binaries cannot be fetched anonymously.
-# That build takes tens of minutes, so its result is cached under a key that
-# hashes the script, which pins every source version and digest; a cache hit
-# leaves the script to install QEMU only. QEMU is Ubuntu's 8.2. The suite works
+# That build takes about six and a half minutes on a GitHub runner, so its
+# result is cached under a key that hashes the script, which pins every
+# source version and digest; a cache hit leaves the script to install QEMU
+# only. QEMU is Ubuntu's 8.2. The suite works
 # around that version's string instruction bug; see cmake/rxv1_gnu.cmake.
 #
 # Not run through regression_template.yml, which has no step to cache a tool
@@ -75,8 +76,12 @@ jobs:
     - name: Check out the repository
       uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-    - name: Cache the rx-elf toolchain
-      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+    # Restore and save are separate steps because actions/cache saves only
+    # when the whole job succeeds: a failing test run would otherwise rebuild
+    # the toolchain on every run. It is saved as soon as it is built.
+    - name: Restore the rx-elf toolchain
+      id: toolchain-cache
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: rx-elf
         key: rx-elf-${{ runner.os }}-${{ hashFiles('scripts/install_rx.sh') }}
@@ -84,6 +89,13 @@ jobs:
     - name: Install QEMU and the rx-elf toolchain
       timeout-minutes: 45
       run: ./scripts/install_rx.sh
+
+    - name: Save the rx-elf toolchain
+      if: steps.toolchain-cache.outputs.cache-hit != 'true'
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: rx-elf
+        key: rx-elf-${{ runner.os }}-${{ hashFiles('scripts/install_rx.sh') }}
 
     - name: Build
       timeout-minutes: 15
