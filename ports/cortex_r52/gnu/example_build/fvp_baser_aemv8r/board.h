@@ -93,6 +93,11 @@ extern volatile unsigned long   board_nest_provoke;
 void board_fiq_handler(void);
 void board_fiq_service(unsigned long intid);
 
+#ifdef TX_R52_FIQ_PREEMPT_TEST
+/* Release the FIQ preemption test's higher-priority thread.  */
+void board_fiq_preempt_test_release(void);
+#endif
+
 extern volatile unsigned long   board_fiq_count;
 extern volatile unsigned long   board_fiq_high_count;
 extern volatile unsigned long   board_fiq_nested_count;

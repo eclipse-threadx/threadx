@@ -246,6 +246,10 @@ void board_fiq_service(unsigned long intid)
     {
         board_fiq_count++;
 
+#ifdef TX_R52_FIQ_PREEMPT_TEST
+        board_fiq_preempt_test_release();
+#endif
+
         /* Provoke the nested FIQ from inside this handler.  Only reachable
            because _tx_thread_fiq_nesting_start has re-enabled FIQ; the bounded
            spin lets the GIC deliver the higher-priority Group 0 SGI before this
