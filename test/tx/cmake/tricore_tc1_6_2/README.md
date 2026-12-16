@@ -1,9 +1,11 @@
 # ThreadX regression test on the TriCore TC1.6.2 port
 
 This directory builds the ThreadX regression suite in `test/tx/regression` for
-the AURIX TC375 Lite Kit. All tests run in one image: `testcontrol.c` is built
-without `CTEST`, so its control thread runs every test in `test_control_tests[]`
-one after the other. The test output goes to the UART of the Lite Kit.
+the AURIX TC375 Lite Kit. All tests of the suite run in one image:
+`testcontrol.c` is built without `CTEST`, so its control thread runs every test
+in `test_control_tests[]` one after the other. The tests of the port run in
+images of their own (see [Port tests](#port-tests)). The test output goes to
+the UART of the Lite Kit.
 
 ## Requirements
 
@@ -72,6 +74,29 @@ the measured times.
 The port does not support `TX_LOW_POWER` (section 9 of the port's
 `readme_threadx.txt`), so no configuration sets it.
 
+## Port tests
+
+Each test of the port, `regression/threadx_tricore_<name>_test.c`, builds into
+an image of its own in the same directory: `tricore_<name>.elf`,
+`tricore_<name>.map` and `tricore_<name>.hex`. `testcontrol.c` is built with
+`CTEST` for these images and runs only the entry `test_application_define`
+of the test. A port test may replace a weak function of the port, which the
+regression image keeps. The images link `tx_initialize_low_level.c` of the
+example, not the copy in `bsp/`.
+
+| Test | Checks |
+|------|--------|
+| `threadx_tricore_syscall_hook_test.c` | `tx_port_tricore_syscall_hook` runs at a CCPN of at least `TX_PORT_TRICORE_DISPATCH_PRIORITY` and never lowers the CCPN of the calling thread; a hook that enables interrupts and makes a thread ready is not switched out before it returns |
+| `threadx_tricore_timer_compare_test.c` | The ThreadX timer keeps running when the timer interrupt is so late that STM0 has passed the next compare or is about to reach it |
+
+A port test image prints its result and ends with:
+
+```
+**** Testing Complete ****
+**** Test Summary:  Tests Passed:  1   Tests Failed:  0    System Errors:   0
+**** REGRESSION EXIT CODE 0 ****
+```
+
 ## Board support
 
 The test runs on the example of the port in
@@ -138,12 +163,14 @@ system. `bsp/tx_gcov.c` replaces `__gcov_init`, `__gcov_merge_add` and
 `__gcov_exit`; it only records the `gcov_info` records in `tx_gcov_info`, and
 the counters stay in DSPR0. A run is evaluated with a debugger:
 
-1. Run `regression.elf` to a breakpoint on `external_exit`.
+1. Run `regression.elf`, and each port test image, to a breakpoint on
+   `external_exit`.
    `test_control_failed_tests` and `test_control_system_errors` shall be 0.
 2. Save DSPR0, for example with TRACE32:
    `Data.SAVE.Binary dspr0.bin D:0x70000000++0x3BFFF`.
 3. Write the `.gcda` files from the dump and the ELF file with a host tool
    that reads the `tx_gcov_count` records of `tx_gcov_info` (GCC 11 layout).
+   The counters of several images are summed.
 4. Report with gcovr and `--gcov-executable tricore-elf-gcov`; the host gcov
    cannot read the notes of GCC 11.3:
 

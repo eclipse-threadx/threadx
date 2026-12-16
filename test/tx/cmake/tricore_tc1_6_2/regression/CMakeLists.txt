@@ -45,27 +45,46 @@ if(TX_TRICORE_COVERAGE AND utility_sources)
     set_source_files_properties(${utility_sources} PROPERTIES COMPILE_OPTIONS --coverage)
 endif()
 
-add_executable(regression
-    ${TESTCONTROL_SOURCE}
-    ${regression_test_cases}
-    ${WEAK_DEFAULTS_SOURCE}
-    ${utility_sources})
-target_include_directories(regression PRIVATE ${SOURCE_DIR})
-# The BSP overrides write() of libos, so the whole BSP library is linked.
-target_link_libraries(regression PRIVATE
-    -Wl,--whole-archive aurix_lite_kit_v2_bsp -Wl,--no-whole-archive
-    azrtos::threadx)
-target_link_options(regression PRIVATE
-    "SHELL:-T ${EXAMPLE_DIR}/Lcf_Gnuc_Tricore_Tc.lsl"
-    -Wl,-Map=${CMAKE_CURRENT_BINARY_DIR}/regression.map)
-set_target_properties(regression PROPERTIES SUFFIX ".elf"
-    LINK_DEPENDS ${EXAMPLE_DIR}/Lcf_Gnuc_Tricore_Tc.lsl)
-if(TX_TRICORE_COVERAGE)
-    target_link_options(regression PRIVATE --coverage)
-endif()
+# Links an image of the given BSP library, the ThreadX library and the given
+# sources, and writes <name>.elf, <name>.hex and <name>.map.
+function(tricore_test_image name bsp)
+    add_executable(${name}
+        ${TESTCONTROL_SOURCE}
+        ${ARGN}
+        ${WEAK_DEFAULTS_SOURCE}
+        ${utility_sources})
+    target_include_directories(${name} PRIVATE ${SOURCE_DIR})
+    # The BSP overrides write() of libos, so the whole BSP library is linked.
+    target_link_libraries(${name} PRIVATE
+        -Wl,--whole-archive ${bsp} -Wl,--no-whole-archive
+        azrtos::threadx)
+    target_link_options(${name} PRIVATE
+        "SHELL:-T ${EXAMPLE_DIR}/Lcf_Gnuc_Tricore_Tc.lsl"
+        -Wl,-Map=${CMAKE_CURRENT_BINARY_DIR}/${name}.map)
+    set_target_properties(${name} PROPERTIES SUFFIX ".elf"
+        LINK_DEPENDS ${EXAMPLE_DIR}/Lcf_Gnuc_Tricore_Tc.lsl)
+    if(TX_TRICORE_COVERAGE)
+        target_link_options(${name} PRIVATE --coverage)
+    endif()
 
-add_custom_command(TARGET regression POST_BUILD
-    COMMAND ${OBJCOPY} -O ihex
-            $<TARGET_FILE:regression> ${CMAKE_CURRENT_BINARY_DIR}/regression.hex
-    COMMAND ${SIZE} $<TARGET_FILE:regression>
-    VERBATIM)
+    add_custom_command(TARGET ${name} POST_BUILD
+        COMMAND ${OBJCOPY} -O ihex
+                $<TARGET_FILE:${name}> ${CMAKE_CURRENT_BINARY_DIR}/${name}.hex
+        COMMAND ${SIZE} $<TARGET_FILE:${name}>
+        VERBATIM)
+endfunction()
+
+tricore_test_image(regression aurix_lite_kit_v2_bsp ${regression_test_cases})
+
+# Each test of the port, threadx_tricore_<name>_test.c, is an image of its
+# own, tricore_<name>.elf. With CTEST, testcontrol.c runs only the test
+# entry test_application_define. A port test may replace weak functions of
+# the port, which the regression image shall keep. The images link the
+# low-level initialisation of the example.
+file(GLOB port_test_cases ${CMAKE_CURRENT_LIST_DIR}/threadx_tricore_*_test.c)
+foreach(port_test_case ${port_test_cases})
+    get_filename_component(port_test_name ${port_test_case} NAME_WE)
+    string(REGEX REPLACE "^threadx_(.*)_test$" "\\1" port_test_name ${port_test_name})
+    tricore_test_image(${port_test_name} aurix_lite_kit_v2_example_bsp ${port_test_case})
+    target_compile_definitions(${port_test_name} PRIVATE CTEST)
+endforeach()

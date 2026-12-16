@@ -16,8 +16,10 @@ cmake_policy(SET CMP0054 NEW)
 cmake_policy(SET CMP0057 NEW)
 
 # ThreadX regression test for the TriCore TC1.6.2 port on the TC375 Lite Kit.
-# All tests run in one image, regression.elf, which a debugger programs into
-# the board. The test output goes to the UART of the board. See README.md.
+# The tests of the suite run in one image, regression.elf, and each test of
+# the port in an image of its own, tricore_<name>.elf. A debugger programs
+# the image into the board. The test output goes to the UART of the board.
+# See README.md.
 
 project(threadx_tricore_tc1_6_2_test LANGUAGES C)
 
