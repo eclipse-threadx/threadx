@@ -63,14 +63,11 @@
 VOID posix_memory_release(VOID * memory_ptr)
 {
 
-    /* Check if memory_ptr is part of the POSIX byte pool,
-     * if not just return  */
-    if (((CHAR *)memory_ptr >=
-                (CHAR *)&posix_heap_byte_pool.tx_byte_pool_start)  ||
-        ((CHAR *)memory_ptr <=
-                (CHAR *)posix_heap_byte_pool.tx_byte_pool_start
-                      + posix_heap_byte_pool.tx_byte_pool_size)) {
-      tx_byte_release(memory_ptr);
+    if (((ALIGN_TYPE) memory_ptr >= (ALIGN_TYPE) posix_heap_byte_pool.tx_byte_pool_start) &&
+        (((ALIGN_TYPE) memory_ptr - (ALIGN_TYPE) posix_heap_byte_pool.tx_byte_pool_start) <
+         (ALIGN_TYPE) posix_heap_byte_pool.tx_byte_pool_size))
+    {
+        tx_byte_release(memory_ptr);
     }
 
     /* Return to caller.  */

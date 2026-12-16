@@ -23,10 +23,16 @@
 /* The layer ships no semaphore.h; sem_t and the sem_* calls arrive through
    pthread.h, which pulls in tx_posix.h.  */
 #include "pthread.h"
+#include "px_int.h"
 
 #define TEST_STACK_BYTES    4096
 
-static ULONG            posix_region[192 * 1024 / sizeof(ULONG)];
+static struct
+{
+    ULONG application_region[8192 / sizeof(ULONG)];
+    ULONG posix_region[192 * 1024 / sizeof(ULONG)];
+} regions;
+static ULONG            static_stack[TEST_STACK_BYTES / sizeof(ULONG)];
 
 static pthread_t        worker;
 static pthread_attr_t   worker_attr;
@@ -40,11 +46,14 @@ static volatile INT     shared_counter;
 static pthread_t        worker_self_id;
 
 static INT              worker_result = 77;
+static TX_BYTE_POOL     application_pool;
+static VOID            *observed_stack;
 
 extern void             test_control_return(UINT status);
 
 static VOID            *worker_entry(VOID *input);
 static VOID            *driver_entry(VOID *input);
+static VOID            *ownership_worker(VOID *input);
 
 
 /* Define what the initial system looks like.  */
@@ -61,7 +70,7 @@ VOID               *storage_ptr;
 
     (void) first_unused_memory;
 
-    storage_ptr = posix_initialize(posix_region);
+    storage_ptr = posix_initialize(regions.posix_region);
 
     if (pthread_mutex_init(&guard, NULL) != OK)
     {
@@ -135,7 +144,13 @@ INT     i;
 static VOID *driver_entry(VOID *input)
 {
 
-VOID   *exit_value;
+VOID               *exit_value;
+VOID               *app_stack;
+VOID               *heap_stack;
+ULONG               available;
+struct sched_param  param;
+pthread_t           child;
+pthread_attr_t      attr = {0};
 
     (void) input;
 
@@ -185,8 +200,102 @@ VOID   *exit_value;
         test_control_return(1);
     }
 
+    if (tx_byte_pool_create(&application_pool, "application", regions.application_region,
+                            sizeof(regions.application_region)) != TX_SUCCESS ||
+        tx_byte_allocate(&application_pool, &app_stack, TEST_STACK_BYTES, TX_NO_WAIT) != TX_SUCCESS)
+    {
+        printf("ERROR #11\n");
+        test_control_return(1);
+    }
+
+    available = application_pool.tx_byte_pool_available;
+    posix_memory_release(app_stack);
+    if (application_pool.tx_byte_pool_available != available)
+    {
+        printf("ERROR #12\n");
+        test_control_return(1);
+    }
+
+    pthread_attr_init(&attr);
+    param.sched_priority = 5;
+    pthread_attr_setschedparam(&attr, &param);
+    pthread_attr_setstacksize(&attr, TEST_STACK_BYTES);
+    pthread_attr_setstackaddr(&attr, app_stack);
+    if (pthread_create(&child, &attr, ownership_worker, NULL) != OK ||
+        pthread_join(child, NULL) != OK ||
+        application_pool.tx_byte_pool_available != available)
+    {
+        printf("ERROR #13\n");
+        test_control_return(1);
+    }
+    if (tx_byte_release(app_stack) != TX_SUCCESS)
+    {
+        printf("ERROR #14\n");
+        test_control_return(1);
+    }
+
+    if (posix_memory_allocate(TEST_STACK_BYTES, &heap_stack) != OK)
+    {
+        printf("ERROR #15\n");
+        test_control_return(1);
+    }
+    available = posix_heap_byte_pool.tx_byte_pool_available;
+    pthread_attr_setstackaddr(&attr, heap_stack);
+    if (pthread_create(&child, &attr, ownership_worker, NULL) != OK ||
+        pthread_join(child, NULL) != OK ||
+        posix_heap_byte_pool.tx_byte_pool_available != available)
+    {
+        printf("ERROR #16\n");
+        test_control_return(1);
+    }
+    posix_memory_release(heap_stack);
+    if (posix_heap_byte_pool.tx_byte_pool_available <= available)
+    {
+        printf("ERROR #17\n");
+        test_control_return(1);
+    }
+
+    pthread_attr_setstackaddr(&attr, NULL);
+    available = posix_heap_byte_pool.tx_byte_pool_available;
+    if (pthread_create(&child, &attr, ownership_worker, NULL) != OK ||
+        pthread_join(child, NULL) != OK ||
+        posix_heap_byte_pool.tx_byte_pool_available != available)
+    {
+        printf("ERROR #18\n");
+        test_control_return(1);
+    }
+
+    available = application_pool.tx_byte_pool_available;
+    pthread_attr_setstackaddr(&attr, static_stack);
+    if (pthread_create(&child, &attr, ownership_worker, NULL) != OK ||
+        pthread_join(child, NULL) != OK ||
+        application_pool.tx_byte_pool_available != available)
+    {
+        printf("ERROR #19\n");
+        test_control_return(1);
+    }
+
+    observed_stack = NULL;
+    pthread_attr_setinheritsched(&attr, PTHREAD_INHERIT_SCHED);
+    if (pthread_create(&child, &attr, ownership_worker, NULL) != OK ||
+        pthread_join(child, NULL) != OK ||
+        observed_stack != static_stack ||
+        application_pool.tx_byte_pool_available != available)
+    {
+        printf("ERROR #20\n");
+        test_control_return(1);
+    }
+
     printf("SUCCESS!\n");
     test_control_return(0);
 
+    return (NULL);
+}
+
+
+static VOID *ownership_worker(VOID *input)
+{
+    (void) input;
+    observed_stack = tx_thread_identify()->tx_thread_stack_start;
     return (NULL);
 }
