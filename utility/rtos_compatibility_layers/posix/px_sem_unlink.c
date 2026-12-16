@@ -8,6 +8,7 @@
  *
  * SPDX-License-Identifier: MIT
  **************************************************************************/
+// Portions of this file were generated with AI assistance.
 
 
 /**************************************************************************/
@@ -23,6 +24,7 @@
 /* Include necessary system files.  */
 
 #include "tx_api.h"    /* Threadx API */
+#include "tx_thread.h"
 #include "pthread.h"  /* Posix API */
 #include "px_int.h"    /* Posix helper functions */
 
@@ -55,52 +57,51 @@
 /*                                                                        */
 /*    posix_find_sem         checks the name of semaphore with the names  */
 /*                            of the already created semaphore.           */
-/*    posix_sem_reset        Resets the semaphore structure               */
+/*    posix_sem_delete       Deletes a named semaphore                     */
 /*                                                                        */
 /*  CALLED BY                                                             */
 /*                                                                        */
 /*    Application Code                                                    */
 /*                                                                        */
 /**************************************************************************/
-INT sem_unlink(const CHAR * name)
+INT sem_unlink(const CHAR *name)
 {
 
+TX_INTERRUPT_SAVE_AREA
 
-struct POSIX_SEMAPHORE_STRUCT          * sem;
-ULONG                                    len;
+sem_t  *sem;
+UINT    error = 0U;
 
-
-    /* Checking for the invalid length.  */
-    len = strlen(name);
-
-    if(len > SEM_NAME_MAX)
+    if (strlen(name) > SEM_NAME_MAX)
     {
-        /* Return appropriate error.  */
-        posix_errno=ENAMETOOLONG;
+        posix_errno = ENAMETOOLONG;
         posix_set_pthread_errno(ENAMETOOLONG);
-        /* Return error.  */
         return(ERROR);
     }
 
-    if(!(sem=posix_find_sem(name)))
+    /* Remove the name while retaining the object for any open references.  */
+    TX_DISABLE
+    sem = posix_find_sem(name);
+    if (sem == TX_NULL)
     {
-        /* Set error in global variable.  */
-        posix_errno = ENOENT;
-	    posix_set_pthread_errno(ENOENT);
+        error = ENOENT;
+    }
+    else if (sem->count == 0UL)
+    {
+        error = posix_sem_delete(sem);
+    }
+    else
+    {
+        sem->unlink_flag = TX_TRUE;
+    }
+    TX_RESTORE
+    _tx_thread_system_preempt_check();
 
-        /* Return Error.  */
+    if (error != 0U)
+    {
+        posix_errno = error;
+        posix_set_pthread_errno(error);
         return(ERROR);
     }
-    if(sem)
-
-        sem->unlink_flag =TX_TRUE;
-
-    /* Check for the count.  */
-    if(sem->count == 0)
-    {
-        posix_sem_reset(sem );
-        sem = NULL;
-    }
-
     return(OK);
 }
