@@ -82,6 +82,9 @@ tricore_test_image(regression aurix_lite_kit_v2_bsp ${regression_test_cases})
 # the port, which the regression image shall keep. The images link the
 # low-level initialisation of the example.
 file(GLOB port_test_cases ${CMAKE_CURRENT_LIST_DIR}/threadx_tricore_*_test.c)
+if(NOT "-DTX_EXECUTION_PROFILE_ENABLE" IN_LIST ${CMAKE_BUILD_TYPE})
+    list(FILTER port_test_cases EXCLUDE REGEX "threadx_tricore_execution_profile_test")
+endif()
 foreach(port_test_case ${port_test_cases})
     get_filename_component(port_test_name ${port_test_case} NAME_WE)
     string(REGEX REPLACE "^threadx_(.*)_test$" "\\1" port_test_name ${port_test_name})

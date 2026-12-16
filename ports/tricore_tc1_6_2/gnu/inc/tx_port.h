@@ -424,6 +424,12 @@ ULONG   _tx_misra_time_stamp_get(VOID);
 #define TX_EXECUTION_TIME_SOURCE                (EXECUTION_TIME_SOURCE_TYPE) TX_PORT_TRICORE_STM0_TIM0
 #endif
 
+/* The port detects an interrupt with the hardware flag PSW.IS. The flag has
+   no nesting depth, so the execution profile kit counts it.  */
+#ifndef TX_EXECUTION_PROFILE_ISR_NEST_COUNT
+#define TX_EXECUTION_PROFILE_ISR_NEST_COUNT
+#endif
+
 #ifndef TX_TRACE_TIME_MASK
 #define TX_TRACE_TIME_MASK                      0xFFFFFFFFUL
 #endif

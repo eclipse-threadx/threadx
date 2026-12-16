@@ -151,7 +151,11 @@ STM0 (TX_TRACE_TIME_SOURCE in tx_port.h).
 
 9.  Execution Profile and Low Power
 
-For TX_EXECUTION_PROFILE_ENABLE the port implements only the callouts.
+With TX_EXECUTION_PROFILE_ENABLE, an application ISR that shall be measured
+calls _tx_execution_isr_enter first and _tx_execution_isr_exit last, both
+with interrupts disabled. The time of a nested ISR counts for the outermost
+one. Without these calls, the time of an ISR counts for the interrupted
+thread or as idle time.
 
 Limitation: the port does not support TX_LOW_POWER. The idle loop of the
 scheduler calls neither tx_low_power_enter nor tx_low_power_exit and keeps

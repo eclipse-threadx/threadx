@@ -64,12 +64,12 @@ one builds into `build/<configuration>/regression/`:
 flags of the build types Release (`-O2`) and MinSizeRel (`-Os`) of
 `cmake/tricore_tc1_6_2.cmake`; all other configurations compile with `-O0`.
 
-For `TX_EXECUTION_PROFILE_ENABLE`, the port implements only the callouts,
-and the regression test does not test their function. In
-`execution_profile_build`, the scheduler calls `_tx_execution_thread_enter()`
-and `_tx_execution_thread_exit()`, and the timer interrupt calls
-`_tx_execution_isr_enter()` and `_tx_execution_isr_exit()`. No test reads
-the measured times.
+In `execution_profile_build`, the scheduler calls
+`_tx_execution_thread_enter()` and `_tx_execution_thread_exit()`, and the
+timer interrupt calls `_tx_execution_isr_enter()` and
+`_tx_execution_isr_exit()`. The regression suite does not read the measured
+times; `threadx_tricore_execution_profile_test.c` does (see
+[Port tests](#port-tests)).
 
 The port does not support `TX_LOW_POWER` (section 9 of the port's
 `readme_threadx.txt`), so no configuration sets it.
@@ -88,6 +88,7 @@ example, not the copy in `bsp/`.
 |------|--------|
 | `threadx_tricore_syscall_hook_test.c` | `tx_port_tricore_syscall_hook` runs at a CCPN of at least `TX_PORT_TRICORE_DISPATCH_PRIORITY` and never lowers the CCPN of the calling thread; a hook that enables interrupts and makes a thread ready is not switched out before it returns |
 | `threadx_tricore_timer_compare_test.c` | The ThreadX timer keeps running when the timer interrupt is so late that STM0 has passed the next compare or is about to reach it |
+| `threadx_tricore_execution_profile_test.c` | The times of the execution profile kit are correct when interrupts nest, in a thread and in the idle loop; built only in `execution_profile_build` |
 
 A port test image prints its result and ends with:
 
