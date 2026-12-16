@@ -55,6 +55,53 @@ static VOID            *worker_entry(VOID *input);
 static VOID            *driver_entry(VOID *input);
 static VOID            *ownership_worker(VOID *input);
 
+#ifdef CTEST
+static UINT observe_byte_release;
+static UINT observed_byte_releases;
+
+UINT __real__tx_byte_release(VOID *memory_ptr);
+UINT __wrap__tx_byte_release(VOID *memory_ptr);
+
+/* Observe the boundary checks without handing test addresses to the allocator.  */
+UINT __wrap__tx_byte_release(VOID *memory_ptr)
+{
+    if (observe_byte_release != TX_FALSE)
+    {
+        observed_byte_releases++;
+        return(TX_SUCCESS);
+    }
+    return(__real__tx_byte_release(memory_ptr));
+}
+
+/* Check both heap boundaries and the first possible payload address.  */
+static VOID check_release_bounds(VOID)
+{
+    UCHAR        *pool = posix_heap_byte_pool.tx_byte_pool_start;
+    const size_t  header_size = sizeof(UCHAR *) + sizeof(ALIGN_TYPE);
+
+    observed_byte_releases = 0;
+    observe_byte_release = TX_TRUE;
+    posix_memory_release(pool);
+    posix_memory_release(&pool[header_size - 1U]);
+    posix_memory_release(&pool[posix_heap_byte_pool.tx_byte_pool_size]);
+    observe_byte_release = TX_FALSE;
+    if (observed_byte_releases != 0U)
+    {
+        printf("ERROR #21\n");
+        test_control_return(1);
+    }
+
+    observe_byte_release = TX_TRUE;
+    posix_memory_release(&pool[header_size]);
+    observe_byte_release = TX_FALSE;
+    if (observed_byte_releases != 1U)
+    {
+        printf("ERROR #22\n");
+        test_control_return(1);
+    }
+}
+#endif
+
 
 /* Define what the initial system looks like.  */
 
@@ -285,6 +332,10 @@ pthread_attr_t      attr = {0};
         printf("ERROR #20\n");
         test_control_return(1);
     }
+
+#ifdef CTEST
+    check_release_bounds();
+#endif
 
     printf("SUCCESS!\n");
     test_control_return(0);
