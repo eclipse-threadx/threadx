@@ -168,7 +168,7 @@ function(register_rx_test test_name)
     add_custom_command(TARGET ${test_name} POST_BUILD
         COMMAND ${CMAKE_COMMAND} -DOBJDUMP=${CMAKE_OBJDUMP}
                 -DIMAGE=$<TARGET_FILE:${test_name}>
-                -P ${CMAKE_CURRENT_LIST_DIR}/../check_string_insns.cmake
+                -P ${CMAKE_CURRENT_LIST_DIR}/../check_unsupported_insns.cmake
         COMMAND ${CMAKE_OBJCOPY} -O binary --gap-fill 0xff
                 $<TARGET_FILE:${test_name}> $<TARGET_FILE:${test_name}>.bin
         VERBATIM)

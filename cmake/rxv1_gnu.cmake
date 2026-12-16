@@ -11,8 +11,8 @@
 #
 # SPDX-License-Identifier: MIT and CC0-1.0
 
-# RXv1 with the GNU tools. Works with upstream rx-elf GCC and with Renesas'
-# GNURX; both must be on PATH. -mcpu=rx600 is the RX62N core that QEMU models.
+# RXv1 with Renesas' GNURX, which scripts/install_rx.sh builds from source;
+# rx-elf-gcc must be on PATH. -mcpu=rx600 is the RX62N core that QEMU models.
 set(CMAKE_SYSTEM_NAME Generic)
 set(CMAKE_SYSTEM_PROCESSOR rx)
 set(THREADX_ARCH "rxv1")
@@ -34,7 +34,7 @@ set(CMAKE_TRY_COMPILE_TARGET_TYPE STATIC_LIBRARY)
 # and, through the multilib it selects, out of newlib's strlen and strcmp.
 # QEMU before 10.0 loses the registers those instructions write (fixed by
 # QEMU commit 0ce0739d), so on Ubuntu 24.04's QEMU 8.2 strlen() returns
-# 0xFFFFFFFF; test/tx/cmake/rx/check_string_insns.cmake fails any image that
+# 0xFFFFFFFF; test/tx/cmake/rx/check_unsupported_insns.cmake fails any image that
 # still contains one.
 set(ARCH_FLAGS "-mcpu=rx600 -mlittle-endian-data -mno-allow-string-insns")
 set(CMAKE_C_FLAGS   "${ARCH_FLAGS}" CACHE INTERNAL "c compiler flags")

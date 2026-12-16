@@ -93,7 +93,7 @@ The scripts below are thin entry points to the CMake and CTest projects under `t
 | `scripts/build_smp.sh`, `scripts/test_smp.sh` | The SMP kernel regression suite across its build configurations. |
 | `scripts/build_freertos.sh`, `scripts/test_freertos.sh` | The FreeRTOS compatibility layer. |
 | `scripts/build_tx_riscv.sh`, `scripts/test_tx_riscv.sh` | The RISC-V kernel port; install its toolchain with `scripts/install_riscv.sh`. |
-| `scripts/build_tx_rx.sh`, `scripts/test_tx_rx.sh` | The RXv1 GNU kernel port on QEMU's `gdbsim-r5f562n8`; `scripts/install_rx.sh` installs QEMU and builds an `rx-elf` toolchain from upstream sources. Renesas' GNURX works too, if it is on `PATH`. |
+| `scripts/build_tx_rx.sh`, `scripts/test_tx_rx.sh` | The RXv1 GNU kernel port on QEMU's `gdbsim-r5f562n8`; `scripts/install_rx.sh` installs QEMU and builds Renesas' GNURX from its published sources. An installed GNURX works too, if `rx-elf-gcc` is on `PATH`. |
 | `scripts/build_posix.sh`, `scripts/test_posix.sh` | The POSIX compatibility layer on RISC-V. |
 | `scripts/build_tx.ps1`, `scripts/test_tx.ps1` | The Windows single-core simulator (`win32` or `win64`). |
 | `scripts/build_smp.ps1`, `scripts/test_smp.ps1` | The Windows SMP simulator (`win64`). |

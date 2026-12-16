@@ -13,9 +13,9 @@ name: rx_qemu
 # build configurations of test/tx/cmake/rx, with the port's own context
 # switch, timer and interrupt code executing on an emulated RX core.
 #
-# The rx-elf toolchain is built from upstream binutils, GCC and newlib by
-# scripts/install_rx.sh, because no prebuilt one can be fetched anonymously.
-# That build takes about 25 minutes, so its result is cached under a key that
+# The rx-elf toolchain is Renesas' GNURX, built from its published sources by
+# scripts/install_rx.sh, because its binaries cannot be fetched anonymously.
+# That build takes tens of minutes, so its result is cached under a key that
 # hashes the script, which pins every source version and digest; a cache hit
 # leaves the script to install QEMU only. QEMU is Ubuntu's 8.2. The suite works
 # around that version's string instruction bug; see cmake/rxv1_gnu.cmake.

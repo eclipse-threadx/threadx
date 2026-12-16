@@ -14,14 +14,21 @@
 # SPDX-License-Identifier: MIT and CC0-1.0
 ##############################################################################
 
-# Install QEMU and build an rx-elf GNU toolchain from upstream sources, for the
-# RXv1 regression suite in test/tx/cmake/rx.
+# Install QEMU and build Renesas' GCC for RX (GNURX) from its published
+# sources, for the RXv1 regression suite in test/tx/cmake/rx.
 #
-# The toolchain is built rather than downloaded because no prebuilt rx-elf
-# toolchain can be fetched anonymously: Renesas' GCC for RX (GNURX) sits behind
-# a login, and Ubuntu packages none. Upstream GCC only generates RXv1 code
-# (-mcpu=rx100|rx200|rx600|rx610), which is exactly what the RXv1 port and the
-# RX62N that QEMU models execute.
+# The toolchain is built rather than downloaded because the GNURX binaries sit
+# behind a login on llvm-gcc-renesas.com, and Ubuntu packages no rx-elf
+# toolchain. The GNURX sources are published without one. GNURX is preferred
+# over upstream GCC because it is what RX users build with, and because
+# upstream GCC can generate only RXv1 code (no -misa, no rx64m or rx72t), so it
+# could never build the RXv2 and RXv3 ports.
+#
+# Should the Renesas downloads disappear, upstream binutils, GCC and newlib from
+# the GNU mirrors build with the same steps, less bison and flex. RXv1 is all
+# they cover, and upstream GCC 14.3 needs -fomit-frame-pointer added to
+# test/tx/cmake/rx/CMakeLists.txt, as it stops with an internal compiler error
+# on the PSW builtins at -O0 with debug info.
 #
 # Usage: install_rx.sh [prefix]
 #   prefix defaults to $RX_TOOLCHAIN_PREFIX, then to $HOME/rx-elf. If
@@ -33,17 +40,19 @@ set -e
 
 PREFIX="${1:-${RX_TOOLCHAIN_PREFIX:-$HOME/rx-elf}}"
 
-# Each tarball is pinned by digest as well as by version, so a re-rolled
-# release cannot change what CI compiles with unnoticed. Moving a version means
-# refreshing its digest on the same line. The workflow cache key hashes this
+# Each tarball is pinned by digest as well as by release, so a re-rolled
+# tarball cannot change what CI compiles with unnoticed. The digests were taken
+# from the bytes the Renesas CDN served on 16 Dec 2026. Moving the release means
+# refreshing all three digests together. The workflow cache key hashes this
 # file, so either change rebuilds the toolchain.
-GNU_MIRROR="https://ftp.gnu.org/gnu"
-BINUTILS_VERSION="2.44"
-BINUTILS_SHA256="ce2017e059d63e67ddb9240e9d4ec49c2893605035cd60e92ad53177f4377237"
-GCC_VERSION="14.3.0"
-GCC_SHA256="e0dc77297625631ac8e50fa92fffefe899a4eb702592da5c32ef04e2293aca3a"
-NEWLIB_VERSION="4.5.0.20241231"
-NEWLIB_SHA256="33f12605e0054965996c25c1382b3e463b0af91799001f5bb8c0630f2ec8c852"
+GNURX_RELEASE="14.2.0.202607"
+GNURX_SOURCES="https://llvm-gcc-renesas.com/downloads/d.php?s=cdn&f=rx"
+BINUTILS_TARBALL="binutils/${GNURX_RELEASE}-gnurx/binutils-2.44.tar.gz"
+BINUTILS_SHA256="214958356f647b677cdfc0669b8855ec4e9d72b11e036da19fa6d12621d1956d"
+GCC_TARBALL="gcc/${GNURX_RELEASE}-gnurx/gcc-14.2.tar.gz"
+GCC_SHA256="34e043f95de1c997d858e732f1cd7b6d4a93f8d5ae6ab31f2f8ef121fe7a74e0"
+NEWLIB_TARBALL="newlib/${GNURX_RELEASE}-gnurx/newlib-4.4.0.tar.gz"
+NEWLIB_SHA256="38a72e66c9ccfaf10db37a4c0c2585f349a98029c6efe3437a8b61a7b446fd97"
 
 echo "=== Installing QEMU and build tools ==="
 
@@ -51,7 +60,10 @@ echo "=== Installing QEMU and build tools ==="
 if ! retry sudo "${TIMEOUT[@]}" apt-get "${APT_OPTIONS[@]}" update; then
     echo "install_rx.sh: apt-get update did not fully succeed; continuing."
 fi
-packages=(qemu-system-misc ninja-build libgmp-dev libmpfr-dev libmpc-dev)
+# bison and flex, because the GNURX binutils tarball is a snapshot of the
+# source tree rather than a release, and lacks the generated RX assembler parser.
+packages=(qemu-system-misc ninja-build libgmp-dev libmpfr-dev libmpc-dev
+          bison flex texinfo)
 if ! command -v cmake > /dev/null; then
     packages+=(cmake)
 fi
@@ -62,27 +74,27 @@ retry sudo "${TIMEOUT[@]}" apt-get "${APT_OPTIONS[@]}" install -y \
 if [ -x "${PREFIX}/bin/rx-elf-gcc" ]; then
     echo "=== rx-elf toolchain already present in ${PREFIX} ==="
 else
-    echo "=== Building rx-elf toolchain into ${PREFIX} ==="
+    echo "=== Building GNURX ${GNURX_RELEASE} into ${PREFIX} ==="
 
     work="$(mktemp -d)"
     trap 'rm -rf "${work}"' EXIT
     cd "${work}"
 
-    fetch "${GNU_MIRROR}/binutils/binutils-${BINUTILS_VERSION}.tar.xz" \
-        binutils.tar.xz "${BINUTILS_SHA256}" || exit 1
-    fetch "${GNU_MIRROR}/gcc/gcc-${GCC_VERSION}/gcc-${GCC_VERSION}.tar.xz" \
-        gcc.tar.xz "${GCC_SHA256}" || exit 1
-    fetch "https://sourceware.org/pub/newlib/newlib-${NEWLIB_VERSION}.tar.gz" \
-        newlib.tar.gz "${NEWLIB_SHA256}" || exit 1
-    tar xf binutils.tar.xz
-    tar xf gcc.tar.xz
-    tar xf newlib.tar.gz
+    fetch "${GNURX_SOURCES}/${BINUTILS_TARBALL}" binutils.tar.gz "${BINUTILS_SHA256}" || exit 1
+    fetch "${GNURX_SOURCES}/${GCC_TARBALL}" gcc.tar.gz "${GCC_SHA256}" || exit 1
+    fetch "${GNURX_SOURCES}/${NEWLIB_TARBALL}" newlib.tar.gz "${NEWLIB_SHA256}" || exit 1
+
+    # The GNURX tarballs have no top-level directory.
+    mkdir binutils gcc newlib
+    tar xzf binutils.tar.gz -C binutils
+    tar xzf gcc.tar.gz -C gcc
+    tar xzf newlib.tar.gz -C newlib
 
     jobs="$(nproc)"
 
     mkdir build-binutils
     (cd build-binutils &&
-        "../binutils-${BINUTILS_VERSION}/configure" --target=rx-elf \
+        ../binutils/configure --target=rx-elf \
             --prefix="${PREFIX}" --disable-nls --disable-werror \
             --disable-gdb --disable-gdbserver --disable-sim &&
         make -j"${jobs}" MAKEINFO=true && make install MAKEINFO=true)
@@ -93,14 +105,15 @@ else
     # default rx600 variant, and RX multilibs would multiply the build time.
     #
     # The target libraries are built without the RX string instructions, as
-    # the suite itself is; test/tx/cmake/rx/CMakeLists.txt explains why. That
-    # makes newlib take its plain-loop strlen, strcmp and friends.
-    ln -s "../newlib-${NEWLIB_VERSION}/newlib" "gcc-${GCC_VERSION}/newlib"
-    ln -s "../newlib-${NEWLIB_VERSION}/libgloss" "gcc-${GCC_VERSION}/libgloss"
+    # the suite itself is; cmake/rxv1_gnu.cmake explains why. That makes newlib
+    # take its plain-loop strlen, strcmp and friends.
+    ln -s ../newlib/newlib gcc/newlib
+    ln -s ../newlib/libgloss gcc/libgloss
     mkdir build-gcc
     (cd build-gcc &&
-        "../gcc-${GCC_VERSION}/configure" --target=rx-elf \
+        ../gcc/configure --target=rx-elf \
             --prefix="${PREFIX}" --enable-languages=c --with-newlib \
+            --with-pkgversion="GNURX ${GNURX_RELEASE}, built from source" \
             --disable-multilib --disable-nls --disable-shared \
             --disable-threads --disable-libssp --disable-libquadmath \
             --disable-libgomp --disable-libatomic --disable-lto \
