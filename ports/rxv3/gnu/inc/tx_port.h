@@ -225,8 +225,12 @@ VOID                                            _tx_thread_interrupt_restore(UIN
 #else
 
 #define TX_INTERRUPT_SAVE_AREA                  UCHAR interrupt_save;
-#define TX_DISABLE                              {interrupt_save = ((UCHAR)((__builtin_rx_mvfc(0u) & 0x00010000u) != 0u)); __builtin_rx_clrpsw(8u);};
-#define TX_RESTORE                              {if(interrupt_save != 0u) {__builtin_rx_setpsw(8u);}};
+/* The empty asm statements are compiler barriers. GCC does not treat the PSW
+   builtins as touching memory, so without them it may keep shared kernel state
+   in registers across TX_RESTORE and TX_DISABLE, or move accesses out of the
+   critical section, and an ISR's update in between is never seen.  */
+#define TX_DISABLE                              {interrupt_save = ((UCHAR)((__builtin_rx_mvfc(0u) & 0x00010000u) != 0u)); __builtin_rx_clrpsw(8u); __asm__ volatile ("" ::: "memory");};
+#define TX_RESTORE                              {__asm__ volatile ("" ::: "memory"); if(interrupt_save != 0u) {__builtin_rx_setpsw(8u);}};
 
 #define _tx_thread_system_return                _tx_thread_system_return_inline
 
