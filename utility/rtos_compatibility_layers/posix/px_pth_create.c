@@ -161,8 +161,8 @@ INT               status,retval;
         pthread_ptr->sched_attr.sched_priority= current_thread_ptr->sched_attr.sched_priority ;
         pthread_ptr->pthread_flags = current_thread_ptr->pthread_flags ;
         pthread_ptr->sched_policy = current_thread_ptr->sched_policy;
-        pthread_ptr->stack_size = current_thread_ptr->stack_size ;
-        pthread_ptr->stack_address = NULL;                          /* will allocate our own stack */
+        pthread_ptr->stack_size = attr->stack_size ;
+        pthread_ptr->stack_address = attr->stack_address;
         pthread_ptr->threshold = pthread_ptr->current_priority ;    /* preemption threshold */
     }
     else  /* assume PTHREAD_EXPLICIT_SCHED */
@@ -197,6 +197,8 @@ INT               status,retval;
 
     pthread_ptr->value_ptr = NULL;
 
+
+    pthread_ptr->stack_owned = (attr->stack_address == NULL) ? TX_TRUE : TX_FALSE;
 
     /* default stack allocation */
     if((attr->stack_address)==NULL)
