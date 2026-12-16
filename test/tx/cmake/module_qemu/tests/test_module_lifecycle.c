@@ -45,6 +45,17 @@ extern UCHAR                    module_services_protected[];
 
 static TXM_MODULE_INSTANCE      test_module;
 
+#ifdef TX_ENABLE_STACK_CHECKING
+static volatile ULONG           stack_error_count;
+
+/* Count every stack error reported during a normal module lifecycle.  */
+static VOID  stack_error_notify(TX_THREAD *thread_ptr)
+{
+    TX_PARAMETER_NOT_USED(thread_ptr);
+    stack_error_count++;
+}
+#endif
+
 #ifdef MODULE_QEMU_CORTEX_M55
 static TX_SEMAPHORE             test_semaphore;
 
@@ -194,6 +205,10 @@ ULONG   available_before;
 
     harness_print("Module lifecycle: protected module, load/start/stop/unload twice\n");
 
+#ifdef TX_ENABLE_STACK_CHECKING
+    harness_expect("stack error notify registered", tx_thread_stack_error_notify(stack_error_notify), TX_SUCCESS);
+#endif
+
 #ifdef MODULE_QEMU_CORTEX_M55
 #if !defined(TX_SINGLE_MODE_SECURE) && !defined(TX_TIMER_PROCESS_IN_ISR)
     m55_check_startup_secure_stacks();
@@ -255,5 +270,9 @@ ULONG   available_before;
     harness_expect("manager thread secure stack released",
                    (ULONG) (tx_thread_identify() -> tx_thread_secure_stack_context == TX_NULL), (ULONG) TX_TRUE);
 #endif
+#endif
+
+#ifdef TX_ENABLE_STACK_CHECKING
+    harness_expect("no stack errors during normal stack switches", stack_error_count, 0UL);
 #endif
 }

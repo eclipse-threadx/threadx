@@ -30,7 +30,8 @@ set(freertos_test_cases
     ${SOURCE_DIR}/txfr_task_create_test.c
     ${SOURCE_DIR}/txfr_task_and_timer_test.c
     ${SOURCE_DIR}/txfr_sync_create_test.c
-    ${SOURCE_DIR}/txfr_sync_runtime_test.c)
+    ${SOURCE_DIR}/txfr_sync_runtime_test.c
+    ${SOURCE_DIR}/txfr_delay_until_test.c)
 
 # tx_api.h maps the public API onto the error checking entry points, so those
 # are the symbols that exist at link time and the ones the harness wraps.  A
@@ -85,3 +86,6 @@ foreach(test_case ${freertos_test_cases})
 
   add_test(${CMAKE_BUILD_TYPE}::${test_name} ${test_name})
 endforeach()
+
+target_link_options(txfr_delay_until_test PRIVATE
+                    -Wl,--wrap=_tx_time_get -Wl,--wrap=_tx_thread_sleep)

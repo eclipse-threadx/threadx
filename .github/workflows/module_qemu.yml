@@ -144,7 +144,7 @@ jobs:
           fi
 
           for pointer_context in OFF ON; do
-            config_label="$config (pointer context $pointer_context)"
+            config_label="$config (pointer context and stack checking $pointer_context)"
             build="build/module_qemu_${config}_$pointer_context"
             echo "== $config_label"
 
@@ -152,7 +152,8 @@ jobs:
                     -DCMAKE_TOOLCHAIN_FILE="$PWD/test/tx/cmake/module_qemu/arm-none-eabi-qemu.cmake" \
                     -DMODULE_QEMU_PORT="$port" -DMODULE_QEMU_M55_DUAL_STATE="$dual" \
                     -DMODULE_QEMU_TIMER_IN_ISR="$timer_isr" \
-                    -DMODULE_QEMU_POINTER_CONTEXT="$pointer_context"; then
+                    -DMODULE_QEMU_POINTER_CONTEXT="$pointer_context" \
+                    -DMODULE_QEMU_STACK_CHECKING="$pointer_context"; then
               echo "::error::$config_label: CMake configure failed"
               status=1
               continue
