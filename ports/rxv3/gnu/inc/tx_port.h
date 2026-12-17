@@ -225,8 +225,12 @@ VOID                                            _tx_thread_interrupt_restore(UIN
 #else
 
 #define TX_INTERRUPT_SAVE_AREA                  UCHAR interrupt_save;
-#define TX_DISABLE                              {interrupt_save = ((UCHAR)((__builtin_rx_mvfc(0u) & 0x00010000u) != 0u)); __builtin_rx_clrpsw(8u);};
-#define TX_RESTORE                              {if(interrupt_save != 0u) {__builtin_rx_setpsw(8u);}};
+/* MISRA C:2023 Rule 1.2 deviation: GNU extended assembly supplies a compiler
+   barrier because the PSW builtins do not order memory accesses. The memory
+   clobbers keep accesses inside the critical section and make GCC reload
+   shared state that an ISR may change while interrupts are enabled.  */
+#define TX_DISABLE                              {interrupt_save = ((UCHAR)((__builtin_rx_mvfc(0u) & 0x00010000u) != 0u)); __builtin_rx_clrpsw(8u); __asm__ volatile ("" ::: "memory");};
+#define TX_RESTORE                              {__asm__ volatile ("" ::: "memory"); if(interrupt_save != 0u) {__builtin_rx_setpsw(8u);}};
 
 #define _tx_thread_system_return                _tx_thread_system_return_inline
 
