@@ -13,7 +13,7 @@
  * SPDX-License-Identifier: MIT and CC0-1.0
  **************************************************************************/
 
-/* Newlib system call stubs for the RXv1 regression tests on QEMU.
+/* Newlib system call stubs for the RX regression tests on QEMU.
 
    The RX newlib calls its system calls by their POSIX names -- write(), not
    _write() -- and only _exit() keeps the underscore. A stub under the other

@@ -13,7 +13,7 @@
  * SPDX-License-Identifier: MIT and CC0-1.0
  **************************************************************************/
 
-/* tx_user.h for the RXv1 regression suite.
+/* tx_user.h for the RX regression suites.
 
    The regression tests reach into the kernel through the TX_*_EXTENSION
    hooks, which the Linux and RISC-V ports define in their tx_port.h. The RX

@@ -14,12 +14,19 @@
 # SPDX-License-Identifier: MIT and CC0-1.0
 ##############################################################################
 
-# Build the RXv1 regression tests on QEMU (gdbsim-r5f562n8).
-# Usage: build_tx_rx.sh [all|<config>]
+# Build the RX regression tests on QEMU (gdbsim-r5f562n8).
+# RX_ARCHES selects the cores, rxv1 by default; RXv2 and RXv3 need a QEMU with
+# their instructions added.
+# Usage: [RX_ARCHES="rxv1 rxv2 rxv3"] build_tx_rx.sh [all|<config>]
 
 SCRIPT_DIR="$(dirname "$(realpath "$0")")"
 RUN_SH="${SCRIPT_DIR}/../test/tx/cmake/rx/run.sh"
 
 ARGS="${@:-all}"
 
-"$RUN_SH" build $ARGS
+exit_code=0
+for arch in ${RX_ARCHES:-rxv1}; do
+    echo "=== Building ${arch} ==="
+    "$RUN_SH" "$arch" build $ARGS || exit_code=$?
+done
+exit $exit_code

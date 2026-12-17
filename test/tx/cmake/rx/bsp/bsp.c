@@ -13,7 +13,7 @@
  * SPDX-License-Identifier: MIT and CC0-1.0
  **************************************************************************/
 
-/* Board support for the RXv1 regression tests on QEMU's gdbsim-r5f562n8:
+/* Board support for the RX regression tests on QEMU's gdbsim-r5f562n8:
    memory initialisation, the SCI0 console, the CMT0 tick and exception
    reporting. Register addresses are the RX62N's, which is what QEMU models;
    module stop control is not modelled, so no MSTPCR writes are needed.  */
