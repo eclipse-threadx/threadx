@@ -225,10 +225,10 @@ VOID                                            _tx_thread_interrupt_restore(UIN
 #else
 
 #define TX_INTERRUPT_SAVE_AREA                  UCHAR interrupt_save;
-/* The empty asm statements are compiler barriers. GCC does not treat the PSW
-   builtins as touching memory, so without them it may keep shared kernel state
-   in registers across TX_RESTORE and TX_DISABLE, or move accesses out of the
-   critical section, and an ISR's update in between is never seen.  */
+/* MISRA C:2023 Rule 1.2 deviation: GNU extended assembly supplies a compiler
+   barrier because the PSW builtins do not order memory accesses. The memory
+   clobbers keep accesses inside the critical section and make GCC reload
+   shared state that an ISR may change while interrupts are enabled.  */
 #define TX_DISABLE                              {interrupt_save = ((UCHAR)((__builtin_rx_mvfc(0u) & 0x00010000u) != 0u)); __builtin_rx_clrpsw(8u); __asm__ volatile ("" ::: "memory");};
 #define TX_RESTORE                              {__asm__ volatile ("" ::: "memory"); if(interrupt_save != 0u) {__builtin_rx_setpsw(8u);}};
 
