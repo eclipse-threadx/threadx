@@ -135,6 +135,11 @@ if(TX_ENABLE_POINTER_CONTEXT)
     list(APPEND regression_test_cases ${SOURCE_DIR}/threadx_pointer_callback_test.c)
 endif()
 
+# RX-specific tests, kept next to this file rather than in the shared
+# regression directory.
+list(APPEND regression_test_cases
+    ${CMAKE_CURRENT_LIST_DIR}/threadx_rx_context_registers_test.c)
+
 # Tests that provide their own main() and must NOT link with testcontrol.
 set(standalone_test_cases
     ${SOURCE_DIR}/threadx_initialize_kernel_setup_test.c
