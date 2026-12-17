@@ -1,5 +1,6 @@
 ;/***************************************************************************
 ; * Copyright (c) 2024 Microsoft Corporation
+; * Copyright (c) 2026 Eclipse ThreadX contributors
 ; *
 ; * This program and the accompanying materials are made available under the
 ; * terms of the MIT License which is available at
@@ -7,6 +8,8 @@
 ; *
 ; * SPDX-License-Identifier: MIT
 ; **************************************************************************/
+
+; Portions of this file were generated with AI assistance.
 ;
 ;
 ;/**************************************************************************/
@@ -95,6 +98,7 @@ __tx_thread_interrupt_control:
     MVTC    R2, PSW                             ; Save intermediate posture to PSW
 
     MOV.L   R3,R1                               ; Get original SR
+    AND     #00010000H, R1                      ; Return only the I bit: TX_INT_ENABLE or TX_INT_DISABLE
     RTS                                         ; Return to caller
 ;}
     .END
