@@ -165,6 +165,7 @@ void    threadx_event_flag_isr_wait_abort_application_define(void *);
 void    threadx_event_flag_information_application_define(void *);
 
 void    threadx_interrupt_control_application_define(void *);
+void    threadx_interrupt_posture_preserved_application_define(void *);
 
 void    threadx_mutex_basic_application_define(void *);
 void    threadx_mutex_inherit_chain_application_define(void *);
@@ -288,6 +289,7 @@ TEST_ENTRY  test_control_tests[] =
     threadx_event_flag_information_application_define,
 
     threadx_interrupt_control_application_define,
+    threadx_interrupt_posture_preserved_application_define,
 
     threadx_mutex_basic_application_define,
     threadx_mutex_inherit_chain_application_define,
