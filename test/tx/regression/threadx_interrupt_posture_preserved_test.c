@@ -121,6 +121,7 @@ static void    thread_0_entry(ULONG thread_input)
 UINT    original_posture;
 ULONG   message;
 ULONG   actual_flags;
+ULONG   ticks;
 VOID    *block;
 VOID    *bytes;
 
@@ -151,15 +152,17 @@ VOID    *bytes;
     check_step(tx_byte_allocate(&byte_pool_0, &bytes, 32, TX_NO_WAIT), 13);
     check_step(tx_byte_release(bytes), 14);
 
-    tx_time_set(tx_time_get());
+    ticks =  tx_time_get();
     check_step(TX_SUCCESS, 15);
+    tx_time_set(ticks);
+    check_step(TX_SUCCESS, 16);
 
     tx_interrupt_control(original_posture);
 
     if (message != 0x12345678UL)
     {
 
-        printf("ERROR #16\n");
+        printf("ERROR #17\n");
         test_control_return(1);
     }
 
