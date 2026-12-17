@@ -53,8 +53,9 @@ tx_thread_stack_ptr in the associated thread control block TX_THREAD.
 
     Offset                  Stack Frame
 
-     0x00                   ACC0
-     0x04                   R6
+     0x00                   ACC0 bits 63:32
+     0x04                   ACC0 bits 31:16 (bits 15:0 are not saved; RXv1 cannot read them)
+     0x08                   R6
      0x0C                   R7
      0x10                   R8
      0x14                   R9
@@ -62,7 +63,8 @@ tx_thread_stack_ptr in the associated thread control block TX_THREAD.
      0x1C                   R11
      0x20                   R12
      0x24                   R13
-     0x28                   R14
+     0x28                   FPSW
+     0x2C                   R14
      0x30                   R15
      0x34                   R3
      0x38                   R4
@@ -71,6 +73,10 @@ tx_thread_stack_ptr in the associated thread control block TX_THREAD.
      0x44                   R2
      0x48                   PC - return address
      0x4C                   PSW
+
+FPSW is saved only when the port is assembled with FPU support (the assembler sets
+__FPU__ to 1, and to 0 with --fpu=none). Without it, the frame has no FPSW entry and
+the entries after R13 move down by 4.
 
 Note: By default IAR does not save the state of the accumulator register ACC0
 when entering an ISR. This means that if the ISR uses any of the DSP instructions the
