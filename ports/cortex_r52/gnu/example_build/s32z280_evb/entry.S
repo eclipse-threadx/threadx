@@ -786,18 +786,18 @@ el1_fiq_entry:
     .global __tx_fiq_processing_return
 __tx_fiq_processing_return:
 #ifdef TX_ENABLE_FIQ_NESTING
+    stmdb   sp!, {r4, r5}                   /* Preserve r4 before using it for the INTID. */
     bl      gicv3_acknowledge_group0
     mov     r4, r0
-    stmdb   sp!, {r4, r5}
 
     bl      _tx_thread_fiq_nesting_start
     mov     r0, r4
     bl      board_fiq_service
     bl      _tx_thread_fiq_nesting_end
 
-    ldmia   sp!, {r4, r5}
     mov     r0, r4
     bl      gicv3_end_of_interrupt_group0
+    ldmia   sp!, {r4, r5}
 #else
     bl      board_fiq_handler
 #endif
