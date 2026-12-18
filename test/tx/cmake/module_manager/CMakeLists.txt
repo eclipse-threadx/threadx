@@ -728,4 +728,22 @@ if(Python3_Interpreter_FOUND AND CMAKE_SYSTEM_NAME STREQUAL "Linux" AND
             ${SOURCE_DIR}/module_converter_elf32_test.py
             $<TARGET_FILE:threadx_module_to_binary_elf32_test>
             $<TARGET_FILE:threadx_module_to_c_array_elf32_test>)
+
+  add_executable(threadx_module_binary_to_c_array_test
+                 ${module_converter_utility_dir}/module_binary_to_c_array.c)
+  target_compile_options(threadx_module_binary_to_c_array_test PRIVATE -m64)
+  if(TX_COVERAGE OR CMAKE_BUILD_TYPE MATCHES "_coverage$")
+    target_compile_options(threadx_module_binary_to_c_array_test PRIVATE --coverage)
+    target_link_options(threadx_module_binary_to_c_array_test PRIVATE --coverage)
+  endif()
+  target_link_options(threadx_module_binary_to_c_array_test PRIVATE -m64)
+
+  add_test(
+    NAME ${CMAKE_BUILD_TYPE}::threadx_module_conversion_pipeline_test
+    COMMAND ${Python3_EXECUTABLE}
+            ${SOURCE_DIR}/module_conversion_pipeline_test.py
+            ${CMAKE_C_COMPILER}
+            $<TARGET_FILE:threadx_module_to_binary_elf32_test>
+            $<TARGET_FILE:threadx_module_to_c_array_elf32_test>
+            $<TARGET_FILE:threadx_module_binary_to_c_array_test>)
 endif()
