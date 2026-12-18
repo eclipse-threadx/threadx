@@ -175,9 +175,16 @@ if(TX_R52_ENABLE_VFP)
         ${FVP_DIR}/irq_dispatch.c
         ${FVP_DIR}/tx_initialize_low_level.S
         ${FVP_DIR}/demo_vfp.c
+        ${FVP_DIR}/test/tx_execution_thread_enter.S
+        ${FVP_DIR}/../../src/tx_thread_schedule.S
     )
 
-    target_compile_definitions(demo_vfp.elf PRIVATE TX_R52_USE_THREADX_IRQ)
+    # Link the scheduler with execution notifications enabled into this image
+    # so the callback runs on both VFP restore paths.
+    target_compile_definitions(demo_vfp.elf PRIVATE
+        TX_R52_USE_THREADX_IRQ
+        TX_ENABLE_EXECUTION_CHANGE_NOTIFY
+    )
 
     target_link_libraries(demo_vfp.elf PRIVATE threadx)
 
