@@ -4,30 +4,27 @@
 
 1.  Building the ThreadX run-time Library
 
-Import all ThreadX common and port-specific source files into a GNU project.
-Configure the project to build a library rather than an executable. This
-results in the ThreadX run-time library file tx.a, which is needed by
-the application.
-Files tx_thread_stack_error_handler.c and tx_thread_stack_error_notify.c
-replace the common files of the same name.
+Select the core's GNU toolchain file under cmake/ to build libthreadx.a
+with CMake. For a manual build, compile the common and port-specific
+sources for the library and use the CPU and floating-point ABI flags in
+that toolchain file for both the library and the application, including
+the board support package (BSP). Use the common stack-error handler and
+notification sources; this port does not replace them.
 
 2.  Demonstration System
 
-No demonstration project is provided.
+Board examples, when available, are under example_build/.
 
 
 3.  System Initialization
 
-The entry point in ThreadX for the Cortex-Mxx using gnu tools uses the standard GNU
-Cortex-Mxx reset sequence. From the reset vector the C runtime will be initialized.
-
-The ThreadX tx_initialize_low_level.S file is responsible for setting up
-various system data structures, the vector area, and a periodic timer interrupt
-source.
-
-In addition, _tx_initialize_low_level determines the first available
-address for use by the application, which is supplied as the sole input
-parameter to your application definition function, tx_application_define.
+The ThreadX library does not supply board startup code. The BSP must
+provide a reset handler that initializes the C runtime and the
+_tx_initialize_low_level function called during ThreadX initialization.
+The BSP must install the exception vectors and arrange for the periodic
+tick interrupt handler to call _tx_timer_interrupt. The low-level
+initialization also supplies the first unused RAM address that ThreadX
+passes to tx_application_define.
 
 
 4.  Register Usage and Stack Frames
@@ -135,9 +132,10 @@ following sub-sections:
 
 6.1  Vector Area
 
-The Cortex-Mxx vectors start at the label __tx_vectors or similar. The application may modify
-the vector area according to its needs. There is code in tx_initialize_low_level() that will
-configure the vector base register.
+The BSP supplies the vector table and configures the vector base
+register. Connect the PendSV vector to the port's PendSV_Handler. For
+builds that use both security states, connect the SVC vector to the
+port's SVC_Handler as well.
 
 
 6.2 Managed Interrupts
@@ -212,4 +210,3 @@ Copyright(c) 1996-2020 Microsoft Corporation
 
 
 https://azure.com/rtos
-
