@@ -50,7 +50,7 @@ static TX_THREAD       thread_29;
 static TX_THREAD       thread_30;
 static TX_THREAD       thread_31;
 
-static ULONG           thread_run_counter[32];
+static volatile ULONG  thread_run_counter[32];
 
 
 static unsigned long error =  0;

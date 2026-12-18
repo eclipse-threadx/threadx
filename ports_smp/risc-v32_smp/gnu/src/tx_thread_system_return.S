@@ -1,0 +1,163 @@
+/***************************************************************************
+ * Copyright (c) 2025 10xEngineers
+ * Copyright (c) 2026 Eclipse ThreadX contributors
+ *
+ * This program and the accompanying materials are made available under the
+ * terms of the MIT License which is available at
+ * https://opensource.org/licenses/MIT.
+ *
+ * SPDX-License-Identifier: MIT
+
+ **************************************************************************/
+/* Portions of this file were generated with AI assistance. */
+
+
+/**************************************************************************/
+/**************************************************************************/
+/**                                                                       */
+/** ThreadX Component                                                     */
+/**                                                                       */
+/**   Thread                                                              */
+/**                                                                       */
+/**************************************************************************/
+/**************************************************************************/
+
+
+    .section .text
+
+#include "tx_port.h"
+    .equ    TX_SOL_FRAME_SIZE, TX_RISCV_SOL_FRAME_SIZE
+
+/**************************************************************************/
+/*                                                                        */
+/*  FUNCTION                                               RELEASE        */
+/*                                                                        */
+/*    _tx_thread_system_return                           RISC-V32/GNU SMP     */
+/*                                                           6.4.x        */
+/*  AUTHOR                                                                */
+/*                                                                        */
+/*    Akif Ejaz, 10xEngineers                                             */
+/*    Eyck-Alexander Jentzsch, MINRES Technologies GmbH                   */
+/*                                                                        */
+/*  DESCRIPTION                                                           */
+/*                                                                        */
+/*    This function is target processor specific.  It is used to transfer */
+/*    control from a thread back to the system.  Only a minimal context   */
+/*    is saved since the compiler assumes temp registers are going to get */
+/*    slicked by a function call anyway.                                  */
+/*                                                                        */
+/*  INPUT                                                                 */
+/*                                                                        */
+/*    None                                                                */
+/*                                                                        */
+/*  OUTPUT                                                                */
+/*                                                                        */
+/*    None                                                                */
+/*                                                                        */
+/*  CALLS                                                                 */
+/*                                                                        */
+/*    _tx_thread_schedule                   Thread scheduling loop        */
+/*                                                                        */
+/*  CALLED BY                                                             */
+/*                                                                        */
+/*    ThreadX components                                                  */
+/*                                                                        */
+/**************************************************************************/
+/* VOID   _tx_thread_system_return(VOID)
+{  */
+    .global  _tx_thread_system_return
+_tx_thread_system_return:
+
+    /* Save minimal context on the stack.  */
+    /* sp -= sizeof(stack_frame);  */
+
+    addi    sp, sp, -TX_SOL_FRAME_SIZE                  // Allocate the solicited stack frame
+
+    sw      zero,  0*4(sp)                                // Solicited stack type (store early so slot is always written)
+
+    /* Read and save mstatus first; use it to guard FP register save.  */
+    csrr    t0, mstatus                                 // Pickup current mstatus
+    sw      t0, 14*4(sp)                                // Save mstatus
+
+    /* Store floating point preserved registers — only if FS != Off.  */
+#if defined(__riscv_float_abi_double)
+    srli    t1, t0, 13                                  // Shift FS field to bits [1:0]
+    andi    t1, t1, 0x3                                 // Isolate FS bits
+    beqz    t1, _tx_thread_system_return_skip_fp        // Skip FP save if FS == Off
+    fsd     f8,  8*8(sp)                                // Store fs0
+    fsd     f9,  9*8(sp)                                // Store fs1
+    fsd     f18, 10*8(sp)                               // Store fs2
+    fsd     f19, 11*8(sp)                               // Store fs3
+    fsd     f20, 12*8(sp)                               // Store fs4
+    fsd     f21, 13*8(sp)                               // Store fs5
+    fsd     f22, 14*8(sp)                               // Store fs6
+    fsd     f23, 15*8(sp)                               // Store fs7
+    fsd     f24, 16*8(sp)                               // Store fs8
+    fsd     f25, 17*8(sp)                               // Store fs9
+    fsd     f26, 18*8(sp)                               // Store fs10
+    fsd     f27, 19*8(sp)                               // Store fs11
+    csrr    t0, fcsr
+    sw      t0, 40*4(sp)                                // Store fcsr
+_tx_thread_system_return_skip_fp:
+#endif
+
+    sw      ra,  13*4(sp)                               // Save return address
+    sw      s0,  12*4(sp)                               // Save s0
+    sw      s1,  11*4(sp)                               // Save s1
+    sw      s2,  10*4(sp)                               // Save s2
+    sw      s3,   9*4(sp)                               // Save s3
+    sw      s4,   8*4(sp)                               // Save s4
+    sw      s5,   7*4(sp)                               // Save s5
+    sw      s6,   6*4(sp)                               // Save s6
+    sw      s7,   5*4(sp)                               // Save s7
+    sw      s8,   4*4(sp)                               // Save s8
+    sw      s9,   3*4(sp)                               // Save s9
+    sw      s10,  2*4(sp)                               // Save s10
+    sw      s11,  1*4(sp)                               // Save s11
+
+    /* Lockout interrupts. will be enabled in _tx_thread_schedule  */
+
+    csrci   mstatus, 0x08                               // Disable interrupts (MIE bit 3)
+
+#ifdef TX_ENABLE_EXECUTION_CHANGE_NOTIFY
+
+    call    _tx_execution_thread_exit                   // Call the thread execution exit function
+#endif
+
+    csrr    t5, mhartid
+    slli    t6, t5, 2
+    la      t0, _tx_thread_current_ptr
+    add     t0, t0, t6
+    lw      t1, 0(t0)
+    sw      sp, TX_RISCV_TCB_STACK_PTR(t1)
+
+    la      t2, _tx_thread_system_stack_ptr
+    add     t2, t2, t6
+    lw      sp, 0(t2)
+
+    slli    t6, t5, 2
+    la      t4, _tx_timer_time_slice
+    add     t4, t4, t6
+    lw      t3, 0(t4)
+    beqz    t3, _tx_thread_dont_save_ts
+    sw      t3, TX_RISCV_TCB_TIME_SLICE(t1)
+    sw      zero, 0(t4)
+
+_tx_thread_dont_save_ts:
+    /* Publish the saved context before another hart can claim the thread. */
+    sw      zero, 0(t0)
+    addi    t3, t1, TX_THREAD_SMP_LOCK_READY_BIT_OFFSET
+    li      t4, 1
+    amoswap.w.rl zero, t4, (t3)
+
+    /* The kernel enters system return with SMP protection held. */
+    la      t3, _tx_thread_preempt_disable
+    sw      zero, 0(t3)
+    la      t3, _tx_thread_smp_protection
+    sw      zero, TX_RISCV_SMP_PROTECT_COUNT(t3)
+    li      t4, -1
+    sw      t4, TX_RISCV_SMP_PROTECT_CORE(t3)
+    amoswap.w.rl zero, zero, (t3)
+    j       _tx_thread_schedule
+
+/* } */
