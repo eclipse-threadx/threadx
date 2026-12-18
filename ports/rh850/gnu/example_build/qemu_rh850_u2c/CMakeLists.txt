@@ -44,10 +44,12 @@ set_source_files_properties(${U2C_THREADX_DIR}/samples/demo_threadx.c PROPERTIES
 rh850_example(mask_posture ${RH850_U2C_DIR}/mask_posture.c)
 rh850_example(nesting ${RH850_U2C_DIR}/nesting.c)
 rh850_example(idle_nest ${RH850_U2C_DIR}/idle_nest.c)
-
-if(TX_RH850_MAX_IPL STREQUAL "4")
-    rh850_example(max_ipl ${RH850_U2C_DIR}/max_ipl.c)
+if(NOT TX_RH850_LOW_POWER)
+    target_sources(idle_nest.elf PRIVATE ${RH850_U2C_DIR}/idle_wake_entry.S)
+    target_compile_definitions(idle_nest.elf PRIVATE IDLE_NEST_DIRECT_WAKE
+        RH850_EIINT_VECTOR=rh850_idle_wake_entry)
 endif()
+rh850_example(irq_preempt ${RH850_U2C_DIR}/irq_preempt.c)
 
 if(NOT RH850_FLOAT STREQUAL "soft")
     rh850_example(fpu_switch ${RH850_U2C_DIR}/fpu_switch.c)

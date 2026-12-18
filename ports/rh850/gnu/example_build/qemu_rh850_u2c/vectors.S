@@ -8,6 +8,12 @@
  * SPDX-License-Identifier: MIT
  **************************************************************************/
 
+// Portions of this file were generated with AI assistance.
+
+#ifndef RH850_EIINT_VECTOR
+#define RH850_EIINT_VECTOR rh850_eiint_entry
+#endif
+
     .macro  vector target
     .balign 16
     jr      \target
@@ -34,5 +40,5 @@ rh850_vectors:
     vector  rh850_fe_fault  /* 0E0H FENMI */
     vector  rh850_fe_fault  /* 0F0H FEINT */
     .rept   16
-    vector  rh850_eiint_entry /* 100H-1F0H EIINT priority 0-15 */
+    vector  RH850_EIINT_VECTOR /* 100H-1F0H EIINT priority 0-15 */
     .endr

@@ -75,13 +75,17 @@ ctest also runs these port tests:
   mask_posture  a thread sets PLMR to 0 and calls ThreadX services; with
                 -DTX_RH850_MAX_IPL=4 a pending priority 3 interrupt must
                 stay held.
-  max_ipl       only with -DTX_RH850_MAX_IPL=4. Priority 3 fires inside
-                TX_DISABLE and priority 8 waits; a thread woken there does
-                not switch out the masked thread.
+  irq_preempt   an IRQ wakes a higher-priority thread while preemption is
+                disabled. A later IRQ switches threads and preserves the
+                remaining time slice. At IPL 4, priority 3 fires inside
+                TX_DISABLE without calling ThreadX or switching threads;
+                priority 8 waits for TX_RESTORE.
   nesting       interrupts nest to depth 3 on the system stack, and the
                 stack of the interrupted thread does not grow.
   idle_nest     a nested interrupt in the idle scheduler wakes a thread,
-                which runs only after the outer level ends.
+                which runs only after the outer level ends. In non-tickless
+                builds, an earlier interrupt returns directly from HALT
+                without making a thread ready; the scheduler must idle again.
   fpu_switch    hard float only. Two threads with their own FPSR rounding
                 mode and FPEPC are switched by time slice, relinquish and an
                 ISR, and check both after every resumption.

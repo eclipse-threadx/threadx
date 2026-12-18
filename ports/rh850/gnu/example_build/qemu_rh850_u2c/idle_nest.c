@@ -8,6 +8,8 @@
  * SPDX-License-Identifier: MIT
  **************************************************************************/
 
+// Portions of this file were generated with AI assistance.
+
 /*
  * A nested interrupt in the idle scheduler wakes a thread, which must run
  * only after the outer level ends.
@@ -18,6 +20,7 @@
 #include "tx_thread.h"
 #include "board.h"
 #include "rh850_board.h"
+#include "rh850_cpu.h"
 #include "rh850_intc.h"
 #include "rh850_ostm.h"
 #include "test_common.h"
@@ -29,6 +32,9 @@ static TX_THREAD waiter;
 static ULONG stack[STACK / sizeof(ULONG)];
 static TX_SEMAPHORE sem;
 static volatile ULONG seq, idle_hits, nested, outer_depth;
+#ifdef IDLE_NEST_DIRECT_WAKE
+volatile ULONG idle_wake_pc;
+#endif
 
 static void fail(int code, ULONG i)
 {
@@ -51,6 +57,14 @@ static void isr_outer(void *arg)
 {
     (void)arg;
     rh850_ostm_stop(BOARD_TIMER2_OSTM_BASE);
+#ifdef IDLE_NEST_DIRECT_WAKE
+    /* The first timer IRQ returned directly. This one must find the
+       scheduler back at the same idle instruction with no runnable thread. */
+    if (idle_wake_pc == 0U || idle_wake_pc != RH850_STSR(RH850_SR_EIPC) ||
+        _tx_thread_execute_ptr != TX_NULL) {
+        fail(223, idle_hits);
+    }
+#endif
     outer_depth = _tx_thread_system_state;
     if (_tx_thread_current_ptr == TX_NULL) {
         idle_hits++;
@@ -70,7 +84,10 @@ static void waiter_thread(ULONG arg)
     (void)arg;
     for (ULONG i = 0; i < ROUNDS; i++) {
         seq = 0;
-        /* 1 ms later, when this thread waits and the CPU idles */
+#ifdef IDLE_NEST_DIRECT_WAKE
+        idle_wake_pc = 0U;
+#endif
+        /* Start the timer so it expires while the scheduler is idle. */
         rh850_ostm_start_interval(BOARD_TIMER2_OSTM_BASE, BOARD_TIMER_CLK_HZ / 1000U - 1U,
                                   true);
         tx_semaphore_get(&sem, TX_WAIT_FOREVER);
@@ -92,6 +109,10 @@ void tx_application_define(void *first_unused_memory)
 {
     (void)first_unused_memory;
     test_stack_init();
+#ifdef IDLE_NEST_DIRECT_WAKE
+    /* Keep the periodic tick from interrupting the two-expiry sequence. */
+    rh850_intc_disable(BOARD_TICK_IRQ);
+#endif
     rh850_intc_connect(BOARD_TIMER2_IRQ, isr_outer, NULL);
     rh850_intc_set_priority(BOARD_TIMER2_IRQ, 12);
     rh850_intc_enable(BOARD_TIMER2_IRQ);
