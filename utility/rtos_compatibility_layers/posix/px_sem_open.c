@@ -8,6 +8,7 @@
  *
  * SPDX-License-Identifier: MIT
  **************************************************************************/
+// Portions of this file were generated with AI assistance.
 
 
 /**************************************************************************/
@@ -23,6 +24,7 @@
 /* Include necessary system files.  */
 
 #include "tx_api.h"    /* Threadx API */
+#include "tx_thread.h"
 #include "pthread.h"  /* Posix API */
 #include "px_int.h"    /* Posix helper functions */
 
@@ -58,6 +60,7 @@
 /*    posix_find_sem                        Finds the required semaphore  */
 /*    posix_get_new_sem                     Get new semaphore block       */
 /*    posix_internal_error                  Internal posix error          */
+/*    posix_sem_reset                       Releases the pool slot        */
 /*    tx_semaphore_create                   ThreadX semaphore create      */
 /*    posix_set_sem_name                    Sets name for semaphore       */
 /*                                                                        */
@@ -66,19 +69,18 @@
 /*    Application Code                                                    */
 /*                                                                        */
 /**************************************************************************/
-sem_t * sem_open(const CHAR * name, ULONG oflag, ...)
+sem_t *sem_open(const CHAR *name, ULONG oflag, ...)
 {
 
 TX_INTERRUPT_SAVE_AREA
 
-TX_SEMAPHORE     *TheSem;
-sem_t            *semid;
-ULONG             retval;
-ULONG             len;
-sem_t            *posix_sem;
-va_list           vl;
-UINT              value;
-mode_t            mode;
+const ULONG exclusive_create = (ULONG) O_CREAT | (ULONG) O_EXCL;
+sem_t      *semid;
+UINT        error = EINVAL;
+ULONG       creation_flags;
+va_list     arguments;
+UINT        value;
+UINT        status;
 
     /* Make sure we're calling this routine from a thread context.  */
     if (!posix_in_thread_context())
@@ -90,161 +92,85 @@ mode_t            mode;
         return (( sem_t * )SEM_FAILED);
     }
 
-    /* Find length of the name. The actual length is not known yet.  */
-    len = strlen(name);
-
-    if(len > SEM_NAME_MAX)
+    if (strlen(name) > SEM_NAME_MAX)
     {
-        /* Set appropriate errno.  */
         posix_errno = ENAMETOOLONG;
         posix_set_pthread_errno(ENAMETOOLONG);
-
-        /* Return ERROR.  */
-        return (( sem_t * ) SEM_FAILED);
+        return(SEM_FAILED);
     }
 
-    /* Check if semaphore exists.  */
-    if((semid = posix_find_sem(name)) != NULL)
+    creation_flags = oflag & exclusive_create;
+
+    /* Protect the lookup, reference count, and slot publication together.  */
+    TX_DISABLE
+    semid = posix_find_sem(name);
+    if (semid != TX_NULL)
     {
-        if(semid->unlink_flag ==TX_TRUE )
+        if ((oflag == 0UL) || (oflag == O_CREAT))
         {
-            /* Return error.  */
-            posix_errno = EINVAL;
-            posix_set_pthread_errno(EINVAL);
-            return(( sem_t * )SEM_FAILED);
-       }
+            semid->count++;
+            error = 0;
+        }
+        else if ((oflag == O_EXCL) || (creation_flags == exclusive_create))
+        {
+            error = EEXIST;
+        }
+        else
+        {
+            /* Leave the invalid flags error set.  */
+        }
     }
-
-    /* Semaphore not found.  */
-    if(!(semid))
+    else if ((oflag == O_CREAT) || (creation_flags == exclusive_create))
     {
-        /* Check if flag set is O_EXCL.  */
-        if( oflag == O_EXCL )
+        va_start(arguments, oflag);
+        (void) va_arg(arguments, mode_t);
+        value = va_arg(arguments, UINT);
+        va_end(arguments);
+
+        if (value <= SEM_VALUE_MAX)
         {
+            semid = posix_get_new_sem();
+            if (semid == TX_NULL)
+            {
+                error = ENOSPC;
+            }
+            else
+            {
+                posix_set_sem_name(semid, (CHAR *) name);
 
-            /* Set error for sem does not exist and O_CREAT not set.  */
-            posix_errno = ENOENT;
-            posix_set_pthread_errno(ENOENT);
+                _tx_thread_preempt_disable++;
+                status = tx_semaphore_create(&semid->sem, semid->sem_name, value);
+                _tx_thread_preempt_disable--;
 
-            /* Return the SEM_FAILED error.  */
-            return(( sem_t * )SEM_FAILED);
+                if (status == TX_SUCCESS)
+                {
+                    semid->count = 1;
+                    semid->refCnt = value;
+                    error = 0;
+                }
+                else
+                {
+                    posix_sem_reset(semid);
+                }
+            }
         }
-        if( (oflag == O_CREAT) || ( (oflag & (O_CREAT|O_EXCL )) == (O_CREAT|O_EXCL) ) )
-        {
-
-            /* Get the variable arguments pointers.  */
-
-            va_start( vl, oflag );
-
-            mode = va_arg( vl, mode_t);
-            mode = mode;  /* just to keep compiler happy */
-
-            value = va_arg( vl, ULONG);
-
-            if(value > SEM_VALUE_MAX)
-            {
-                /* Semaphore value large.  */
-               posix_errno = EINVAL;
-               posix_set_pthread_errno(EINVAL);
-
-               /* Return ERROR  */
-               return (( sem_t * )SEM_FAILED);
-
-            }
-
-            /* Disable interrupts.  */
-            TX_DISABLE
-
-            /* Get a new semaphore from the POSIX semaphore pool.  */
-            TheSem = posix_get_new_sem();
-
-            /* Make sure we actually got a semaphore.  */
-            if (!TheSem)
-            {
-                /* Semaphore cannot be initialized due to resource constraint.  */
-                posix_errno = ENOSPC;
-                posix_set_pthread_errno(ENOSPC);
-
-                /* Restore interrupts.  */
-                TX_RESTORE
-
-                /* return appropriate error code.  */
-                return(( sem_t * )SEM_FAILED);
-            }
-
-            /* Set the semaphore name.  */
-            posix_set_sem_name((sem_t *)TheSem, ( CHAR * ) name);
-
-            /* Now actually create the ThreadX semaphore.  */
-            posix_sem = (struct POSIX_SEMAPHORE_STRUCT *)TheSem;
-            retval = tx_semaphore_create(TheSem, ( CHAR * ) posix_sem->sem_name , value);
-
-            /* Make sure it worked.  */
-            if (retval)
-            {
-                /* Return generic error.  */
-                posix_internal_error(100);
-
-                /* Restore interrupts.  */
-                TX_RESTORE
-
-                /* Return appropriate error code.  */
-                return(( sem_t * )SEM_FAILED);
-            }
-
-            /* Add the calling thread to the thread list.  */
-            posix_sem -> count += 1;
-
-            /* Set initial count  */
-            posix_sem->refCnt = value;
-
-            /* Give the caller the semaphore ID.  */
-            semid = (sem_t * )TheSem;
-
-            /* Restore interrupts.  */
-            TX_RESTORE
-
-            /* All done.  */
-            return(semid);
-        }
-
     }
-    /* Semaphore found.  */
-    if(semid)
+    else if ((oflag == 0UL) || (oflag == O_EXCL))
     {
-
-        /* Check if flags are O_CREAT|O_EXCL.  */
-        if( (oflag == O_EXCL) || (oflag & (O_CREAT|O_EXCL )) == (O_CREAT|O_EXCL) )
-        {
-            /* Set appropriate errno.  */
-            posix_errno = EEXIST;
-            posix_set_pthread_errno(EEXIST);
-
-            /* Return ERROR.  */
-            return (( sem_t * ) SEM_FAILED);
-        }
-
-        /* Check if flag is only O_CREAT.  */
-        if( (oflag == O_CREAT) || (oflag==0))
-        {
-            /* Disable interrupts.  */
-            TX_DISABLE
-
-            /* Add the calling thread to the thread list.  */
-            semid -> count++;
-
-            /* Restore interrupts.  */
-            TX_RESTORE
-
-            /* Return semaphore.  */
-            return (( sem_t * ) semid);
-        }
+        error = ENOENT;
     }
+    else
+    {
+        /* Leave the invalid flags error set.  */
+    }
+    TX_RESTORE
+    _tx_thread_system_preempt_check();
 
-    /* Semaphore value large.  */
-    posix_errno = EINVAL;
-    posix_set_pthread_errno(EINVAL);
-
-    /* Return ERROR.  */
-    return (( sem_t * ) SEM_FAILED);
+    if (error != 0U)
+    {
+        posix_errno = error;
+        posix_set_pthread_errno(error);
+        semid = SEM_FAILED;
+    }
+    return(semid);
 }
