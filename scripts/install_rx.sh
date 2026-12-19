@@ -15,7 +15,7 @@
 ##############################################################################
 
 # Install QEMU and build Renesas' GCC for RX (GNURX) from its published
-# sources, for the RXv1 regression suite in test/tx/cmake/rx.
+# sources, for the RX regression suites in test/tx/cmake/rx.
 #
 # The toolchain is built rather than downloaded because the GNURX binaries sit
 # behind a login on llvm-gcc-renesas.com, and Ubuntu packages no rx-elf
@@ -101,12 +101,20 @@ else
     export PATH="${PREFIX}/bin:${PATH}"
 
     # A combined tree builds GCC, libgcc and newlib in one pass, without the
-    # usual bootstrap GCC. Multilibs are disabled: the suite only builds the
-    # default rx600 variant, and RX multilibs would multiply the build time.
+    # usual bootstrap GCC.
     #
-    # The target libraries are built without the RX string instructions, as
-    # the suite itself is; cmake/rxv1_gnu.cmake explains why. That makes newlib
-    # take its plain-loop strlen, strcmp and friends.
+    # GNURX builds over a hundred library variants by default. The suites use
+    # three, all without the RX string instructions (cmake/rx-elf-gcc.cmake
+    # explains why): the default RXv1 one, and those for -mcpu=rx64m (RXv2)
+    # and -misa=v3 (RXv3). MULTILIB_REQUIRED is cut down to those, which
+    # keeps the build to a few extra minutes. CFLAGS_FOR_TARGET builds the
+    # default variant without string instructions too.
+    sed -i '/^MULTILIB_REQUIRED *+=/d' gcc/gcc/config/rx/t-rx
+    cat >> gcc/gcc/config/rx/t-rx <<'MULTILIBS'
+MULTILIB_REQUIRED += mno-allow-string-insns
+MULTILIB_REQUIRED += mno-allow-string-insns/mcpu=rx64m
+MULTILIB_REQUIRED += mno-allow-string-insns/misa=v3
+MULTILIBS
     ln -s ../newlib/newlib gcc/newlib
     ln -s ../newlib/libgloss gcc/libgloss
     mkdir build-gcc
@@ -114,7 +122,7 @@ else
         ../gcc/configure --target=rx-elf \
             --prefix="${PREFIX}" --enable-languages=c --with-newlib \
             --with-pkgversion="GNURX ${GNURX_RELEASE}, built from source" \
-            --disable-multilib --disable-nls --disable-shared \
+            --disable-nls --disable-shared \
             --disable-threads --disable-libssp --disable-libquadmath \
             --disable-libgomp --disable-libatomic --disable-lto \
             CFLAGS_FOR_TARGET="-g -O2 -mno-allow-string-insns" &&

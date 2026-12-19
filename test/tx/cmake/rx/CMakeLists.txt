@@ -15,8 +15,9 @@ cmake_minimum_required(VERSION 3.13 FATAL_ERROR)
 cmake_policy(SET CMP0054 NEW)
 cmake_policy(SET CMP0057 NEW)
 
-# ThreadX regression suite for the RXv1 GNU port, run on QEMU's
-# gdbsim-r5f562n8 (RX62N) machine. Configure with cmake/rxv1_gnu.cmake.
+# ThreadX regression suite for the RX GNU ports, run on QEMU's
+# gdbsim-r5f562n8 (RX62N) machine. Configure with cmake/rxv1_gnu.cmake, or
+# rxv2_gnu.cmake or rxv3_gnu.cmake with a QEMU that runs those cores.
 project(threadx_rx_test LANGUAGES C ASM)
 
 # The same configurations as the RISC-V suite.
