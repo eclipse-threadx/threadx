@@ -8,6 +8,7 @@
  *
  * SPDX-License-Identifier: MIT
  **************************************************************************/
+// Portions of this file were generated with AI assistance.
 
 
 /**************************************************************************/
@@ -60,53 +61,20 @@
 /*    POSIX internal Code                                                 */
 /*                                                                        */
 /**************************************************************************/
-sem_t* posix_find_sem(const CHAR * name)
+sem_t *posix_find_sem(const CHAR *name)
 {
 
-sem_t                  *sem;
-ULONG                   index;
-ULONG                   match;
-CHAR                   *dummy_name;
-CHAR                   *dummy_sem_name;
-ULONG                   namelength;
+sem_t  *sem;
+ULONG   index;
 
-    /* For checking the name.  */
-    for(index = 0,sem = posix_sem_pool;index < SEM_NSEMS_MAX;index ++,sem ++)
+    /* Only linked objects are visible by name.  The caller protects the pool.  */
+    for (index = 0, sem = posix_sem_pool; index < SEM_NSEMS_MAX; index++, sem++)
     {
-        /* Assume the worst case.  */
-        match = TX_FALSE;
-
-        dummy_sem_name = sem->sem_name;
-
-        for(namelength = 0 ,dummy_name = (CHAR *)name ; namelength < 10 ;
-                  namelength ++, dummy_name++,dummy_sem_name ++)
-        {
-            /* Copy name.  */
-            if(* dummy_name == * dummy_sem_name)
-            {
-                /* End of the string.  */
-                if(* dummy_name == '\0')
-                {
-                    match = TX_TRUE;
-                    break;
-                }
-            }/*  Copy name.  */
-            else
-                break;
-        }
-
-        /* Stop searching.  */
-        if ( match == TX_TRUE)
+        if ((sem->in_use != TX_FALSE) && (sem->unlink_flag == TX_FALSE) &&
+            (strcmp(name, sem->sem_name) == 0))
         {
             break;
         }
-    }/* For each semaphore.  */
-    if(match == TX_TRUE)
-    {
-        return(sem);
     }
-
-    /* return NULL.  */
-    sem = NULL;
-    return(sem);
+    return((index < SEM_NSEMS_MAX) ? sem : TX_NULL);
 }

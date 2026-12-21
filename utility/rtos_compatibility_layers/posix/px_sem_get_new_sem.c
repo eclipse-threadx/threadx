@@ -8,6 +8,7 @@
  *
  * SPDX-License-Identifier: MIT
  **************************************************************************/
+// Portions of this file were generated with AI assistance.
 
 
 /**************************************************************************/
@@ -39,8 +40,8 @@
 /*                                                                        */
 /*  DESCRIPTION                                                           */
 /*                                                                        */
-/*    This function attempts to acquire a ThreadX semaphore from          */
-/*    the POSIX semaphore pool.                                           */
+/*    This function attempts to reserve a POSIX semaphore slot while     */
+/*    the caller protects the pool.                                       */
 /*                                                                        */
 /*  INPUT                                                                 */
 /*                                                                        */
@@ -48,7 +49,7 @@
 /*                                                                        */
 /*  OUTPUT                                                                */
 /*                                                                        */
-/*    tx_sem                                ThreadX semaphore pointer     */
+/*    sem                                   Reserved POSIX semaphore slot */
 /*                                                                        */
 /*  CALLS                                                                 */
 /*                                                                        */
@@ -59,35 +60,22 @@
 /*    POSIX internal Code                                                 */
 /*                                                                        */
 /**************************************************************************/
-TX_SEMAPHORE  * posix_get_new_sem(VOID)
+sem_t *posix_get_new_sem(VOID)
 {
 
-ULONG               i;
-TX_SEMAPHORE       *tx_sem;
-sem_t              *sem_ptr;
+ULONG   i;
+sem_t  *sem_ptr;
 
-    /* Loop through the list of semaphores -  */
-    /* try to find one that is not "in use"  */
-    /* Start out pessimistic - assume we won't find a match.  */
-    tx_sem = (TX_SEMAPHORE *)0;
-
-    /* Search the semaphore pool for an available semaphore.  */
+    /* Reserve an available slot while the pool is protected.  */
     for (i = 0, sem_ptr = &(posix_sem_pool[0]);
              i < SEM_NSEMS_MAX;
              i++, sem_ptr++)
     {
-        /* Make sure the semaphore is not already "in use".  */
         if (sem_ptr->in_use == TX_FALSE)
         {
-
-            /* Found one!  */
-            tx_sem = MAKE_TX_SEM(sem_ptr);
-
-            /* This semaphore is now in use.  */
             sem_ptr->in_use = TX_TRUE;
-
             break;
         }
     }
-    return(tx_sem);
+    return((i < SEM_NSEMS_MAX) ? sem_ptr : TX_NULL);
 }
