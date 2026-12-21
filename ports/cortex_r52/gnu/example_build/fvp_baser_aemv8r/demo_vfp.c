@@ -38,6 +38,9 @@
 /*                 Exercised by a lower-priority thread doing continuous  */
 /*                 floating-point work while the tick fires into it.      */
 /*                                                                        */
+/*    The execution notification callback uses caller-saved registers.   */
+/*    Both restore paths must still use the incoming thread pointer.     */
+/*                                                                        */
 /*    Every constant is an exact binary fraction, so the comparisons are  */
 /*    exact and a single corrupted register shows up as a mismatch rather */
 /*    than as rounding noise.  The two threads use disjoint value ranges, */
@@ -80,6 +83,10 @@ static ULONG        thread_fp_busy_stack[DEMO_STACK_SIZE / sizeof(ULONG)];
 
 static volatile ULONG   busy_iterations;
 static volatile ULONG   busy_corruptions;
+
+/* Counted by the scheduler's execution notification callback.  */
+
+extern volatile ULONG   tx_r52_vfp_enter_count;
 
 
 /**************************************************************************/
@@ -230,6 +237,11 @@ static void thread_check_entry(ULONG thread_input)
                        (busy_iterations > 0UL) ? 1U : 0U);
     failures += report("[check] no FP corruption across interrupts         ",
                        (busy_corruptions == 0UL) ? 1U : 0U);
+
+    /* Each sleep switches to the busy thread and back to this thread.  */
+
+    failures += report("[check] execution notifications ran across switches ",
+                       (tx_r52_vfp_enter_count >= (2UL * FP_ITERATIONS)) ? 1U : 0U);
 
     /* The VFP flag must not have aliased tx_thread_filex_ptr.  */
 
