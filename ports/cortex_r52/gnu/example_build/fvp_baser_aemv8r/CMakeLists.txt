@@ -302,6 +302,33 @@ if(TX_R52_ENABLE_FIQ_NESTING)
     )
 endif()
 
+# FIQ preemption with lazy VFP context handling and either FIQ handler.
+if(TX_R52_ENABLE_FIQ AND TX_R52_ENABLE_VFP)
+    add_executable(demo_fiq_vfp.elf EXCLUDE_FROM_ALL
+        ${FVP_DIR}/entry.S
+        ${R52_CONSOLE_SOURCES}
+        ${FVP_DIR}/gicv3.c
+        ${FVP_DIR}/timer.c
+        ${FVP_DIR}/irq_dispatch.c
+        ${FVP_DIR}/tx_initialize_low_level.S
+        ${FVP_DIR}/test/demo_fiq_vfp.c
+        ${FVP_DIR}/test/fiq_vfp_registers.S
+    )
+    target_compile_definitions(demo_fiq_vfp.elf PRIVATE
+        TX_R52_USE_THREADX_IRQ
+        TX_R52_FIQ_PREEMPT_TEST
+    )
+    target_link_libraries(demo_fiq_vfp.elf PRIVATE threadx)
+    target_include_directories(demo_fiq_vfp.elf PRIVATE ${FVP_DIR})
+    target_link_options(demo_fiq_vfp.elf PRIVATE
+        -T${FVP_DIR}/link.lds
+        -nostartfiles
+        -Wl,-Map=demo_fiq_vfp.map
+        ${R52_LINK_QUIET_RWX}
+    )
+    set_target_properties(demo_fiq_vfp.elf PROPERTIES LINK_DEPENDS ${FVP_DIR}/link.lds)
+endif()
+
 # Every image built here, in the order they should be exercised.
 set(R52_IMAGES boot_check.elf demo_coop.elf demo_tick.elf demo_threadx.elf demo_mpu.elf
                demo_clz.elf)
@@ -320,6 +347,9 @@ if(TX_R52_ENABLE_IRQ_NESTING)
 endif()
 if(TX_R52_ENABLE_FIQ_NESTING)
     list(APPEND R52_IMAGES demo_fiq.elf)
+endif()
+if(TARGET demo_fiq_vfp.elf)
+    list(APPEND R52_IMAGES demo_fiq_vfp.elf)
 endif()
 
 # Console backend.  Semihosting is the default because it needs no peripheral

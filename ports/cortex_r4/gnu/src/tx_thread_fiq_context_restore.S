@@ -1,5 +1,6 @@
 @/***************************************************************************
 @ * Copyright (c) 2024 Microsoft Corporation
+@ * Copyright (c) 2026 Eclipse ThreadX contributors
 @ *
 @ * This program and the accompanying materials are made available under the
 @ * terms of the MIT License which is available at
@@ -7,6 +8,7 @@
 @ *
 @ * SPDX-License-Identifier: MIT
 @ **************************************************************************/
+@ Portions of this file were generated with AI assistance.
 @
 @
 @/**************************************************************************/
@@ -180,10 +182,22 @@ __tx_thread_fiq_preempt_restore:
     MOV     r5, #SVC_MODE                       @ Build SVC mode CPSR
     MSR     CPSR_c, r5                          @ Enter SVC mode
     STMDB   sp!, {r0-r3}                        @ Save r0-r3 on thread's stack
-    MOV     r3, #1                              @ Build interrupt stack type
-    STMDB   sp!, {r3, r4}                       @ Save interrupt stack type and SPSR
+@
     LDR     r1, =_tx_thread_current_ptr         @ Pickup address of current thread ptr
     LDR     r0, [r1]                            @ Pickup current thread pointer
+@
+#ifdef TX_ENABLE_VFP_SUPPORT
+    LDR     r2, [r0, #144]                      @ Pickup the VFP enabled flag
+    CMP     r2, #0                              @ Is the VFP enabled?
+    BEQ     _tx_skip_fiq_vfp_save               @ No, skip VFP FIQ save
+    VMRS    r2, FPSCR                           @ Pickup the FPSCR
+    STR     r2, [sp, #-4]!                      @ Save FPSCR
+    VSTMDB  sp!, {D0-D15}                       @ Save D0-D15
+_tx_skip_fiq_vfp_save:
+#endif
+@
+    MOV     r3, #1                              @ Build interrupt stack type
+    STMDB   sp!, {r3, r4}                       @ Save interrupt stack type and SPSR
     STR     sp, [r0, #8]                        @ Save stack pointer in thread control
                                                 @   block  */
 @
