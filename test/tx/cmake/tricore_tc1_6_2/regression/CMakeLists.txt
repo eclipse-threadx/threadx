@@ -18,6 +18,7 @@ project(tricore_tc1_6_2_regression_test LANGUAGES C)
 set(SOURCE_DIR ${CMAKE_CURRENT_LIST_DIR}/../../../regression)
 set(BSP_DIR ${CMAKE_CURRENT_LIST_DIR}/../bsp)
 set(EXAMPLE_DIR ${CMAKE_CURRENT_LIST_DIR}/../../../../../ports/tricore_tc1_6_2/gnu/example_build)
+set(LINKER_SCRIPT ${EXAMPLE_DIR}/sample_threadx.ld)
 
 # Tests that are not in the table test_control_tests[] of testcontrol.c.
 set(separate_test_cases
@@ -66,10 +67,11 @@ function(tricore_test_image name bsp)
         -Wl,--whole-archive ${bsp} -Wl,--no-whole-archive
         azrtos::threadx)
     target_link_options(${name} PRIVATE
-        "SHELL:-T ${EXAMPLE_DIR}/Lcf_Gnuc_Tricore_Tc.lsl"
+        "SHELL:-T \"${LINKER_SCRIPT}\""
+        -Wl,--nmagic
         -Wl,-Map=${CMAKE_CURRENT_BINARY_DIR}/${name}.map)
     set_target_properties(${name} PROPERTIES SUFFIX ".elf"
-        LINK_DEPENDS ${EXAMPLE_DIR}/Lcf_Gnuc_Tricore_Tc.lsl)
+        LINK_DEPENDS "${LINKER_SCRIPT}")
     if(TX_TRICORE_COVERAGE)
         target_link_options(${name} PRIVATE --coverage)
     endif()

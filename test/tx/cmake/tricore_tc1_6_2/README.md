@@ -141,7 +141,7 @@ the back-up clock of 100 MHz. `bsp/` adds:
   fast ASCLIN clock of 100 MHz), sends `printf` output to it through
   `write()`, provides `external_exit()` and starts the test control.
 
-The test links with the example's linker script `Lcf_Gnuc_Tricore_Tc.lsl`.
+The test links with the example's linker script `sample_threadx.ld`.
 It places the section `.bss_cpu1` in DSPR1, and the start-up code clears it.
 
 The build further changes the regression suite:
@@ -153,7 +153,7 @@ The build further changes the regression suite:
   (`.bss_cpu1`). The default of 0x60000 bytes each does not fit the RAM of
   the TC375. The largest test uses about 94 KiB.
 
-The CSA area of CPU0 (`LCF_CSA0_SIZE`, 16 KiB, in `Lcf_Gnuc_Tricore_Tc.lsl`)
+The CSA area of CPU0 (`__CSA_SIZE`, 16 KiB, in `sample_threadx.ld`)
 holds the CSA chains of the 25 threads of the multi-level preemption
 threshold test. With 8 KiB, that test runs out of free CSAs (FCX 0); 12 KiB
 suffice.
