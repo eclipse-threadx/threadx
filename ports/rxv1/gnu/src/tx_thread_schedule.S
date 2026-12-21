@@ -1,5 +1,6 @@
 ;/***************************************************************************
 ; * Copyright (c) 2024 Microsoft Corporation
+; * Copyright (c) 2026 Eclipse ThreadX contributors
 ; *
 ; * This program and the accompanying materials are made available under the
 ; * terms of the MIT License which is available at
@@ -7,6 +8,8 @@
 ; *
 ; * SPDX-License-Identifier: MIT
 ; **************************************************************************/
+
+; Portions of this file were generated with AI assistance.
 ;
 ;
 ;/**************************************************************************/
@@ -143,6 +146,9 @@ __tx_thread_thread_ready:
     MVTACHI R1
 
     POPM   R6-R13                                ; Recover interrupt stack frame
+#ifdef __RX_FPU_INSNS__
+    POPC   FPSW
+#endif
     POPM   R14-R15
     POPM   R3-R5
     POPM   R1-R2
