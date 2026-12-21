@@ -321,7 +321,9 @@ VOID    tx_port_tricore_syscall_hook(UINT id);
 #endif
 
 /* Lower 32 bits of the system timer STM0 of the TC3xx: the default time
-   source of the trace and of the execution profile.  */
+   source of the trace and of the execution profile.
+   MISRA C:2023 Rule 11.4 deviation: the fixed hardware address is converted
+   to a pointer for volatile access to the TIM0 register.  */
 #define TX_PORT_TRICORE_STM0_TIM0                        (*(volatile unsigned int *) 0xF0001010UL)
 
 
@@ -399,24 +401,9 @@ VOID    tx_port_tricore_syscall_hook(UINT id);
 #endif
 
 
-/* Define the clock source for trace event entry time stamp. The following two item are port specific.
-   For example, if the time source is at the address 0x0a800024 and is 16-bits in size, the clock
-   source constants would be:
-
-#define TX_TRACE_TIME_SOURCE                    *((ULONG *) 0x0a800024)
-#define TX_TRACE_TIME_MASK                      0x0000FFFFUL
-
-*/
-
-#ifndef TX_MISRA_ENABLE
+/* Use the free-running STM0 clock for trace entries in all builds.  */
 #ifndef TX_TRACE_TIME_SOURCE
 #define TX_TRACE_TIME_SOURCE                    TX_PORT_TRICORE_STM0_TIM0
-#endif
-#else
-#ifndef TX_TRACE_TIME_SOURCE
-ULONG   _tx_misra_time_stamp_get(VOID);
-#define TX_TRACE_TIME_SOURCE                    _tx_misra_time_stamp_get()
-#endif
 #endif
 
 /* Time source of the execution profile kit.  */
