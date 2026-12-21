@@ -142,7 +142,13 @@ __tx_thread_schedule_loop
 ;
 ;    /* Call the thread entry function to indicate the thread is executing.  */
 ;
+    IF  {TARGET_FPU_VFP} = {TRUE}
+    MOV     r5, r0                              ; Preserve thread pointer for VFP restore
+    ENDIF
     BL      _tx_execution_thread_enter          ; Call the thread execution enter function
+    IF  {TARGET_FPU_VFP} = {TRUE}
+    MOV     r0, r5                              ; Recover thread pointer before restoring r5
+    ENDIF
     ENDIF
 ;
 ;    /* Determine if an interrupt frame or a synchronous task suspension frame

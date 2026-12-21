@@ -647,6 +647,20 @@ if(TX_R52_BUILD_FVP_MODULE_EXAMPLE)
     threadx_r52_add_module_image(fvp_module_properties.elf
         ${MOD_FVP}/sample_threadx_module_properties.c)
 
+    # The VFP demo on the module manager port, with execution notifications
+    # enabled so the callback runs before both VFP restore paths.
+    if(TX_R52_ENABLE_VFP)
+        threadx_r52_add_module_image(fvp_module_vfp.elf ${FVP_DIR}/demo_vfp.c)
+        target_sources(fvp_module_vfp.elf PRIVATE
+            ${FVP_DIR}/test/tx_execution_thread_enter.S
+            ${FVP_DIR}/test/tx_execution_isr_hooks.S
+        )
+        target_compile_definitions(fvp_module_vfp.elf PRIVATE
+            TX_ENABLE_VFP_SUPPORT
+            TX_ENABLE_EXECUTION_CHANGE_NOTIFY
+        )
+    endif()
+
 endif()
 
 # Run a target on the FVP.  Each image exits by itself through the
@@ -705,6 +719,9 @@ if(FVP_BASER_AEMV8R)
         # runner whichever console the rest of the suite was built with.
         if(TX_R52_BUILD_FVP_MODULE_EXAMPLE)
             list(APPEND R52_TEST_IMAGES fvp_module.elf fvp_module_properties.elf)
+            if(TX_R52_ENABLE_VFP)
+                list(APPEND R52_TEST_IMAGES fvp_module_vfp.elf)
+            endif()
         endif()
 
         enable_testing()
