@@ -8,6 +8,7 @@
  *
  * SPDX-License-Identifier: MIT
  **************************************************************************/
+/* Portions of this file were generated with AI assistance. */
 
 
 /**************************************************************************/
@@ -232,7 +233,7 @@ unsigned int                                    _tx_thread_interrupt_control(uns
 #define TX_INTERRUPT_SAVE_AREA                  register INT interrupt_save;
 
 #define TX_DISABLE                              interrupt_save =  _tx_thread_interrupt_control(TX_INT_DISABLE);
-#define TX_RESTORE                              _tx_thread_interrupt_control(interrupt_save);
+#define TX_RESTORE                              (VOID) _tx_thread_interrupt_control(interrupt_save);
 
 #else
 
