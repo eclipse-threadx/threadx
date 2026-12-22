@@ -406,12 +406,12 @@ unsigned int   _tx_thread_interrupt_restore(UINT old_posture);
 #define TX_INTERRUPT_SAVE_AREA                  UINT interrupt_save;
 
 #ifdef TX_ENABLE_FIQ_SUPPORT
-#define TX_DISABLE                              __asm__ volatile (" MRS %0,CPSR; CPSID if ": "=r" (interrupt_save) );
+#define TX_DISABLE                              __asm__ volatile (" MRS %0,CPSR; CPSID if ": "=r" (interrupt_save) :: "memory", "cc");
 #else
-#define TX_DISABLE                              __asm__ volatile (" MRS %0,CPSR; CPSID i ": "=r" (interrupt_save) );
+#define TX_DISABLE                              __asm__ volatile (" MRS %0,CPSR; CPSID i ": "=r" (interrupt_save) :: "memory", "cc");
 #endif
 
-#define TX_RESTORE                              __asm__ volatile (" MSR CPSR_c,%0 "::"r" (interrupt_save) );
+#define TX_RESTORE                              __asm__ volatile (" MSR CPSR_c,%0 "::"r" (interrupt_save) : "memory", "cc");
 
 #endif
 
