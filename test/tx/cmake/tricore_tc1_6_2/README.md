@@ -151,7 +151,10 @@ the back-up clock of 100 MHz. `bsp/` adds:
 - `main.c` replaces `main()` of the example's `sample_threadx.c`, which the
   test does not build. It initialises ASCLIN0 (P14.0, 115200 baud from the
   fast ASCLIN clock of 100 MHz), sends `printf` output to it through
-  `write()`, provides `external_exit()` and starts the test control.
+  `write()`, provides `external_exit()` and starts the test control. It also
+  replaces `_gettimeofday_r()`, because the `gettimeofday()` of the toolchain's
+  libos always reports zero, so that `time()` counts seconds from reset on STM0
+  and wall clock budgets in the regression tests expire.
 
 The test links with the example's linker script `sample_threadx.ld`.
 It places the section `.bss_cpu1` in DSPR1, and the start-up code clears it.

@@ -22,6 +22,8 @@
 
 #include <stddef.h>
 #include <stdio.h>
+#include <reent.h>
+#include <sys/time.h>
 #include "tx_api.h"
 
 
@@ -67,6 +69,14 @@
 #define P14_IOCR0                   (*(volatile unsigned int *) 0xF003AE10UL)
 #define PORT_IOCR0_PC0_MSK          0x000000F8UL
 #define PORT_IOCR0_PC0_ALT2_PP      (0x12UL << 3)
+
+/* STM0: reading TIM0 latches bits 63:32 of the timer into CAP.
+   fSTM = 100 MHz back-up clock / SCU_CCUCON0.STMDIV.  */
+#define STM0_TIM0                   (*(volatile unsigned int *) 0xF0001010UL)
+#define STM0_CAP                    (*(volatile unsigned int *) 0xF000102CUL)
+#define SCU_CCUCON0                 (*(volatile unsigned int *) 0xF0036030UL)
+#define CCUCON0_STMDIV_MSK          0x0000000FUL
+#define BACKUP_CLOCK_FREQUENCY      100000000UL
 
 
 void tx_regression_main(void);
@@ -147,6 +157,28 @@ int write(int desc, void *buf, size_t len)
         uart_put(p[i]);
     }
     return (int) len;
+}
+
+
+/* Replaces _gettimeofday_r() of newlib, which time() calls: the
+   gettimeofday() of libos always reports zero. Time is counted from reset by
+   STM0, so time() advances in wall clock seconds.  */
+int _gettimeofday_r(struct _reent *reent, struct timeval *tv, void *tz)
+{
+    unsigned long long ticks;
+    unsigned long      stm_frequency;
+
+    (void) reent;
+    (void) tz;
+    ticks = STM0_TIM0;
+    ticks |= ((unsigned long long) STM0_CAP) << 32;
+    stm_frequency = BACKUP_CLOCK_FREQUENCY / (SCU_CCUCON0 & CCUCON0_STMDIV_MSK);
+    if (tv != NULL)
+    {
+        tv->tv_sec = (time_t) (ticks / stm_frequency);
+        tv->tv_usec = (suseconds_t) (((ticks % stm_frequency) * 1000000ULL) / stm_frequency);
+    }
+    return 0;
 }
 
 
