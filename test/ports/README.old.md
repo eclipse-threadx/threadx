@@ -20,8 +20,8 @@ The script parameters are case insensitive.
 
 ## Examples:
 
-`azrtos_cicd.old.bat build tx ghs iar`  
-This will build all GHS and IAR example projects.
+`azrtos_cicd.old.bat build tx iar`  
+This will build all IAR example projects.
 
 `azrtos_cicd.old.bat clean tx all`  
 This cleans all ThreadX examples

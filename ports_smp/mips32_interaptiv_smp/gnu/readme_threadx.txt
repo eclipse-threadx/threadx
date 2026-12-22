@@ -41,15 +41,12 @@ application in order to use ThreadX.
 
 3.  Demonstration System
 
-Building the demonstration is easy; simply execute the build_threadx_demo.bat 
-batch file while inside your ThreadX directory on your hard-disk.
+This port does not include a demonstration project.
 
-C:\threadx\mips32_interaptiv\gnu> build_threadx_demo
-
-You should observe the compilation of demo_threadx.c (which is the demonstration 
-application) and linking with tx.a. The resulting file demo_threadx.out is an ELF
-binary file that can be downloaded and executed under simulation or on the MIPS 
-MALTA evaluation board.
+Running ThreadX on a board or a simulator takes startup code, a vector table, an
+interrupt controller driver, a periodic timer and a linker control file. These
+files are specific to the target and are not part of ThreadX. Add them to your own
+project and link it with the ThreadX library.
 
 
 4. System Initialization

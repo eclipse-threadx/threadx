@@ -79,26 +79,10 @@ Write-Verbose ("LogDir: $LogDir")
 
 $cores = @("cortex_a35", "cortex_a53", "cortex_a55", "cortex_a57", "cortex_a65", "cortex_a65ae", "cortex_a72", "cortex_a73", "cortex_a75", "cortex_a76", "cortex_a76ae", "cortex_a77")
 $compilers = @("ac6", "gnu")
-$patches = (
-    ('example_build\sample_threadx\.cproject', (
-        (('value="cortex-a35"'), ('value="cortex-$core_short_lower"')),
-        (('Cortex-A35.AArch64.ARMv8.Neon.Crypto'), ('Cortex-$($core_short_upper).AArch64.ARMv8.Neon.Crypto'))
-    )),
-    ('example_build\tx\.cproject', (
+$patches = @(
+    ,('example_build\tx\.cproject', (
         (('value="cortex-a35"'), ('value="cortex-$($core_short_lower)"')),
         (('Cortex-A35.AArch64.ARMv8.Neon.Crypto'), ('Cortex-$($core_short_upper).AArch64.ARMv8.Neon.Crypto'))
-    )),
-    ('example_build\sample_threadx\sample_threadx.launch', (
-        ('Debug Cortex-A35', 'Debug Cortex-$($core_short_upper)'),
-        ('Base_A35x1', 'Base_$($core_short_upper)x1'),
-        ('base_A35x1', 'base_$($core_short_lower)x1'),
-        ('FVP_Base_Cortex-A35x1', 'FVP_Base_Cortex-$($core_short_upper)x1'),
-        ('Base_A35x2', 'Base_$($core_short_upper)x2'),
-        ('base_A35x2', 'base_$($core_short_lower)x2'),
-        ('FVP_Base_Cortex-A35x2', 'FVP_Base_Cortex-$($core_short_upper)x2'),
-        ('Base_A35x4', 'Base_$($core_short_upper)x4'),
-        ('base_A35x4', 'base_$($core_short_lower)x4'),
-        ('FVP_Base_Cortex-A35x4', 'FVP_Base_Cortex-$($core_short_upper)x4')
     ))
 )
 

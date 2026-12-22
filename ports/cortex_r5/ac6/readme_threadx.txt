@@ -2,10 +2,10 @@
 
                              Using ARM Compiler 6 & DS
 
-1. Import the ThreadX Projects
+1. Import the ThreadX Project
 
-In order to build the ThreadX library and the ThreadX demonstration, first import 
-the 'tx' and 'sample_threadx' projects (located in the "example_build" directory) 
+In order to build the ThreadX library, first import 
+the 'tx' project (located in the "example_build" directory) 
 into your DS workspace.
 
 
@@ -19,23 +19,19 @@ library file tx.a.
 
 3.  Demonstration System
 
-The ThreadX demonstration is designed to execute under the DS debugger on the
-VE_Cortex-R5 Bare Metal simulator.
+This port does not include a demonstration project. The source of the demonstration
+application is in "example_build/sample_threadx/sample_threadx.c".
 
-Building the demonstration is easy; simply right-click the Eclipse project 
-"sample_threadx" and then select the "Build Project" button. You should now observe 
-the compilation and assembly of the ThreadX demonstration. This project build produces 
-the ThreadX library file sample_threadx.axf. Next, expand the demo ThreadX project folder 
-in the Project Explorer window, right-click on the 'cortex-r5_tx.launch' file, click
-'Debug As', and then click 'cortex-r5_tx' from the submenu. This will cause the
-debugger to load the sample_threadx.axf ELF file and run to main. You are now ready 
-to execute the ThreadX demonstration.
+Running ThreadX on a board or a simulator takes startup code, a vector table, an
+interrupt controller driver, a periodic timer and a linker control file. These
+files are specific to the target and are not part of ThreadX. Add them to your own
+project and link it with the ThreadX library.
 
 
 4.  System Initialization
 
 The entry point in ThreadX for the Cortex-R5 using ARM tools is at label 
-"Vectors". This is defined within startup.S in the sample_threadx project. In addition, 
+"Vectors". It must be defined in your startup code. In addition, 
 this is where all static and global pre-set C variable initialization processing 
 takes place.
 
@@ -104,7 +100,7 @@ following sub-sections:
 
 7.1  Vector Area
 
-The Cortex-R5 vectors start at address zero. The demonstration system startup
+The Cortex-R5 vectors start at address zero. The startup
 reset.S file contains the vectors and is loaded at address zero. On actual 
 hardware platforms, this area might have to be copied to address 0. 
 
@@ -306,7 +302,7 @@ ThreadX will still run.
 
 To add the timer interrupt processing, simply make a call to 
 _tx_timer_interrupt in the IRQ processing. An example of this can be
-found in the file tx_initialize_low_level.S for the demonstration system.
+found in the file tx_initialize_low_level.S.
 
 
 9.  Revision History
