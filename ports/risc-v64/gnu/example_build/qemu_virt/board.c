@@ -8,6 +8,7 @@
 /*                                                                         */
 /* SPDX-License-Identifier: MIT                                            */
 /***************************************************************************/
+/* Portions of this file were generated with AI assistance. */
 
 #include "plic.h"
 #include "hwtimer.h"
@@ -17,7 +18,7 @@
 
 void *memset(void *des, int c, size_t n)
 {
-    unsigned char *target = des;
+    volatile unsigned char *target = (volatile unsigned char *)des;
 
     for (size_t i = 0; i < n; i++)
         target[i] = (unsigned char)c;
