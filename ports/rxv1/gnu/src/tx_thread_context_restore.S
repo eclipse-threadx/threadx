@@ -1,5 +1,6 @@
 ;/***************************************************************************
 ; * Copyright (c) 2024 Microsoft Corporation
+; * Copyright (c) 2026 Eclipse ThreadX contributors
 ; *
 ; * This program and the accompanying materials are made available under the
 ; * terms of the MIT License which is available at
@@ -7,6 +8,8 @@
 ; *
 ; * SPDX-License-Identifier: MIT
 ; **************************************************************************/
+
+; Portions of this file were generated with AI assistance.
 ;
 ;
 ;/**************************************************************************/
@@ -100,6 +103,9 @@ __tx_thread_context_restore:
 ;       and return to the point of interrupt.  */
 ;
 __tx_thread_nested_restore:
+#ifdef __RX_FPU_INSNS__
+     POPC    FPSW                                ; Restore FPU status
+#endif
      POPM    R14-R15                             ; Restore R14-R15
      POPM    R3-R5                               ; Restore R3-R5
      POPM    R1-R2                               ; Restore R1-R2
@@ -129,6 +135,9 @@ __tx_thread_not_nested_restore:
 ;
 __tx_thread_no_preempt_restore:
      SETPSW  U                                   ; User stack
+#ifdef __RX_FPU_INSNS__
+     POPC    FPSW                                ; Restore FPU status
+#endif
      POPM    R14-R15                             ; Restore R14-R15
      POPM    R3-R5                               ; Restore R3-R5
      POPM    R1-R2                               ; Restore R1-R2
@@ -163,8 +172,9 @@ __tx_thread_dont_save_ts:
      SETPSW   U                                  ; User stack
      PUSHM    R6-R13
 
-     MVFACHI   R5
-     MVFACMI   R6
+     MVFACHI   R5                                ; Save accumulator bits 63:16; RXv1
+     MVFACMI   R6                                ; cannot read bits 15:0
+     SHLL      #16, R6                           ; MVTACLO takes bits 31:0
      PUSHM     R5-R6
 
 ;

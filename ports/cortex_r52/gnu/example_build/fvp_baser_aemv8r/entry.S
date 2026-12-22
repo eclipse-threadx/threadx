@@ -621,10 +621,10 @@ el1_trap_fiq:
      * returns the spurious INTID and leaves the interrupt pending, which
      * presents as an FIQ storm rather than as an error.
      *
-     * FIQ mode banks r8-r12 as well as SP and LR, so the INTID cannot ride in a
-     * high register across the switch to System mode the way r4 does on the IRQ
-     * path.  r4 is not banked in FIQ mode either, so it still works, and it is
-     * pushed on the FIQ stack as well so a nested level cannot lose it.
+     * FIQ mode banks r8-r12 as well as SP and LR.  Carry the INTID across the
+     * switch to System mode in r4, which is shared between the modes.  Save
+     * the incoming r4 before assigning the INTID so both the thread and an
+     * outer handler retain their register value.
      */
 
     b       _tx_thread_fiq_context_save
@@ -632,18 +632,18 @@ el1_trap_fiq:
     .global __tx_fiq_processing_return
 __tx_fiq_processing_return:
 #ifdef TX_ENABLE_FIQ_NESTING
+    stmdb   sp!, {r4, r5}
     bl      gicv3_acknowledge_group0
     mov     r4, r0
-    stmdb   sp!, {r4, r5}
 
     bl      _tx_thread_fiq_nesting_start
     mov     r0, r4
     bl      board_fiq_service
     bl      _tx_thread_fiq_nesting_end
 
-    ldmia   sp!, {r4, r5}
     mov     r0, r4
     bl      gicv3_end_of_interrupt_group0
+    ldmia   sp!, {r4, r5}
 #else
     bl      board_fiq_handler
 #endif

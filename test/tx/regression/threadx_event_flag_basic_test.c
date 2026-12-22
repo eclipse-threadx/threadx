@@ -508,6 +508,15 @@ ULONG   actual_events;
     }
 #endif
 
+    /* A timeout also returns TX_NO_EVENTS, but records this group in the
+       thread's suspension control block. This is the first wait on group_0.  */
+    status =  tx_event_flags_get(&group_0, 0, TX_OR, &actual_events, 10);
+    if ((status != TX_NO_EVENTS) || (thread_0.tx_thread_suspend_control_block == &group_0))
+    {
+        printf("ERROR #21b: zero-event wait did not return without suspending\n");
+        test_control_return(1);
+    }
+
     /* Attempt to get events from an empty event flag group.  AND option.  */
     status =  tx_event_flags_get(&group_0, 0x80008000, TX_AND, &actual_events, TX_NO_WAIT);
 
