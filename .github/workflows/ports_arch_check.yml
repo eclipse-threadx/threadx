@@ -80,5 +80,18 @@ jobs:
           exit 1
         fi
 
-
-
+    - name: Compare Bash and PowerShell Armv8-A generation
+      run: |
+        set -eu
+        scratch="$(mktemp -d)"
+        trap 'rm -rf "$scratch"' EXIT
+        for generator in bash powershell; do
+          mkdir -p "$scratch/$generator/ports_arch"
+          cp -R ports_arch/ARMv8-A "$scratch/$generator/ports_arch/"
+        done
+        (cd "$scratch/bash/ports_arch/ARMv8-A" && ./update.sh --port-sets tx,tx_smp \
+            --copy-common-files --copy-port-files --copy-example --patch-files)
+        (cd "$scratch/powershell/ports_arch/ARMv8-A" && pwsh -NoProfile -Command \
+            './update.ps1 -PortSets tx,tx_smp -CopyCommonFiles -CopyPortFiles -CopyExample -PatchFiles')
+        diff -r "$scratch/bash/ports" "$scratch/powershell/ports"
+        diff -r "$scratch/bash/ports_smp" "$scratch/powershell/ports_smp"

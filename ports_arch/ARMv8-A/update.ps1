@@ -65,6 +65,8 @@
 
 )
 
+$ErrorActionPreference = "Stop"
+
 Write-Host "Update the ARMv8 ports"
 
 Write-Verbose ("Script directory: $ScriptDir")
@@ -151,6 +153,29 @@ ForEach ($PortSet in $PortSets) {
             }
 
             If ($PortSet -eq 'txm_smp') {
+            }
+
+            If ($PortSet -eq "tx" -and $compiler -eq "gnu" -and $CopyExample) {
+                $targetCore = $core -Replace "^cortex_",""
+                $qemuCore = switch -Regex ($targetCore) {
+                    "^a34$" { "a35" }
+                    "^a73$" { "a72" }
+                    "^a(65|65ae|75|76ae|77)$" { "a76" }
+                    default { $targetCore }
+                }
+                $exampleDir = Join-Path $destination_directory "example_build"
+                New-Item -Path $exampleDir -ItemType Directory -Force | Out-Null
+                Copy-FilesVerbose -source "threadx\example\gnu\*" -destination_directory $exampleDir
+                If ($qemuCore -eq $targetCore) {
+                    $modelNote = "QEMU emulates the target Cortex-$($targetCore.ToUpperInvariant()) directly."
+                } Else {
+                    $modelNote = "QEMU uses Cortex-$($qemuCore.ToUpperInvariant()) as a stand-in for Cortex-$($targetCore.ToUpperInvariant())."
+                }
+                $readme = (Resolve-Path -LiteralPath (Join-Path $exampleDir "readme.md")).ProviderPath
+                $content = [IO.File]::ReadAllText($readme)
+                $content = $content.Replace("@TARGET@", $targetCore.ToUpperInvariant())
+                $content = $content.Replace("@CORE@", $targetCore).Replace("@QEMU_CORE@", $qemuCore)
+                [IO.File]::WriteAllText($readme, $content.Replace("@MODEL_NOTE@", $modelNote))
             }
 
             If ($PatchFiles) {

@@ -1,42 +1,36 @@
-                     Microsoft's Azure RTOS ThreadX for Cortex-A35
+                         Eclipse ThreadX for Cortex-A35
 
-                         Using the ARM GNU Compiler & DS
+                           Using the Arm GNU Toolchain
 
-1. Import the ThreadX Project
+1.  Configuring the ThreadX Build
 
-In order to build the ThreadX library, first import
-the 'tx' project (located in the "example_build" directory)
-into your DS workspace.
+Configure CMake from the repository root using cmake/cortex_a35.cmake as
+the toolchain file. See example_build/readme.md for the tools and commands.
 
 
 2.  Building the ThreadX run-time Library
 
-Building the ThreadX library is easy; simply select the Eclipse project file
-"tx" and then select the build button. You should now observe the compilation
-and assembly of the ThreadX library. This project build produces the ThreadX
-library file tx.a.
+Build the CMake target threadx to produce libthreadx.a.
 
 
 3.  Demonstration System
 
-This port does not include a demonstration project.
-
-Running ThreadX on a board or a simulator takes startup code, a vector table, an
-interrupt controller driver, a periodic timer and a linker control file. These
-files are specific to the target and are not part of ThreadX. Add them to your own
-project and link it with the ThreadX library.
+The CMake example in example_build runs on the QEMU virt machine. It supplies
+startup code, exception vectors, interrupt controller and timer drivers, and a
+linker script. See example_build/readme.md for the build and test commands.
 
 
 4.  System Initialization
 
-The entry point in ThreadX for the Cortex-A35 using GCC tools is at label
-"start64". This is defined within the GCC compiler's startup code. In addition,
-this is where all static and global pre-set C variable initialization processing
-takes place.
+The QEMU example starts at example_reset in example_build/boot.S. It sets up
+the stacks and enters EL1 from EL2 when needed. At EL1 it installs the exception
+vectors and clears zero-initialized storage. The ELF image supplies initialized
+data. example_main sets up the board and calls tx_kernel_enter.
 
-The ThreadX tx_initialize_low_level.s file is responsible for determining the
-first available RAM address for use by the application, which is supplied as the
-sole input parameter to your application definition function, tx_application_define.
+The port's src/tx_initialize_low_level.S saves the system stack pointer and
+uses the linker-defined symbol __top_of_ram as the first available RAM address.
+ThreadX passes that address to tx_application_define. The QEMU example reserves
+its application storage statically.
 
 
 5.  Register Usage and Stack Frames
