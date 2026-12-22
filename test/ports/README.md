@@ -78,7 +78,7 @@ This cleans all examples matching all the keywords; these are ThreadX (not Threa
 Like the example above, but it builds the matching examples.
 
 `pwsh -Command .\azrtos_cicd.ps1 -MatchKeywords 'TX ','Cortex M7' -StartCLI`
-Start CLI environments for all ThreadX for Cortex M7 examples (IAR, ARM compiler v5, ARM compiler v6, GHS, ...).
+Start CLI environments for all ThreadX for Cortex M7 examples (IAR, ARM compiler v5, ARM compiler v6, ...).
 From these you can use the commands 'realclean','clean','build','test' to call these operations and see the output on the console.
 
 Here is a list of commonly used commands that you can directly cut/paste into your command line:

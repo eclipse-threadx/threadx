@@ -19,12 +19,13 @@ application in order to use ThreadX.
 
 2.  Demonstration System
 
-Building the demonstration is easy; simply execute the build_threadx_sample.bat 
-batch file while inside the "example_build" directory. 
+Execute the build_threadx_sample.bat batch file while inside the "example_build"
+directory. You should observe the compilation of sample_threadx.c (which is the
+demonstration application) and linking with tx.a.
 
-You should observe the compilation of sample_threadx.c (which is the demonstration 
-application) and linking with TX.A. The resulting file DEMO is a binary file 
-that can be downloaded and executed.
+The resulting file, sample_threadx.out, shows that ThreadX builds and links. It
+cannot be run: tx_initialize_low_level.S programs no interrupt controller and no
+timer. Add support for those on your target.
 
 
 3.  System Initialization

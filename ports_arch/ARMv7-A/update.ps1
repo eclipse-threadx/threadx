@@ -80,20 +80,10 @@ Write-Verbose ("LogDir: $LogDir")
 $cores = @("cortex_a5", "cortex_a7", "cortex_a8", "cortex_a9", "cortex_a12", "cortex_a15", "cortex_a17")
 $compilers = @("ac6", "gnu")
 #$compilers = @("ac5", "ac6", "gnu", "iar")
-$patches = (
-    ('example_build\sample_threadx\.cproject', (
+$patches = @(
+    ,('example_build\tx\.cproject', (
         ('value=`"cortex-a7`"', 'value=`"cortex-$($core_short_lower)`"'),
         ('Cortex-A7.NoFPU', 'Cortex-$($core_short_upper).NoFPU')
-    )),
-    ('example_build\tx\.cproject', (
-        ('value=`"cortex-a7`"', 'value=`"cortex-$($core_short_lower)`"'),
-        ('Cortex-A7.NoFPU', 'Cortex-$($core_short_upper).NoFPU')
-    )),
-    ('example_build\sample_threadx\sample_threadx.launch', (
-        ('Debug Cortex-A7', 'Debug Cortex-$($core_short_upper)'),
-        ('VE_Cortex_A7x1', 'VE_Cortex_$($core_short_upper)x1'),
-        ('ve_cortex_a7x1', 've_cortex_$($core_short_lower)x1'),
-		('FVP_VE_Cortex-A7x1', 'FVP_VE_Cortex-$($core_short_upper)x1')
     ))
 )
 
