@@ -19,14 +19,12 @@ application in order to use ThreadX.
 
 2.  Demonstration System
 
-The ThreadX demonstration is designed to execute under the ARM Cortex-A7x4 FVP.
+This port does not include a demonstration project.
 
-Building the demonstration is easy; simply execute the build_threadx_sample.bat
-batch file while inside the "example_build" directory.
-
-You should observe the compilation of sample_threadx.c (which is the demonstration
-application) and linking with TX.A. The resulting file DEMO is a binary file
-that can be downloaded and executed.
+Running ThreadX on a board or a simulator takes startup code, a vector table, an
+interrupt controller driver, a periodic timer and a linker control file. These
+files are specific to the target and are not part of ThreadX. Add them to your own
+project and link it with the ThreadX library.
 
 
 3.  System Initialization
@@ -111,7 +109,7 @@ following sub-sections:
 
 6.1  Vector Area
 
-The Cortex-A7 vectors start at address zero. The demonstration system startup
+The Cortex-A7 vectors start at address zero. The startup
 Init area contains the vectors and is loaded at address zero. On actual
 hardware platforms, this area might have to be copied to address 0.
 

@@ -96,7 +96,7 @@ The master branch has the most recent code with all new features and bug fixes. 
 ```
 arc_em      cortex_a12        cortex_m0     cortex_r4
 arc_hs      cortex_a15        cortex_m23    cortex_r5
-arm11       cortex_a17        cortex_m3     cortex_r7
+arm11       cortex_a17        cortex_m3
 arm9        cortex_a34        cortex_m33
 c667x       cortex_a35        cortex_m4
 linux       cortex_a5         cortex_m55

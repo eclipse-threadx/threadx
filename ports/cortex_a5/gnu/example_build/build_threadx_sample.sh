@@ -60,8 +60,5 @@ esac
 "${CC}" ${TARGET_FLAGS} -c -g -mcpu=cortex-a5 reset.S
 "${CC}" ${TARGET_FLAGS} -c -g -mcpu=cortex-a5 crt0.S
 "${CC}" ${TARGET_FLAGS} -c -g -mcpu=cortex-a5 tx_initialize_low_level.S
-"${CC}" ${TARGET_FLAGS} -c -g -mcpu=cortex-a5 MP_GIC.S
-"${CC}" ${TARGET_FLAGS} -c -g -mcpu=cortex-a5 MP_PrivateTimer.S
-"${CC}" ${TARGET_FLAGS} -c -g -mcpu=cortex-a5 v7.s
 "${CC}" ${TARGET_FLAGS} -c -g -mcpu=cortex-a5 -I../../../../common/inc -I../inc sample_threadx.c
-"${CC}" ${TARGET_FLAGS} -g -nostartfiles -mcpu=cortex-a5 -T sample_threadx.ld ${SYSCALL_LIB} -o sample_threadx.out -Wl,-Map=sample_threadx.map MP_GIC.o MP_PrivateTimer.o v7.o crt0.o reset.o tx_initialize_low_level.o sample_threadx.o tx.a
+"${CC}" ${TARGET_FLAGS} -g -nostartfiles -mcpu=cortex-a5 -T sample_threadx.ld ${SYSCALL_LIB} -o sample_threadx.out -Wl,-Map=sample_threadx.map crt0.o reset.o tx_initialize_low_level.o sample_threadx.o tx.a

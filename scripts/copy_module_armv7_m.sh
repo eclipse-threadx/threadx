@@ -12,7 +12,7 @@
 
 
 # There is only one tx_port.h file that covers three architectures: M3/M4/M7 and four tools: ac5/ac6/gnu/iar.
-# This file is in threadx/ports_module/armv7-m/inc. We are going to ignore GHS.
+# This file is in threadx/ports_module/armv7-m/inc.
 
 set -e
 

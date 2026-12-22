@@ -143,19 +143,9 @@ for port_set in ${port_sets}; do
             fi
 
             if [ "${patch_files}" -eq 1 ]; then
-                sample_cproject="${destination_directory}/example_build/sample_threadx/.cproject"
-                patch_file "${sample_cproject}" 'value="cortex-a7"' "value=\"cortex-${core_short_lower}\""
-                patch_file "${sample_cproject}" 'Cortex-A7.NoFPU' "Cortex-${core_short_upper}.NoFPU"
-
                 tx_cproject="${destination_directory}/example_build/tx/.cproject"
                 patch_file "${tx_cproject}" 'value="cortex-a7"' "value=\"cortex-${core_short_lower}\""
                 patch_file "${tx_cproject}" 'Cortex-A7.NoFPU' "Cortex-${core_short_upper}.NoFPU"
-
-                launch="${destination_directory}/example_build/sample_threadx/sample_threadx.launch"
-                patch_file "${launch}" 'Debug Cortex-A7'    "Debug Cortex-${core_short_upper}"
-                patch_file "${launch}" 'VE_Cortex_A7x1'     "VE_Cortex_${core_short_upper}x1"
-                patch_file "${launch}" 've_cortex_a7x1'     "ve_cortex_${core_short_lower}x1"
-                patch_file "${launch}" 'FVP_VE_Cortex-A7x1' "FVP_VE_Cortex-${core_short_upper}x1"
             fi
         done
     done
