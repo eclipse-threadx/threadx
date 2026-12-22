@@ -27,10 +27,24 @@
 
    RXv1 cannot read accumulator bits 15:0 (it has no MVFACLO), so no port can
    preserve them there; the RXv1 patterns keep them zero and the check reads
-   bits 63:16 through MVFACHI and MVFACMI.  */
+   bits 63:16 through MVFACHI and MVFACMI.
+
+   GCC builds use inline assembly. CC-RX builds, run by the local harness in
+   test/tx/cmake/rx/ccrx, use its set_fpsw, get_fpsw, set_acc and get_acc
+   intrinsics, which cover RXv1 only.  */
 
 #include   <stdio.h>
 #include   "tx_api.h"
+
+#if defined(__CCRX__)
+#include   <machine.h>
+#if !defined(__RXV1)
+#error "The CC-RX build of this test supports RXv1 only."
+#endif
+#define RX_CONTEXT_RXV1
+#elif defined(__RXv1__)
+#define RX_CONTEXT_RXV1
+#endif
 
 #define ROUNDS                  20
 
@@ -50,7 +64,7 @@ typedef struct CONTEXT_REGS_STRUCT
     ULONG   fpsw;
     ULONG   acc0_hi;
     ULONG   acc0_lo;            /* RXv1: bits 47:16 as read by MVFACMI.  */
-#if !defined(__RXv1__)
+#if !defined(RX_CONTEXT_RXV1)
     ULONG   acc0_gu;
     ULONG   acc1_hi;
     ULONG   acc1_lo;
@@ -68,7 +82,7 @@ static void pattern_make(CONTEXT_REGS *regs, ULONG seed, ULONG rounding)
 
     regs -> fpsw =     rounding | ((seed & 1UL) << 8);
     regs -> acc0_hi =  0x13570000UL ^ (seed * 0x01020304UL);
-#if defined(__RXv1__)
+#if defined(RX_CONTEXT_RXV1)
     regs -> acc0_lo =  0x9BDF0000UL ^ (seed << 16);
 #else
     regs -> acc0_lo =  0x9BDF1234UL ^ (seed * 0x04030201UL);
@@ -85,8 +99,12 @@ static void pattern_make(CONTEXT_REGS *regs, ULONG seed, ULONG rounding)
 static void regs_load(const CONTEXT_REGS *regs)
 {
 
+#if defined(__CCRX__)
+    set_fpsw(regs -> fpsw);
+    set_acc((signed long long) (((unsigned long long) regs -> acc0_hi << 32) | regs -> acc0_lo));
+#else
     __asm__ volatile ("mvtc %0, fpsw" : : "r" (regs -> fpsw));
-#if defined(__RXv1__)
+#if defined(RX_CONTEXT_RXV1)
     __asm__ volatile ("mvtaclo %0" : : "r" (regs -> acc0_lo));
     __asm__ volatile ("mvtachi %0" : : "r" (regs -> acc0_hi));
 #else
@@ -97,18 +115,29 @@ static void regs_load(const CONTEXT_REGS *regs)
     __asm__ volatile ("mvtachi %0, a1" : : "r" (regs -> acc1_hi));
     __asm__ volatile ("mvtacgu %0, a1" : : "r" (regs -> acc1_gu));
 #endif
+#endif
 }
 
 
 static void regs_read(CONTEXT_REGS *regs)
 {
 
+#if defined(__CCRX__)
+unsigned long long  acc;
+
+
+    regs -> fpsw =  get_fpsw() & FPSW_MASK;
+    /* get_acc() returns bits 63:16, with bits 15:0 zero.  */
+    acc =  (unsigned long long) get_acc();
+    regs -> acc0_hi =  (ULONG) (acc >> 32);
+    regs -> acc0_lo =  (regs -> acc0_hi << 16) | ((ULONG) acc >> 16);
+#else
 ULONG   value;
 
 
     __asm__ volatile ("mvfc fpsw, %0" : "=r" (value));
     regs -> fpsw =  value & FPSW_MASK;
-#if defined(__RXv1__)
+#if defined(RX_CONTEXT_RXV1)
     __asm__ volatile ("mvfachi %0" : "=r" (regs -> acc0_hi));
     __asm__ volatile ("mvfacmi %0" : "=r" (regs -> acc0_lo));
 #else
@@ -118,6 +147,7 @@ ULONG   value;
     __asm__ volatile ("mvfachi #0, a1, %0" : "=r" (regs -> acc1_hi));
     __asm__ volatile ("mvfaclo #0, a1, %0" : "=r" (regs -> acc1_lo));
     __asm__ volatile ("mvfacgu #0, a1, %0" : "=r" (regs -> acc1_gu));
+#endif
 #endif
 }
 
@@ -133,7 +163,7 @@ CONTEXT_REGS    want;
     regs_read(&actual);
     want =  *expected;
     want.fpsw &=  FPSW_MASK;
-#if defined(__RXv1__)
+#if defined(RX_CONTEXT_RXV1)
     /* MVFACMI reads bits 47:16: the low half of HI and the high half of LO.  */
     want.acc0_lo =  (expected -> acc0_hi << 16) | (expected -> acc0_lo >> 16);
 #endif
@@ -149,7 +179,7 @@ CONTEXT_REGS    want;
                actual.acc0_hi, actual.acc0_lo, want.acc0_hi, want.acc0_lo);
         return(1);
     }
-#if !defined(__RXv1__)
+#if !defined(RX_CONTEXT_RXV1)
     if ((actual.acc0_gu != want.acc0_gu) || (actual.acc1_gu != want.acc1_gu))
     {
         printf("%s: guard bits A0 0x%08lx A1 0x%08lx, expected 0x%08lx 0x%08lx\n", where,
