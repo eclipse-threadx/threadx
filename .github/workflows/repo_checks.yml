@@ -61,3 +61,6 @@ jobs:
 
     - name: Check the AI disclosure comments
       run: scripts/check_ai_disclosure.sh
+
+    - name: Check for restricted copyright notices
+      run: scripts/check_restricted_notices.sh

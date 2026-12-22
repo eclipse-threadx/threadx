@@ -9,10 +9,9 @@ and it does not install a vector table. ThreadX will therefore not receive a
 timer tick on this example, so threads that rely on time slicing or on
 `tx_thread_sleep()` will not run as intended.
 
-For a model targeted example with a GIC, a private timer and a vector table
-installed, see the Cortex-A5, A7, A8 or A9 example builds. Those carry the
-matching support files (`MP_GIC`, `MP_PrivateTimer`, `v7.s`) and target the
-Versatile Express fixed virtual platforms.
+Startup code for a specific board or model, an interrupt controller driver and a
+timer driver are not included. Add them to `tx_initialize_low_level.S` and to the
+link to run ThreadX on a target.
 
 ## Building
 

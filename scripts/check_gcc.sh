@@ -318,9 +318,6 @@ CMAKE_EXAMPLE_CORES="cortex_r52"
 #   and _fini symbols. Those come from crti.o and crtn.o, which -nostartfiles
 #   leaves out, so newlib's fini.c cannot resolve them and the link ends with
 #   "undefined reference to `_fini'".
-#
-# The 27 AArch64 examples failed the same way until #673, which links crti.o
-# and crtn.o back. They are deliberately absent from this list: they link.
 EXAMPLES_EXPECTED_TO_FAIL="arm9 arm11 cortex_r4 cortex_r5"
 
 failures=0
