@@ -179,7 +179,7 @@ function(register_rx_test test_name)
                 $<TARGET_FILE:${test_name}> $<TARGET_FILE:${test_name}>.bin
         VERBATIM)
     add_test(
-        NAME ${CMAKE_BUILD_TYPE}::rxv1::${test_name}
+        NAME ${CMAKE_BUILD_TYPE}::${THREADX_ARCH}::${test_name}
         COMMAND ${Python3_EXECUTABLE} ${RUNNER}
                 --qemu ${QEMU_SYSTEM_RX}
                 --image $<TARGET_FILE:${test_name}>.bin
@@ -187,7 +187,7 @@ function(register_rx_test test_name)
     )
     # The slowest test takes about 12 seconds under -icount, so 120 still
     # leaves ten times the headroom while keeping a hang from stalling CI.
-    set_tests_properties(${CMAKE_BUILD_TYPE}::rxv1::${test_name}
+    set_tests_properties(${CMAKE_BUILD_TYPE}::${THREADX_ARCH}::${test_name}
         PROPERTIES TIMEOUT 180)
 endfunction()
 

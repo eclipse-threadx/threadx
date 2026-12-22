@@ -11,32 +11,7 @@
 #
 # SPDX-License-Identifier: MIT and CC0-1.0
 
-# RXv1 with Renesas' GNURX, which scripts/install_rx.sh builds from source;
-# rx-elf-gcc must be on PATH. -mcpu=rx600 is the RX62N core that QEMU models.
-set(CMAKE_SYSTEM_NAME Generic)
-set(CMAKE_SYSTEM_PROCESSOR rx)
+# RXv1: the RX62N core that QEMU's gdbsim-r5f562n8 machine models.
 set(THREADX_ARCH "rxv1")
-set(THREADX_TOOLCHAIN "gnu")
-
-set(CMAKE_C_COMPILER    rx-elf-gcc)
-set(CMAKE_ASM_COMPILER  rx-elf-gcc)
-set(CMAKE_OBJCOPY       rx-elf-objcopy CACHE FILEPATH "objcopy")
-set(CMAKE_OBJDUMP       rx-elf-objdump CACHE FILEPATH "objdump")
-
-set(CMAKE_FIND_ROOT_PATH_MODE_PROGRAM NEVER)
-set(CMAKE_FIND_ROOT_PATH_MODE_LIBRARY ONLY)
-set(CMAKE_FIND_ROOT_PATH_MODE_INCLUDE ONLY)
-set(CMAKE_FIND_ROOT_PATH_MODE_PACKAGE ONLY)
-
-set(CMAKE_TRY_COMPILE_TARGET_TYPE STATIC_LIBRARY)
-
-# -mno-allow-string-insns keeps SUNTIL, SWHILE, SCMPU and RMPA out of the code
-# and, through the multilib it selects, out of newlib's strlen and strcmp.
-# QEMU before 10.0 loses the registers those instructions write (fixed by
-# QEMU commit 0ce0739d), so on Ubuntu 24.04's QEMU 8.2 strlen() returns
-# 0xFFFFFFFF; test/tx/cmake/rx/check_unsupported_insns.cmake fails any image that
-# still contains one.
-set(ARCH_FLAGS "-mcpu=rx600 -mlittle-endian-data -mno-allow-string-insns")
-set(CMAKE_C_FLAGS   "${ARCH_FLAGS}" CACHE INTERNAL "c compiler flags")
-set(CMAKE_ASM_FLAGS "${ARCH_FLAGS} -D__ASSEMBLER__" CACHE INTERNAL "asm compiler flags")
-set(CMAKE_EXE_LINKER_FLAGS "${ARCH_FLAGS}" CACHE INTERNAL "exe link flags")
+set(RX_CPU_FLAGS "-mcpu=rx600")
+include(${CMAKE_CURRENT_LIST_DIR}/rx-elf-gcc.cmake)

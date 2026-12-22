@@ -17,7 +17,7 @@
 #
 # - SUNTIL, SWHILE, SCMPU and RMPA: QEMU before 10.0 does not write back the
 #   registers they update (fixed by QEMU commit 0ce0739d). The suite avoids
-#   them with -mno-allow-string-insns; see cmake/rxv1_gnu.cmake.
+#   them with -mno-allow-string-insns; see cmake/rx-elf-gcc.cmake.
 # - SCcond with a memory operand: every QEMU release to date decodes it with
 #   the wrong length; the fix is not upstream yet. GCC does not emit
 #   this form in the suite today, but nothing prevents it.

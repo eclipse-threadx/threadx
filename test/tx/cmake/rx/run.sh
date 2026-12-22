@@ -16,12 +16,15 @@
 
 set -e
 
-# RXv1 regression test build/test runner, modelled on ../riscv/run.sh.
-# Usage: run.sh <build|test> [all|<config> ...]
+# RX regression test build/test runner, modelled on ../riscv/run.sh.
+# Usage: run.sh <arch> <build|test> [all|<config> ...]
+#   arch: rxv1, rxv2 or rxv3; RXv2 and RXv3 need a QEMU with their
+#   instructions added, as QEMU models only the RXv1 core of the RX62N.
 
 function help() {
-    echo "Usage: $0 <command> [all|<build_configuration> ...]"
+    echo "Usage: $0 <arch> <command> [all|<build_configuration> ...]"
     echo ""
+    echo "  arch:    rxv1 | rxv2 | rxv3"
     echo "  command: build | test"
     echo ""
     echo "Available build configurations:"
@@ -43,7 +46,7 @@ function validate() {
 function generate() {
     local arch=$1
     local build=$2
-    local toolchain_file="${REPO_ROOT}/cmake/rxv1_gnu.cmake"
+    local toolchain_file="${REPO_ROOT}/cmake/${arch}_gnu.cmake"
     local build_dir
 
     build_dir="build/${arch}_${build}"
@@ -104,12 +107,17 @@ result=$(sed -n "/(BUILD_CONFIGURATIONS/,/)/p" CMakeLists.txt | sed ':label;N;s/
 IFS=' '
 read -ra build_configurations <<< "$result"
 
-if [ $# -lt 1 ]; then
+if [ $# -lt 2 ]; then
     help
 fi
 
-# The build directories keep the RISC-V layout, build/<arch>_<config>.
-arch=rxv1
+arch=$1
+shift
+
+if [ "$arch" != "rxv1" ] && [ "$arch" != "rxv2" ] && [ "$arch" != "rxv3" ]; then
+    echo "Error: arch must be 'rxv1', 'rxv2' or 'rxv3'"
+    help
+fi
 
 command=$1
 shift
