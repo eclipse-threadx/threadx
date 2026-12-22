@@ -114,6 +114,9 @@ example, not the copy in `bsp/`.
 | `threadx_tricore_timer_compare_test.c` | The ThreadX timer keeps running when the timer interrupt is so late that STM0 has passed the next compare or is about to reach it |
 | `threadx_tricore_execution_profile_test.c` | The times of the execution profile kit are correct when interrupts nest, in a thread and in the idle loop; built only in `execution_profile_build` |
 | `threadx_tricore_csa_depletion_test.c` | The setup of a thread succeeds with two CSAs left before `LCX`; with fewer, it raises the context list depletion trap (FCD), and the CPU stays in the loop of `_tx_thread_stack_build` if the trap handler returns |
+| `threadx_tricore_interrupt_dispatch_test.c` | The dispatch interrupt and the end of a time slice do not switch out a thread that has disabled preemption; `_tx_thread_context_save` and `_tx_thread_context_restore` have no effect |
+| `threadx_tricore_syscall_hook_default_test.c` | The weak default of `tx_port_tricore_syscall_hook` stops the CPU with interrupts disabled (checked by the debugger) |
+| `threadx_tricore_csa_list_end_test.c` | The setup of a thread raises the free context list underflow trap (FCU, class 3, TIN 4) when the free context list ends after one CSA (checked by the debugger) |
 
 A port test image prints its result and ends with:
 
@@ -122,6 +125,15 @@ A port test image prints its result and ends with:
 **** Test Summary:  Tests Passed:  1   Tests Failed:  0    System Errors:   0
 **** REGRESSION EXIT CODE 0 ****
 ```
+
+Two port tests end with the CPU stopped instead, and the debugger checks the
+result after the line `Running TriCore ... Test`. `tricore_syscall_hook_default.elf`
+passes if the CPU stays in `tx_port_tricore_syscall_hook` with `ICR.IE` = 0
+and `test_stop_id` is 1. `tricore_csa_list_end.elf` passes if the CPU stays in
+`tx_trap_error_hook` with `ICR.IE` = 0, `test_trap_count` is 1,
+`test_trap_class` is 3 and `test_trap_tin` is 4. Both functions execute
+`DEBUG` in their loop, so a debugger with debug events enabled halts there;
+resume once before saving the coverage counters.
 
 ## Board support
 

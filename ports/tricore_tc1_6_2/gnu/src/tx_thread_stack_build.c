@@ -85,11 +85,11 @@ VOID   _tx_thread_stack_build(TX_THREAD *thread_ptr, VOID (*function_ptr)(VOID))
 {
 
     TX_INTERRUPT_SAVE_AREA
-    UINT first_csa_pcxi_link_word = 0;
-    UINT second_csa_pcxi_link_word = 0;
+    UINT first_csa_pcxi_link_word;
+    UINT second_csa_pcxi_link_word;
     UINT lcx_link_word;
-    UINT * first_csa_ptr = TX_NULL;
-    UINT * second_csa_ptr = TX_NULL;
+    UINT * first_csa_ptr;
+    UINT * second_csa_ptr;
     UINT * thread_stack_ptr = (UINT *)((UINT)thread_ptr->tx_thread_stack_end & ~(TX_PORT_TRICORE_STACK_ALIGNMENT - 1U));
 
 
@@ -105,16 +105,15 @@ VOID   _tx_thread_stack_build(TX_THREAD *thread_ptr, VOID (*function_ptr)(VOID))
        receive one of them.  */
     lcx_link_word = __mfcr(TX_PORT_TRICORE_CSFR_LCX) & TX_PORT_TRICORE_CSA_LINK_MASK;
 
-    /* Get first free Context Save Area. */
+    /* Get first free Context Save Area. The return from
+       _tx_thread_csa_release has put a CSA at the head of the free list, so
+       FCX is not zero.  */
     first_csa_pcxi_link_word = __mfcr(TX_PORT_TRICORE_CSFR_FCX) & TX_PORT_TRICORE_CSA_LINK_MASK;
     first_csa_ptr = _tx_thread_decode_link_word(first_csa_pcxi_link_word);
 
-    if( first_csa_ptr != TX_NULL )
-    {
-        /* Get second free Context Save Area. */
-        second_csa_pcxi_link_word = first_csa_ptr[TX_PORT_TRICORE_CSA_PCXI_LINK_WORD] & TX_PORT_TRICORE_CSA_LINK_MASK;
-        second_csa_ptr = _tx_thread_decode_link_word(second_csa_pcxi_link_word);
-    }
+    /* Get second free Context Save Area. */
+    second_csa_pcxi_link_word = first_csa_ptr[TX_PORT_TRICORE_CSA_PCXI_LINK_WORD] & TX_PORT_TRICORE_CSA_LINK_MASK;
+    second_csa_ptr = _tx_thread_decode_link_word(second_csa_pcxi_link_word);
 
     if( ( second_csa_ptr != TX_NULL ) && ( second_csa_pcxi_link_word != lcx_link_word ) )
     {
@@ -133,7 +132,7 @@ VOID   _tx_thread_stack_build(TX_THREAD *thread_ptr, VOID (*function_ptr)(VOID))
         _svlcx();
         while (TX_TRUE)
         {
-
+            _nop();
         }
     }
 

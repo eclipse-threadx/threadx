@@ -237,9 +237,9 @@ VOID __attribute__( ( weak ) ) tx_port_tricore_syscall_hook(UINT id)
     (VOID) id;
 
     _disable();
-    _debug();
     while (TX_TRUE)
     {
+        _debug();
     }
 }
 

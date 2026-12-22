@@ -181,23 +181,17 @@ configuration of test/tx/cmake/tricore_tc1_6_2 (see its README.md). The
 coverage build of the test measures the line and branch coverage of the
 common sources, the port and the utilities.
 
-The tests do not execute the following code of the port:
+The tests execute every line and both outcomes of every branch of the port,
+with one exception: the loop at the end of _tx_thread_schedule, and in the
+release_build and minsizerel_build configurations its closing brace. The
+system call TX_PORT_TRICORE_SYSCALL_ID_SCHEDULE returns to the first thread,
+never to _tx_thread_schedule, so the loop cannot be reached. It stops the CPU
+if the system call returns.
 
-  - The loop at the end of _tx_thread_schedule. The system call
-    TX_PORT_TRICORE_SYSCALL_ID_SCHEDULE returns to the first thread, never
-    to _tx_thread_schedule. The loop only stops the CPU if it returns.
-
-  - The body of the weak default of tx_port_tricore_syscall_hook, which stops
-    the CPU. The port test threadx_tricore_syscall_hook_test.c reaches the
-    hook, but replaces the weak default with its own function.
-
-  - _tx_thread_context_save and _tx_thread_context_restore. Both functions
-    are empty and exist for interrupt handlers written for other ports
-    (section 7); nothing in the port calls them.
-
-With TX_PORT_USE_CCPN, gcov counts the branches of each inlined copy of
-__disable_interrupts in tx_port.h separately. Each outcome of the CCPN
-comparison is taken in at least one copy, but not in every copy.
+gcov counts the branches of each inlined copy of a function in tx_port.h
+separately. Each outcome of the conditions in __disable_interrupts and
+_tx_thread_system_return_inline is taken in at least one copy, but not in
+every copy.
 
 
 12. Revision History
