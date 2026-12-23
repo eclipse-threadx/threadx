@@ -22,7 +22,7 @@
 /* The example links without a C library; ThreadX needs memset.  */
 void *memset(void *des, int c, size_t n)
 {
-    unsigned char *target = des;
+    volatile unsigned char *target = (volatile unsigned char *)des;
 
     for (size_t i = 0; i < n; i++)
         target[i] = (unsigned char)c;
