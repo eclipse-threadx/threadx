@@ -32,6 +32,27 @@ There are several operations that can be performed by the CI/CD system:
 * CertificationTest: test examples using the certification test suite.
 * HardwareTest: test examples using attached hardware.
 
+## Armv8-A single-core GNU examples
+
+The examples in this table use CMake and run through CTest on QEMU `virt`
+with GICv3. Build and run instructions are in each port's example README.
+
+| Build target | QEMU CPU |
+| --- | --- |
+| [Cortex-A34](../../ports/cortex_a34/gnu/example_build/readme.md) | Cortex-A35 stand-in |
+| [Cortex-A35](../../ports/cortex_a35/gnu/example_build/readme.md) | Cortex-A35 |
+| [Cortex-A53](../../ports/cortex_a53/gnu/example_build/readme.md) | Cortex-A53 (EL1 and EL2 entry) |
+| [Cortex-A55](../../ports/cortex_a55/gnu/example_build/readme.md) | Cortex-A55 |
+| [Cortex-A57](../../ports/cortex_a57/gnu/example_build/readme.md) | Cortex-A57 |
+| [Cortex-A65](../../ports/cortex_a65/gnu/example_build/readme.md) | Cortex-A76 stand-in |
+| [Cortex-A65AE](../../ports/cortex_a65ae/gnu/example_build/readme.md) | Cortex-A76 stand-in |
+| [Cortex-A72](../../ports/cortex_a72/gnu/example_build/readme.md) | Cortex-A72 |
+| [Cortex-A73](../../ports/cortex_a73/gnu/example_build/readme.md) | Cortex-A72 stand-in |
+| [Cortex-A75](../../ports/cortex_a75/gnu/example_build/readme.md) | Cortex-A76 stand-in |
+| [Cortex-A76](../../ports/cortex_a76/gnu/example_build/readme.md) | Cortex-A76 |
+| [Cortex-A76AE](../../ports/cortex_a76ae/gnu/example_build/readme.md) | Cortex-A76 stand-in |
+| [Cortex-A77](../../ports/cortex_a77/gnu/example_build/readme.md) | Cortex-A76 stand-in |
+
 ## azrtos_cicd.ps1
 This is the main entry point for Azure RTOS ThreadX CI/CD operations.
 To get detailed usage information use the PowerShell Get-Help command passing this script as a parameter.

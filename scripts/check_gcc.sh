@@ -305,7 +305,7 @@ C_CORES="cortex_m0 cortex_m4 cortex_m23 cortex_m33 cortex_m55 cortex_a7 cortex_a
 # Example builds driven by CMake rather than by a build_threadx.sh pair. These
 # are covered by their own stage below, so the script-driven loop passes over
 # them without reporting them as a gap.
-CMAKE_EXAMPLE_CORES="cortex_r52"
+CMAKE_EXAMPLE_CORES="cortex_r52 cortex_a34 cortex_a35 cortex_a53 cortex_a55 cortex_a57 cortex_a65 cortex_a65ae cortex_a72 cortex_a73 cortex_a75 cortex_a76 cortex_a76ae cortex_a77"
 
 # Example builds that are not expected to link, with the reason. Named by
 # their port directory, which covers both ports/ and ports_smp/. Listed
@@ -610,14 +610,16 @@ if [ "$no_examples" -eq 0 ]; then
     else
         for core in $CMAKE_EXAMPLE_CORES; do
             build_dir="$(mktemp -d)"
-            # ARM_TOOLCHAIN_PATH follows --arm-none-eabi, so this stage uses
-            # the same compiler as every other stage rather than the absolute
-            # path cmake/cortex_r52.cmake pins by default.
+            toolchain="cmake/${core}.cmake"
+            if [ "$core" = cortex_r52 ]; then
+                options=(-DARM_TOOLCHAIN_PATH="$(dirname "$CC_ARM")"
+                         -DTX_R52_BUILD_FVP_EXAMPLE=ON -DTX_R52_ENABLE_MPU=ON)
+            else
+                options=(-DTX_ARMV8A_BUILD_QEMU_EXAMPLE=ON -DTX_ARMV8A_EXAMPLE_TESTS=OFF)
+            fi
             if cmake -S . -B "$build_dir" -G Ninja \
-                    -DCMAKE_TOOLCHAIN_FILE="cmake/${core}.cmake" \
-                    -DARM_TOOLCHAIN_PATH="$(dirname "$CC_ARM")" \
-                    -DTX_R52_BUILD_FVP_EXAMPLE=ON \
-                    -DTX_R52_ENABLE_MPU=ON >"$build_dir/configure.log" 2>&1; then
+                    -DCMAKE_TOOLCHAIN_FILE="$toolchain" "${options[@]}" \
+                    >"$build_dir/configure.log" 2>&1; then
                 # Read the image list from the generated graph instead of
                 # repeating it here, so adding a target cannot silently escape
                 # this check. The images are EXCLUDE_FROM_ALL, so "ninja" alone

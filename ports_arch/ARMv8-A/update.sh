@@ -28,10 +28,8 @@
 #                 --copy-example --copy-validation-test --copy-regression-test \
 #                 --patch-files
 #
-# --copy-example, --copy-validation-test and --copy-regression-test are
-# accepted and ignored, exactly as in update.ps1, where they are declared as
-# parameters but never consulted. They are kept so that both scripts take the
-# same command line.
+# --copy-validation-test and --copy-regression-test are accepted without
+# generating tests, matching the PowerShell command line.
 
 set -eu
 
@@ -50,6 +48,7 @@ compilers="ac6 gnu"
 port_sets=""
 copy_common_files=0
 copy_port_files=0
+copy_example=0
 patch_files=0
 
 usage() {
@@ -67,8 +66,8 @@ while [ "$#" -gt 0 ]; do
         --copy-common-files)    copy_common_files=1; shift ;;
         --copy-port-files)      copy_port_files=1;   shift ;;
         --patch-files)          patch_files=1;       shift ;;
-        # Accepted and ignored, as in update.ps1.
-        --copy-example|--copy-validation-test|--copy-regression-test) shift ;;
+        --copy-example)        copy_example=1;      shift ;;
+        --copy-validation-test|--copy-regression-test) shift ;;
         -h|--help)              usage 0 ;;
         *) echo "Error: unknown option '$1'" >&2; usage ;;
     esac
@@ -152,6 +151,28 @@ for port_set in ${port_sets}; do
                 if [ "${copy_port_files}" -eq 1 ]; then
                     copy_files "threadx_smp/ports/${compiler}" "${destination_directory}"
                 fi
+            fi
+
+            if [ "${port_set}" = "tx" ] && [ "${compiler}" = "gnu" ] &&
+               [ "${copy_example}" -eq 1 ]; then
+                case "${core}" in
+                    cortex_a34) qemu_core=a35 ;;
+                    cortex_a73) qemu_core=a72 ;;
+                    cortex_a65|cortex_a65ae|cortex_a75|cortex_a76ae|cortex_a77) qemu_core=a76 ;;
+                    *) qemu_core="${core_short_lower}" ;;
+                esac
+                example_directory="${destination_directory}/example_build"
+                mkdir -p "${example_directory}"
+                copy_files "threadx/example/gnu" "${example_directory}"
+                patch_file "${example_directory}/readme.md" "@TARGET@" "${core_short_upper}"
+                patch_file "${example_directory}/readme.md" "@CORE@" "${core_short_lower}"
+                patch_file "${example_directory}/readme.md" "@QEMU_CORE@" "${qemu_core}"
+                if [ "${qemu_core}" != "${core_short_lower}" ]; then
+                    model_note="QEMU uses Cortex-${qemu_core^^} as a stand-in for Cortex-${core_short_upper}."
+                else
+                    model_note="QEMU emulates the target Cortex-${core_short_upper} directly."
+                fi
+                patch_file "${example_directory}/readme.md" "@MODEL_NOTE@" "${model_note}"
             fi
 
             if [ "${patch_files}" -eq 1 ]; then
