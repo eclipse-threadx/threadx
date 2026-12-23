@@ -86,7 +86,7 @@ VOID   _tx_thread_stack_build(TX_THREAD *thread_ptr, VOID (*function_ptr)(VOID))
 
     TX_INTERRUPT_SAVE_AREA
     UINT first_csa_pcxi_link_word;
-    UINT second_csa_pcxi_link_word;
+    UINT second_csa_pcxi_link_word = 0U;
     UINT lcx_link_word;
     UINT * first_csa_ptr;
     UINT * second_csa_ptr = TX_NULL;
@@ -110,7 +110,7 @@ VOID   _tx_thread_stack_build(TX_THREAD *thread_ptr, VOID (*function_ptr)(VOID))
     first_csa_ptr = _tx_thread_decode_link_word(first_csa_pcxi_link_word);
     _dsync();
 
-    if( first_csa_ptr != TX_NULL )
+    if( ( first_csa_ptr != TX_NULL ) && ( first_csa_pcxi_link_word != lcx_link_word ) )
     {
         /* Get second free Context Save Area. */
         second_csa_pcxi_link_word = first_csa_ptr[TX_PORT_TRICORE_CSA_PCXI_LINK_WORD] & TX_PORT_TRICORE_CSA_LINK_MASK;
@@ -128,14 +128,13 @@ VOID   _tx_thread_stack_build(TX_THREAD *thread_ptr, VOID (*function_ptr)(VOID))
     else
     {
 
-        /* The first SVLCX takes the first CSA. The second SVLCX takes the
-           CSA that LCX points to and raises FCD, or raises FCU if the list
-           ends at the first CSA.  */
+        /* The SVLCX that takes the CSA that LCX points to raises FCD. The
+           second SVLCX raises FCU if the list ends at the first CSA.  */
         _svlcx();
         _svlcx();
         while (TX_TRUE)
         {
-            _nop();
+            _debug();
         }
     }
 
@@ -175,6 +174,8 @@ VOID   _tx_thread_csa_release(TX_THREAD *thread_ptr)
 
     if (head_csa_link_word != 0U)
     {
+        _dsync();
+
         /* A free CSA links by its address only.  */
         csa_ptr = _tx_thread_decode_link_word(head_csa_link_word);
         while ((csa_ptr[TX_PORT_TRICORE_CSA_PCXI_LINK_WORD] & TX_PORT_TRICORE_CSA_LINK_MASK) != TX_PORT_TRICORE_CSA_LINK_WORD_END_OF_CHAIN)
@@ -184,7 +185,6 @@ VOID   _tx_thread_csa_release(TX_THREAD *thread_ptr)
         }
 
         TX_DISABLE
-        _dsync();
         csa_ptr[TX_PORT_TRICORE_CSA_PCXI_LINK_WORD] = __mfcr(TX_PORT_TRICORE_CSFR_FCX);
         __mtcr(TX_PORT_TRICORE_CSFR_FCX, head_csa_link_word);
         _isync();

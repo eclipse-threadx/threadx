@@ -29,9 +29,8 @@
 
    Setup: thread 2 is created suspended, and its CSAs are released. Thread 0
    disables interrupts and ends the free context list after its second CSA:
-   the call of _tx_thread_stack_build takes the first, and the second, which
-   the return from _tx_thread_csa_release puts back at the head of the list,
-   is then the last free CSA. Thread 0 calls _tx_thread_stack_build for
+   the call of _tx_thread_stack_build takes the first, and the second is then
+   the last free CSA. Thread 0 calls _tx_thread_stack_build for
    thread 2, as tx_thread_reset does.
 
    Test case 1: free context list ends after one CSA

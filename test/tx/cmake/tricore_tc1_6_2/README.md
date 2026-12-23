@@ -61,9 +61,12 @@ code of its own in the port: `disable_inline_build` (`TX_DISABLE_INLINE`),
 one builds into `build/<configuration>/regression/`:
 `regression.elf`, `regression.map` and `regression.hex`.
 
-`release_build` and `minsizerel_build` set no option. They compile with the
-flags of the build types Release (`-O2`) and MinSizeRel (`-Os`) of
-`cmake/tricore_tc1_6_2.cmake`; all other configurations compile with `-O0`.
+`release_build`, `minsizerel_build` and `o3_build` set no option. The first
+two compile with the flags of the build types Release (`-O2`) and MinSizeRel
+(`-Os`) of `cmake/tricore_tc1_6_2.cmake`, `o3_build` compiles with `-O3`; all
+other configurations compile with `-O0`. With `-O3`, the compiler inlines
+`_tx_thread_csa_release` into `_tx_thread_stack_build`, so only this
+configuration tests the check of the first free CSA against `LCX`.
 
 In `execution_profile_build`, the scheduler calls
 `_tx_execution_thread_enter()` and `_tx_execution_thread_exit()`, and the
@@ -113,7 +116,7 @@ example, not the copy in `bsp/`.
 | `threadx_tricore_syscall_hook_test.c` | `tx_port_tricore_syscall_hook` runs at a CCPN of at least `TX_PORT_TRICORE_DISPATCH_PRIORITY` and never lowers the CCPN of the calling thread; a hook that enables interrupts and makes a thread ready is not switched out before it returns |
 | `threadx_tricore_timer_compare_test.c` | The ThreadX timer keeps running when the timer interrupt is so late that STM0 has passed the next compare or is about to reach it |
 | `threadx_tricore_execution_profile_test.c` | The times of the execution profile kit are correct when interrupts nest, in a thread and in the idle loop; built only in `execution_profile_build` |
-| `threadx_tricore_csa_depletion_test.c` | The setup of a thread succeeds with two CSAs left before `LCX`; with fewer, it raises the context list depletion trap (FCD), and the CPU stays in the loop of `_tx_thread_stack_build` if the trap handler returns |
+| `threadx_tricore_csa_depletion_test.c` | The setup of a thread succeeds with two CSAs left before `LCX`; with fewer, it raises the context list depletion trap (FCD) and does not return, even if the trap handler does |
 | `threadx_tricore_interrupt_dispatch_test.c` | The dispatch interrupt and the end of a time slice do not switch out a thread that has disabled preemption; `_tx_thread_context_save` and `_tx_thread_context_restore` have no effect |
 | `threadx_tricore_syscall_hook_default_test.c` | The weak default of `tx_port_tricore_syscall_hook` stops the CPU with interrupts disabled (checked by the debugger) |
 | `threadx_tricore_csa_list_end_test.c` | The setup of a thread raises the free context list underflow trap (FCU, class 3, TIN 4) when the free context list ends after one CSA (checked by the debugger) |

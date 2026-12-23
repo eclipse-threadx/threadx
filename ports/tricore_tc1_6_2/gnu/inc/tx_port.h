@@ -576,8 +576,8 @@ __attribute__( ( always_inline ) ) static inline void _tx_thread_dispatch_reques
 /* PSW.IS is 1 after reset, and start-up code may keep it. The initialisation runs on the user stack, so
    _tx_initialize_kernel_enter clears PSW.IS: traps and interrupts then switch to the interrupt stack, and
    TX_THREAD_GET_SYSTEM_STATE does not take the initialisation for an interrupt handler. The clear shall be
-   inline code of _tx_initialize_kernel_enter, which does not return: the return from a called function
-   would restore the PSW of its caller.  */
+   inline code, because the return from a function restores the PSW of its caller. For the same reason,
+   PSW.IS has its previous value again after _tx_initialize_kernel_setup, which also uses this macro.  */
 #define TX_PORT_SPECIFIC_PRE_INITIALIZATION     __mtcr(TX_PORT_TRICORE_CSFR_PSW, __mfcr(TX_PORT_TRICORE_CSFR_PSW) & ~(1UL << TX_PORT_TRICORE_PSW_IS_OFF)); \
                                                 _isync();
 

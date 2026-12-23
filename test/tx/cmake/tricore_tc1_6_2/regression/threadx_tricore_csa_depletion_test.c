@@ -31,8 +31,9 @@
 
    tx_trap_error_hook of this test replaces the weak default of the example,
    which stops the CPU. It restores LCX and returns from the trap with
-   interrupts enabled, so that thread 0 can preempt thread 1 and read the
-   address at which thread 1 was interrupted.
+   interrupts enabled, so that thread 0 can preempt thread 1. The test does
+   not check which instruction raises FCD, because this depends on the
+   functions that the compiler inlines.
 
    The handler returns to the setup only to reach the endless loop in test
    case 2. The weak default never returns. The handler of an application shall
@@ -52,18 +53,17 @@
 
      Action:    Thread 1 sets up thread 2. The trap handler returns to
                 _tx_thread_stack_build.
-     Expected:  - The setup raises FCD once, in _tx_thread_stack_build;
-                  otherwise ERROR #5.
-                - Thread 1 stays in _tx_thread_stack_build, and thread 2
-                  receives no context; otherwise ERROR #6.
+     Expected:  - The setup raises FCD; otherwise ERROR #5.
+                - The setup does not return, and thread 2 receives no
+                  context; otherwise ERROR #6.
 
    Test case 3: no CSA left
 
      Action:    Thread 1 sets up thread 2. The trap handler does not return to
                 the setup; thread 1 continues in test_parked.
-     Expected:  - The first call in _tx_thread_stack_build, of
-                  _tx_thread_csa_release, raises FCD; otherwise ERROR #7.
-                - Thread 2 receives no context; otherwise ERROR #8.
+     Expected:  - The setup raises FCD; otherwise ERROR #7.
+                - The setup does not return, and thread 2 receives no
+                  context; otherwise ERROR #8.
 
    After each test case, the free context list shall have its initial length;
    otherwise ERROR #9. The test prints ERROR #1 or #2 if the setup fails. The
@@ -97,9 +97,6 @@
 #define TEST_WAIT_TICKS             5UL
 
 
-/* First address after _tx_thread_stack_build, defined by the compiler.  */
-extern UCHAR            _tx_thread_stack_build_end[];
-
 static TX_THREAD        thread_0;
 static TX_THREAD        thread_1;
 static TX_THREAD        thread_2;
@@ -110,15 +107,10 @@ static UCHAR            *thread_2_stack;
 static UINT             initial_lcx;
 static volatile UINT    trap_returns;
 static volatile ULONG   trap_count;
-static volatile UINT    trap_class_taken;
-static volatile UINT    trap_tin_taken;
-static volatile ULONG   trap_address;
 static volatile UINT    setup_returned;
 static volatile ULONG   thread_2_counter;
 
-/* Addresses at which thread 0 has preempted thread 1 in test case 2, and the
-   length of the free context list.  */
-static ULONG            loop_address[2];
+/* Length of the free context list.  */
 static ULONG            initial_csas;
 static ULONG            final_csas;
 
@@ -162,12 +154,9 @@ ULONG   return_address;
     return_address =  (ULONG) __builtin_return_address(0);
 
     trap_count++;
-    trap_class_taken =  trap_class;
-    trap_tin_taken =    tin;
-    trap_address =      return_address;
 
-    /* Only the first trap of a test case is expected.  */
-    while ((trap_count != 1UL) || (trap_class != TEST_TRAP_CLASS))
+    /* Only FCD is expected.  */
+    while ((trap_class != TEST_TRAP_CLASS) || (tin != TEST_TRAP_TIN_FCD))
     {
         _debug();
     }
@@ -257,8 +246,6 @@ UINT    status;
 
     trap_returns =      handler_returns;
     trap_count =        0UL;
-    trap_class_taken =  0U;
-    trap_tin_taken =    0U;
     setup_returned =    TX_FALSE;
     initial_csas =      free_csas();
 
@@ -303,23 +290,10 @@ static void __attribute__((noinline)) setup_cleanup(void)
 }
 
 
-/* Returns TX_TRUE if the address lies in _tx_thread_stack_build.  */
-
-static UINT    in_stack_build(ULONG address)
-{
-
-    return(((address >= (ULONG) _tx_thread_stack_build) &&
-            (address < (ULONG) _tx_thread_stack_build_end)) ? TX_TRUE : TX_FALSE);
-}
-
-
 /* Define the test threads.  */
 
 static void    thread_0_entry(ULONG thread_input)
 {
-
-UINT    i;
-
 
     (void) thread_input;
 
@@ -353,23 +327,14 @@ UINT    i;
 
     /* Test case 2: one CSA left.  */
     setup_run(1UL, TX_TRUE);
-    if ((trap_count != 1UL) || (trap_class_taken != TEST_TRAP_CLASS) ||
-        (trap_tin_taken != TEST_TRAP_TIN_FCD) || (in_stack_build(trap_address) == TX_FALSE))
+    if (trap_count == 0UL)
     {
 
         printf("ERROR #5\n");
         test_control_return(1);
     }
 
-    /* The lower context of a preempted thread holds the address at which it
-       continues.  */
-    for (i = 0U; i < 2U; i++)
-    {
-        loop_address[i] =  _tx_thread_decode_link_word(thread_1.tx_thread_csa)[TX_PORT_TRICORE_CSA_LOWER_CONTEXT_A11_RA];
-        tx_thread_sleep(TEST_WAIT_TICKS);
-    }
-    if ((in_stack_build(loop_address[0]) == TX_FALSE) || (in_stack_build(loop_address[1]) == TX_FALSE) ||
-        (setup_returned != TX_FALSE) || (thread_2.tx_thread_csa != 0U))
+    if ((setup_returned != TX_FALSE) || (thread_2.tx_thread_csa != 0U))
     {
 
         printf("ERROR #6\n");
@@ -379,8 +344,7 @@ UINT    i;
 
     /* Test case 3: no CSA left.  */
     setup_run(0UL, TX_FALSE);
-    if ((trap_count != 1UL) || (trap_class_taken != TEST_TRAP_CLASS) ||
-        (trap_tin_taken != TEST_TRAP_TIN_FCD) || (trap_address != (ULONG) _tx_thread_csa_release))
+    if (trap_count == 0UL)
     {
 
         printf("ERROR #7\n");

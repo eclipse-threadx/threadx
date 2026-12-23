@@ -171,7 +171,7 @@ would not run before the next interrupt.
 The example build scripts compile with -O0 -g3 for debugging.
 cmake/tricore_tc1_6_2.cmake compiles with -O0 -g3 for the build type Debug,
 -O2 for Release, -O2 -g3 for RelWithDebInfo and -Os for MinSizeRel. The
-regression test passes with -O0, -O2 and -Os. TX_DISABLE_ERROR_CHECKING
+regression test passes with -O0, -O2, -O3 and -Os. TX_DISABLE_ERROR_CHECKING
 removes the ThreadX API error checking.
 
 
@@ -185,15 +185,15 @@ common sources, the port and the utilities.
 The tests execute every line and both outcomes of every branch of the port,
 with two exceptions:
 
-  - The loop at the end of _tx_thread_schedule, and in the release_build and
-    minsizerel_build configurations its closing brace. The system call
-    TX_PORT_TRICORE_SYSCALL_ID_SCHEDULE returns to the first thread, never to
-    _tx_thread_schedule, so the loop cannot be reached. It stops the CPU if
-    the system call returns.
+  - The loop at the end of _tx_thread_schedule, and in the release_build,
+    minsizerel_build and o3_build configurations its closing brace. The
+    system call TX_PORT_TRICORE_SYSCALL_ID_SCHEDULE returns to the first
+    thread, never to _tx_thread_schedule, so the loop cannot be reached. It
+    stops the CPU if the system call returns.
 
   - The case of an empty free context list in _tx_thread_stack_build. The
-    return from _tx_thread_csa_release puts a CSA at the head of the list, so
-    the check of the first CSA does not fail.
+    list continues after the CSA that LCX points to, so an earlier context
+    save raises FCD before the list is empty.
 
 gcov counts the branches of each inlined copy of a function in tx_port.h
 separately. Each outcome of the conditions in __disable_interrupts and

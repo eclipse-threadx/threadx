@@ -31,7 +31,7 @@ set(BUILD_CONFIGURATIONS default_build disable_notify_callbacks_build
                          disable_inline_build port_use_ccpn_build
                          timer_process_in_isr_build not_interruptable_build
                          execution_profile_build
-                         release_build minsizerel_build)
+                         release_build minsizerel_build o3_build)
 set(CMAKE_CONFIGURATION_TYPES
     ${BUILD_CONFIGURATIONS}
     CACHE STRING "list of supported configuration types" FORCE)
@@ -66,13 +66,17 @@ set(not_interruptable_build -DTX_QUEUE_MESSAGE_MAX_SIZE=32 -DTX_NOT_INTERRUPTABL
 set(execution_profile_build -DTX_QUEUE_MESSAGE_MAX_SIZE=32 -DTX_EXECUTION_PROFILE_ENABLE)
 
 # The configurations with the optimisation of the Release and MinSizeRel build
-# types of the toolchain file. All other configurations compile with -O0.
+# types of the toolchain file, and with -O3. All other configurations compile
+# with -O0.
 set(release_build -DTX_QUEUE_MESSAGE_MAX_SIZE=32)
 set(minsizerel_build -DTX_QUEUE_MESSAGE_MAX_SIZE=32)
+set(o3_build -DTX_QUEUE_MESSAGE_MAX_SIZE=32)
 if(CMAKE_BUILD_TYPE STREQUAL "release_build")
     separate_arguments(REGRESSION_OPTIMIZATION UNIX_COMMAND "${CMAKE_C_FLAGS_RELEASE}")
 elseif(CMAKE_BUILD_TYPE STREQUAL "minsizerel_build")
     separate_arguments(REGRESSION_OPTIMIZATION UNIX_COMMAND "${CMAKE_C_FLAGS_MINSIZEREL}")
+elseif(CMAKE_BUILD_TYPE STREQUAL "o3_build")
+    set(REGRESSION_OPTIMIZATION -O3)
 else()
     set(REGRESSION_OPTIMIZATION -O0)
 endif()
