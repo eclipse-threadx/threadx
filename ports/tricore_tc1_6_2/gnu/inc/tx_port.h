@@ -283,6 +283,7 @@ VOID    tx_port_tricore_syscall_hook(UINT id);
 #define TX_PORT_TRICORE_INTERRUPT(isr, priority)                                                    \
     __asm__ (".pushsection .intvec_tc0_" TX_PORT_TRICORE_EXPAND_STRINGIFY(priority)                 \
              ", \"ax\", @progbits\n"                                                                \
+             "    .align  5\n"                                                                      \
              "    svlcx\n"                                                                          \
              "    movh.a  %a14, hi:" #isr "\n"                                                      \
              "    lea     %a14, [%a14]lo:" #isr "\n"                                                \
@@ -318,6 +319,10 @@ VOID    tx_port_tricore_syscall_hook(UINT id);
 
 #ifndef TX_PORT_TRICORE_TIMER_INTERRUPT_PRIORITY
 #define TX_PORT_TRICORE_TIMER_INTERRUPT_PRIORITY         2
+#endif
+
+#if (TX_PORT_TRICORE_DISPATCH_PRIORITY >= TX_PORT_TRICORE_TIMER_INTERRUPT_PRIORITY)
+#error "TX_PORT_TRICORE_DISPATCH_PRIORITY shall be below TX_PORT_TRICORE_TIMER_INTERRUPT_PRIORITY"
 #endif
 
 /* Lower 32 bits of the system timer STM0 of the TC3xx: the default time
@@ -387,6 +392,10 @@ VOID    tx_port_tricore_syscall_hook(UINT id);
 
 #ifndef TX_PORT_CCPN
 #define TX_PORT_CCPN                            31
+#endif
+
+#if defined(TX_PORT_USE_CCPN) && (TX_PORT_CCPN < TX_PORT_TRICORE_TIMER_INTERRUPT_PRIORITY)
+#error "TX_PORT_CCPN shall not be below TX_PORT_TRICORE_TIMER_INTERRUPT_PRIORITY"
 #endif
 
 /* Define various constants for the ThreadX  port.  */
