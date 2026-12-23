@@ -53,9 +53,9 @@
      Action:    Thread 0 issues the system call TEST_SYSCALL_ID. The system
                 call hook, which runs like an interrupt handler, calls
                 _tx_thread_context_save and _tx_thread_context_restore.
-     Expected:  - The hook runs once, and ICR, PSW.IS, the system state and
-                  the current and next thread are unchanged by the calls;
-                  otherwise ERROR #8.
+     Expected:  - The hook runs once, and ICR.IE, ICR.CCPN, PSW.IS, the system
+                  state and the current and next thread are unchanged by the
+                  calls; otherwise ERROR #8.
 
    The test prints ERROR #1 to #3 if the setup fails. The numbers are local
    to this test.  */
@@ -74,6 +74,9 @@
 
 /* Service request pending bit of an SRC register.  */
 #define TEST_SRC_SRR                0x01000000UL
+
+/* ICR.PIPN changes with each pending interrupt.  */
+#define TEST_ICR_MSK                (TX_PORT_TRICORE_ICR_IE_MSK | TX_PORT_TRICORE_ICR_CCPN_MSK)
 
 
 VOID    _tx_thread_context_save(VOID);
@@ -118,7 +121,7 @@ TX_THREAD   *next;
     (VOID) id;
     hook_calls++;
 
-    posture =       __get_interrupt_posture();
+    posture =       __get_interrupt_posture() & TEST_ICR_MSK;
     stack_state =   __get_interrupt_state();
     system_state =  _tx_thread_system_state;
     current =       _tx_thread_current_ptr;
@@ -127,7 +130,7 @@ TX_THREAD   *next;
     _tx_thread_context_save();
     _tx_thread_context_restore();
 
-    hook_unchanged =  ((posture == __get_interrupt_posture()) &&
+    hook_unchanged =  ((posture == (__get_interrupt_posture() & TEST_ICR_MSK)) &&
                        (stack_state == __get_interrupt_state()) &&
                        (system_state == _tx_thread_system_state) &&
                        (current == _tx_thread_current_ptr) &&

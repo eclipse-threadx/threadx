@@ -17,9 +17,10 @@ With CMake from the repository root, run:
    cmake -S . -B build -DCMAKE_TOOLCHAIN_FILE=cmake/tricore_tc1_6_2.cmake
    cmake --build build
 
-The build produces the library tx.a, which the application links. tx.a does
-not contain _tx_initialize_low_level and the timer interrupt, because both
-depend on the board; the application provides them (section 4).
+The build produces the library libthreadx.a, which the application links.
+libthreadx.a does not contain _tx_initialize_low_level and the timer
+interrupt, because both depend on the board; the application provides them
+(section 4).
 
 inc/tx_port.h holds the definitions for the ThreadX common sources and the
 application, including the settings that tx_user.h or the command line may
