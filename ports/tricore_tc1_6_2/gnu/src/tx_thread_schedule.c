@@ -178,9 +178,7 @@ static VOID __attribute__( ( noinline ) ) _tx_ts_handler(UINT call_depth)
         }
 
 #if (defined(TX_ENABLE_EXECUTION_CHANGE_NOTIFY) || defined(TX_EXECUTION_PROFILE_ENABLE))
-        _disable();
         _tx_execution_thread_exit();
-        _enable();
 #endif
 
         _tx_thread_csa_save(call_depth);
