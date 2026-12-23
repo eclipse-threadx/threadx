@@ -280,6 +280,13 @@ VOID    tx_port_tricore_syscall_hook(UINT id);
 #define TX_PORT_TRICORE_STRINGIFY(x)                     #x
 #define TX_PORT_TRICORE_EXPAND_STRINGIFY(x)              TX_PORT_TRICORE_STRINGIFY(x)
 
+/* The vector table entry refers to isr by its C name.  */
+#ifdef __cplusplus
+#define TX_PORT_TRICORE_EXTERN_C                         extern "C"
+#else
+#define TX_PORT_TRICORE_EXTERN_C
+#endif
+
 #define TX_PORT_TRICORE_INTERRUPT(isr, priority)                                                    \
     __asm__ (".pushsection .intvec_tc0_" TX_PORT_TRICORE_EXPAND_STRINGIFY(priority)                 \
              ", \"ax\", @progbits\n"                                                                \
@@ -289,8 +296,8 @@ VOID    tx_port_tricore_syscall_hook(UINT id);
              "    lea     %a14, [%a14]lo:" #isr "\n"                                                \
              "    ji      %a14\n"                                                                   \
              ".popsection\n");                                                                      \
-    void isr(void) __attribute__ ((interrupt_handler));                                             \
-    void isr(void)
+    TX_PORT_TRICORE_EXTERN_C void isr(void) __attribute__ ((interrupt_handler));                    \
+    TX_PORT_TRICORE_EXTERN_C void isr(void)
 
 
 /* The dispatch interrupt switches threads on behalf of interrupt handlers.
