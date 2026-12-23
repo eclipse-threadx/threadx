@@ -327,7 +327,7 @@ TX_THREAD                 *trace_thread_ptr;
     if ((trace_event_ptr) && (_tx_trace_event_enable_bits & ((ULONG) (filter))))
     {
         TX_TRACE_PORT_EXTENSION
-        trace_system_state =  (ULONG) _tx_thread_system_state;
+        trace_system_state =  (ULONG) TX_THREAD_GET_SYSTEM_STATE();
         trace_thread_ptr =    _tx_thread_current_ptr;
 
         if (trace_system_state == 0)
