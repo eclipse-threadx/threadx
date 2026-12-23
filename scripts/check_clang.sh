@@ -15,11 +15,11 @@
 ##############################################################################
 
 # Builds the Arm ports with an LLVM based toolchain, in six stages: assemble
-# every assembly source of every Arm gnu port, assemble again the parts guarded
-# by feature macros, compile the common C sources for one core per architecture
-# profile, compile the module manager C sources once per Arm module port, then
-# link the example builds, both the script-driven ones and those driven by
-# CMake. Only the linking stages need a target C library.
+# every assembly source of every Arm gnu and ac6 port, assemble again the parts
+# guarded by feature macros, compile the common C sources for one core per
+# architecture profile, compile the module manager C sources once per Arm module
+# port, then link the example builds, both the script-driven ones and those driven
+# by CMake. Only the linking stages need a target C library.
 #
 #     scripts/check_clang.sh                       # clang from PATH
 #     scripts/check_clang.sh --clang /path/to/clang
@@ -37,7 +37,7 @@
 # as accepts several non-canonical forms that LLVM's assembler rejects. Those
 # forms accumulated unnoticed. This check also covers Arm Toolchain for
 # Embedded, which is LLVM based and is the successor to Arm Compiler 6, so the
-# ac6 code paths are exercised here as well.
+# ac6 assembly is assembled here as well.
 #
 # Arm Toolchain for Embedded releases:
 #     https://github.com/arm/arm-toolchain/releases
@@ -89,6 +89,9 @@ say "       $("$CC" --version | head -1)"
 # replace this with prefix matching: cortex_a5* also matches cortex_a53 and
 # cortex_a55, which are AArch64, and assembling those as ARM32 produces a flood
 # of misleading errors.
+#
+# cortex_a5x has no entry. Its ac6 sources test C macros with .ifdef, which sees
+# assembler symbols only, so its build options cannot be assembled.
 declare -A PORT_TARGET=(
  [cortex_m0]="arm-none-eabi cortex-m0 -mthumb"
  [cortex_m0+]="arm-none-eabi cortex-m0plus -mthumb"
@@ -141,6 +144,7 @@ declare -A PORT_TARGET=(
  [cortex_a76ae_smp]="aarch64-none-elf cortex-a76ae"
  [cortex_a77_smp]="aarch64-none-elf cortex-a77"
  [cortex_a78_smp]="aarch64-none-elf cortex-a78"
+ [cortex_a5x_smp]="aarch64-none-elf cortex-a53"
 )
 
 # Assembly guarded by a feature macro is invisible to the stage above, which
@@ -153,7 +157,8 @@ declare -A PORT_TARGET=(
 # Baseline, where the 16-bit POP takes r0-r7 and pc only, and rejected by GNU as
 # well as by LLVM. Turning the feature on had never once been tried.
 FEATURE_MACROS="TX_ENABLE_VFP_SUPPORT TX_ENABLE_FIQ_SUPPORT TX_LOW_POWER
-                TX_ENABLE_EXECUTION_CHANGE_NOTIFY TX_EXECUTION_PROFILE_ENABLE"
+                TX_ENABLE_EXECUTION_CHANGE_NOTIFY TX_EXECUTION_PROFILE_ENABLE
+                TX_SINGLE_MODE_SECURE TX_SINGLE_MODE_NON_SECURE"
 
 # TX_ENABLE_IRQ_NESTING and TX_ENABLE_FIQ_NESTING are deliberately not here.
 # They guard no assembly in the trees this script walks: the nesting start and end
@@ -210,7 +215,7 @@ skipped=""
 
 # --------------------------------------------------------------------------
 say ""
-say "== Assembly sources of every Arm gnu port =="
+say "== Assembly sources of every Arm gnu and ac6 port =="
 
 total=0
 # The module ports keep their assembly in module_manager/src, not src. This
@@ -219,7 +224,12 @@ total=0
 # nine Arm module ports were assembled by no check with either compiler. The
 # count went from 724 to 840 when the path was corrected, and three of the new
 # files did not assemble.
-for dir in ports/*/gnu/src ports_smp/*/gnu/src ports_module/*/gnu/module_manager/src; do
+# The ac6 trees are walked in full. Their example_build directories hold the only
+# copy of tx_initialize_low_level.S, which the gnu ports may keep in src.
+ac6_dirs="$(find ports ports_smp ports_module -path '*/ac6/*' -name '*.S' \
+            -printf '%h\n' | sort -u)"
+for dir in ports/*/gnu/src ports_smp/*/gnu/src ports_module/*/gnu/module_manager/src \
+           $ac6_dirs; do
     [ -d "$dir" ] || continue
     core="$(echo "$dir" | cut -d/ -f2)"
     spec="${PORT_TARGET[$core]:-}"
@@ -244,7 +254,7 @@ for dir in ports/*/gnu/src ports_smp/*/gnu/src ports_module/*/gnu/module_manager
 done
 say "  $((total - failures)) of $total assembled"
 if [ -n "$skipped" ]; then
-    say "  not Arm, skipped:$(echo $skipped | tr ' ' '\n' | sort -u | tr '\n' ' ')"
+    say "  no target mapping, skipped:$(echo $skipped | tr ' ' '\n' | sort -u | tr '\n' ' ')"
 fi
 
 # --------------------------------------------------------------------------
@@ -259,8 +269,10 @@ for macro in $FEATURE_MACROS; do
     # covered. Adding them found the Cortex-M23 module manager carrying the
     # very POP {r0, lr} this comment describes, six months after the same fix
     # landed in its non-module sibling.
-    for src in $(grep -rl "$macro" ports/*/gnu/src/*.S ports_smp/*/gnu/src/*.S \
+    for src in $(grep -rl --include='*.S' "$macro" \
+                 ports/*/gnu/src/*.S ports_smp/*/gnu/src/*.S \
                  ports_module/*/gnu/module_manager/src/*.S \
+                 ports/*/ac6 ports_smp/*/ac6 ports_module/*/ac6 \
                  2>/dev/null | sort); do
         core="$(echo "$src" | cut -d/ -f2)"
         spec="${PORT_TARGET[$core]:-}"
