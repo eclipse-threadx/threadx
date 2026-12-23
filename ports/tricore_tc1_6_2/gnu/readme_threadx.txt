@@ -183,11 +183,17 @@ coverage build of the test measures the line and branch coverage of the
 common sources, the port and the utilities.
 
 The tests execute every line and both outcomes of every branch of the port,
-with one exception: the loop at the end of _tx_thread_schedule, and in the
-release_build and minsizerel_build configurations its closing brace. The
-system call TX_PORT_TRICORE_SYSCALL_ID_SCHEDULE returns to the first thread,
-never to _tx_thread_schedule, so the loop cannot be reached. It stops the CPU
-if the system call returns.
+with two exceptions:
+
+  - The loop at the end of _tx_thread_schedule, and in the release_build and
+    minsizerel_build configurations its closing brace. The system call
+    TX_PORT_TRICORE_SYSCALL_ID_SCHEDULE returns to the first thread, never to
+    _tx_thread_schedule, so the loop cannot be reached. It stops the CPU if
+    the system call returns.
+
+  - The case of an empty free context list in _tx_thread_stack_build. The
+    return from _tx_thread_csa_release puts a CSA at the head of the list, so
+    the check of the first CSA does not fail.
 
 gcov counts the branches of each inlined copy of a function in tx_port.h
 separately. Each outcome of the conditions in __disable_interrupts and
