@@ -53,6 +53,28 @@ with GICv3. Build and run instructions are in each port's example README.
 | [Cortex-A76AE](../../ports/cortex_a76ae/gnu/example_build/readme.md) | Cortex-A76 stand-in |
 | [Cortex-A77](../../ports/cortex_a77/gnu/example_build/readme.md) | Cortex-A76 stand-in |
 
+## Armv8-A SMP GNU examples
+
+These examples use CMake and CTest on four-core QEMU `virt` with GICv3.
+See each port's example README for build and run instructions.
+
+| Build target | QEMU CPU |
+| --- | --- |
+| [Cortex-A34 SMP](../../ports_smp/cortex_a34_smp/gnu/example_build/readme.md) | Cortex-A35 stand-in |
+| [Cortex-A35 SMP](../../ports_smp/cortex_a35_smp/gnu/example_build/readme.md) | Cortex-A35 |
+| [Cortex-A53 SMP](../../ports_smp/cortex_a53_smp/gnu/example_build/readme.md) | Cortex-A53 (EL1 and EL2 entry) |
+| [Cortex-A55 SMP](../../ports_smp/cortex_a55_smp/gnu/example_build/readme.md) | Cortex-A55 |
+| [Cortex-A57 SMP](../../ports_smp/cortex_a57_smp/gnu/example_build/readme.md) | Cortex-A57 |
+| [Cortex-A65 SMP](../../ports_smp/cortex_a65_smp/gnu/example_build/readme.md) | Cortex-A76 stand-in |
+| [Cortex-A65AE SMP](../../ports_smp/cortex_a65ae_smp/gnu/example_build/readme.md) | Cortex-A76 stand-in |
+| [Cortex-A72 SMP](../../ports_smp/cortex_a72_smp/gnu/example_build/readme.md) | Cortex-A72 |
+| [Cortex-A73 SMP](../../ports_smp/cortex_a73_smp/gnu/example_build/readme.md) | Cortex-A72 stand-in |
+| [Cortex-A75 SMP](../../ports_smp/cortex_a75_smp/gnu/example_build/readme.md) | Cortex-A76 stand-in |
+| [Cortex-A76 SMP](../../ports_smp/cortex_a76_smp/gnu/example_build/readme.md) | Cortex-A76 |
+| [Cortex-A76AE SMP](../../ports_smp/cortex_a76ae_smp/gnu/example_build/readme.md) | Cortex-A76 stand-in |
+| [Cortex-A77 SMP](../../ports_smp/cortex_a77_smp/gnu/example_build/readme.md) | Cortex-A76 stand-in |
+| [Cortex-A78 SMP](../../ports_smp/cortex_a78_smp/gnu/example_build/readme.md) | Cortex-A76 stand-in |
+
 ## azrtos_cicd.ps1
 This is the main entry point for Azure RTOS ThreadX CI/CD operations.
 To get detailed usage information use the PowerShell Get-Help command passing this script as a parameter.
@@ -127,14 +149,9 @@ Here is a list of commonly used commands that you can directly cut/paste into yo
 `pwsh -Command .\azrtos_cicd.ps1 -MatchKeywords 'TX ','IAR','SMP' -build`
 `pwsh -Command .\azrtos_cicd.ps1 -MatchKeywords 'TX ','GCC','SMP' -build`
 `pwsh -Command .\azrtos_cicd.ps1 -MatchKeywords 'TX ','ARM compiler v6','ARMv8-A' -build`
-`pwsh -Command .\azrtos_cicd.ps1 -MatchKeywords 'TX ','GCC','ARMv8-A' -build`
 `pwsh -Command .\azrtos_cicd.ps1 -MatchKeywords 'TX ','ARM compiler v6','Cortex-A35' -clean`
-`pwsh -Command .\azrtos_cicd.ps1 -MatchKeywords 'TX ','GCC','Cortex-A35' -clean`
 `pwsh -Command .\azrtos_cicd.ps1 -MatchKeywords 'TX ','ARM compiler v6','Cortex-A35' -build`
-`pwsh -Command .\azrtos_cicd.ps1 -MatchKeywords 'TX ','GCC','Cortex-A35' -build`
 `pwsh -Command .\azrtos_cicd.ps1 -MatchKeywords 'TX ','ARM compiler v6','Cortex-A35' -test`
-`pwsh -Command .\azrtos_cicd.ps1 -MatchKeywords 'TX ','GCC','Cortex-A35' -test`
 `pwsh -Command .\azrtos_cicd.ps1 -MatchKeywords 'ARM compiler v6','Cortex-A35' -clean -build -test`
-`pwsh -Command .\azrtos_cicd.ps1 -MatchKeywords 'GCC','Cortex-A35' -clean -build -test`
 
 For more examples look at the help embedded in the script.

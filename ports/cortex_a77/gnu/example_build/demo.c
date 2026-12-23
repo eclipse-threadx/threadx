@@ -20,7 +20,7 @@
 #define STACK_BYTES      2048U
 #define QUEUE_DEPTH      8U
 #define EVENT_BIT        1U
-#define CHECK_INTERVAL   16U
+#define SAMPLE_STEPS     16U
 #define WORKER_PRIORITY  5U
 #define WATCH_PRIORITY   1U
 #define APPLICATION_EXIT UINT64_C(0x20026)
@@ -34,10 +34,23 @@ static TX_EVENT_FLAGS_GROUP events;
 static TX_SEMAPHORE semaphore;
 static TX_MUTEX mutex;
 
-static volatile ULONG progress[WORKERS];
+static ULONG progress[WORKERS];
 static volatile unsigned int registers_checked;
 extern volatile uint32_t example_preemption_state;
 volatile uint32_t example_preemption_state;
+
+#ifdef EXAMPLE_SMP
+#if TX_THREAD_SMP_MAX_CORES != EXAMPLE_CORES || TX_THREAD_SMP_CORE_MASK != 0xf || defined(TX_ARMV8_2)
+#error The example requires four cores numbered in MPIDR Aff0
+#endif
+#define WORKER_START     TX_DONT_START
+
+/* Keep the timer supervisor and register check on core 0. */
+static const UINT worker_core[WORKERS] = {0U, 0U, 1U, 2U, 3U, 1U, 2U, 3U};
+extern void _tx_thread_smp_initialize_wait(void) __attribute__((noreturn));
+#else
+#define WORKER_START     TX_AUTO_START
+#endif
 
 /* Supply the freestanding byte-fill operation used by ThreadX at startup. */
 void *memset(void *destination, int value, size_t length)
@@ -109,6 +122,19 @@ static void require_success(UINT status, const char *operation)
     }
 }
 
+/* Publish progress from the worker's assigned core. Each counter has one writer. */
+static void record_progress(ULONG id)
+{
+#ifdef EXAMPLE_SMP
+    if (tx_thread_smp_core_get() != worker_core[id])
+    {
+        example_fail("worker ran on the wrong core");
+    }
+#endif
+    const ULONG count = __atomic_load_n(&progress[id], __ATOMIC_RELAXED);
+    __atomic_store_n(&progress[id], count + 1U, __ATOMIC_RELAXED);
+}
+
 /* Verify that all eight threads make progress and that the kernel clock runs. */
 static void supervise(ULONG id)
 {
@@ -130,22 +156,23 @@ static void supervise(ULONG id)
     {
         for (unsigned int i = 0U; i < WORKERS; ++i)
         {
-            snapshot[i] = progress[i];
+            snapshot[i] = __atomic_load_n(&progress[i], __ATOMIC_RELAXED);
         }
         const ULONG start = tx_time_get();
-        for (unsigned int step = 0U; step < CHECK_INTERVAL; ++step)
+        for (unsigned int step = 0U; step < SAMPLE_STEPS; ++step)
         {
             require_success(tx_event_flags_set(&events, EVENT_BIT, TX_OR), "event set");
-            ++progress[id];
+            record_progress(id);
             require_success(tx_thread_sleep(1U), "supervisor sleep");
         }
-        if ((tx_time_get() - start) < CHECK_INTERVAL)
+        /* A one-tick SMP sleep can complete in the tick in which it started. */
+        if (tx_time_get() == start)
         {
             example_fail("ThreadX clock did not advance");
         }
         for (unsigned int i = 0U; i < WORKERS; ++i)
         {
-            if (progress[i] <= snapshot[i])
+            if (__atomic_load_n(&progress[i], __ATOMIC_RELAXED) <= snapshot[i])
             {
                 example_uart_write("Stalled thread ");
                 example_uart_hex(i);
@@ -158,6 +185,13 @@ static void supervise(ULONG id)
     {
         example_fail("tick or preemption was not observed");
     }
+#ifdef EXAMPLE_SMP
+    if (example_sgi_seen() == 0U)
+    {
+        example_fail("no inter-core preemption interrupt");
+    }
+    example_uart_write("All four cores ran threads and a preemption SGI was taken\n");
+#endif
 #ifdef ENABLE_ARM_FP
     example_uart_write("Floating-point context survived preemption\n");
 #endif
@@ -188,7 +222,7 @@ static void produce(ULONG id)
     {
         require_success(tx_queue_send(&queue, &message, TX_WAIT_FOREVER), "queue send");
         ++message;
-        ++progress[id];
+        record_progress(id);
         require_success(tx_thread_sleep(1U), "producer sleep");
     }
 }
@@ -207,7 +241,7 @@ static void consume(ULONG id)
             example_fail("queue message order");
         }
         ++expected;
-        ++progress[id];
+        record_progress(id);
     }
 }
 
@@ -219,7 +253,7 @@ static void use_semaphore(ULONG id)
         require_success(tx_semaphore_get(&semaphore, TX_WAIT_FOREVER), "semaphore get");
         require_success(tx_thread_sleep(1U), "semaphore holder sleep");
         require_success(tx_semaphore_put(&semaphore), "semaphore put");
-        ++progress[id];
+        record_progress(id);
     }
 }
 
@@ -235,7 +269,7 @@ static void wait_for_event(ULONG id)
         {
             example_fail("event value");
         }
-        ++progress[id];
+        record_progress(id);
     }
 }
 
@@ -247,7 +281,7 @@ static void use_mutex(ULONG id)
         require_success(tx_mutex_get(&mutex, TX_WAIT_FOREVER), "mutex get");
         require_success(tx_thread_sleep(1U), "mutex holder sleep");
         require_success(tx_mutex_put(&mutex), "mutex put");
-        ++progress[id];
+        record_progress(id);
     }
 }
 
@@ -272,7 +306,12 @@ void tx_application_define(void *first_unused_memory)
         const UINT priority = (i == 0U) ? WATCH_PRIORITY : WORKER_PRIORITY;
         require_success(tx_thread_create(&threads[i], "demo worker", entry[i], i,
                                          stacks[i], sizeof(stacks[i]), priority, priority,
-                                         TX_NO_TIME_SLICE, TX_AUTO_START), "thread create");
+                                         TX_NO_TIME_SLICE, WORKER_START), "thread create");
+#ifdef EXAMPLE_SMP
+        const ULONG excluded = (ULONG)TX_THREAD_SMP_CORE_MASK & ~(1UL << worker_core[i]);
+        require_success(tx_thread_smp_core_exclude(&threads[i], excluded), "worker affinity");
+        require_success(tx_thread_resume(&threads[i]), "worker resume");
+#endif
     }
 }
 
@@ -282,7 +321,32 @@ void example_main(uint64_t entry_level)
     example_uart_init();
     example_uart_write((entry_level == 1U) ? "Entered at EL1\n" : "Entered at EL2\n");
     example_mmu_enable();
-    example_gic_init();
+    example_gic_init(0U);
+#ifdef EXAMPLE_SMP
+    for (uint32_t core = 1U; core < EXAMPLE_CORES; ++core)
+    {
+        const int32_t status = example_psci_cpu_on(entry_level, core);
+        if (status != 0)
+        {
+            example_uart_write("PSCI CPU_ON failed for core ");
+            example_uart_hex(core);
+            example_uart_write(" with status ");
+            example_uart_hex((uint32_t)status);
+            example_uart_write("\n");
+            example_fail("secondary startup");
+        }
+    }
+#endif
     tx_kernel_enter();
     example_fail("ThreadX returned from the scheduler");
 }
+
+#ifdef EXAMPLE_SMP
+/* Initialize local hardware before ThreadX releases this core into its scheduler. */
+void example_secondary_main(uint32_t core)
+{
+    example_mmu_enable();
+    example_gic_init(core);
+    _tx_thread_smp_initialize_wait();
+}
+#endif

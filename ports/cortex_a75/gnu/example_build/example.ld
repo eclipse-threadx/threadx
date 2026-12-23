@@ -5,6 +5,10 @@
 
 ENTRY(example_reset)
 
+example_exception_stack_size = 4096;
+example_boot_stack_size = 8192;
+example_core_count = DEFINED(example_secondary_reset) ? 4 : 1;
+
 MEMORY
 {
     RAM (rwx) : ORIGIN = 0x40080000, LENGTH = 127M
@@ -43,10 +47,12 @@ SECTIONS
 
     .example_runtime_stack (NOLOAD) : ALIGN(16)
     {
-        . += 4096;
+        . += example_exception_stack_size;
         example_exception_stack = .;
-        . += 8192;
+        . += (example_core_count - 1) * example_exception_stack_size;
+        . += example_boot_stack_size;
         example_boot_stack = .;
+        . += (example_core_count - 1) * example_boot_stack_size;
     } > RAM :writable
 
     /* The GNU port passes this symbol to tx_application_define. */

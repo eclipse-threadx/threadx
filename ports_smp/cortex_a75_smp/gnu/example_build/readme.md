@@ -1,22 +1,39 @@
-# AArch64 GNU example build
+# ThreadX Cortex-A75 SMP QEMU example
 
-Builds the ThreadX library for the AArch64 port this directory belongs to.
+This four-core example uses QEMU's `virt` machine, GICv3 and the architectural
+physical timer. QEMU uses Cortex-A76 as a stand-in for Cortex-A75.
+The image is compiled for `cortex-a75`. Not run on hardware.
+
+## Build and run
+
+Use CMake 3.18 or later, Ninja, QEMU 8.2.2 or later and the AArch64 Arm GNU Toolchain
+14.3.Rel1. Put `aarch64-none-elf-gcc` on PATH and run from the repository root.
 
 ```sh
-./build_threadx.sh          # the ThreadX library, tx.a
+cmake -S . -B build/cortex_a75_smp -G Ninja \
+    -DCMAKE_TOOLCHAIN_FILE=cmake/cortex_a75.cmake \
+    -DCMAKE_BUILD_TYPE=Release -DTHREADX_SMP=ON -DTX_ARMV8A_BUILD_QEMU_EXAMPLE=ON
+cmake --build build/cortex_a75_smp
+ctest --test-dir build/cortex_a75_smp --output-on-failure --no-tests=error
 ```
 
-Set `TOOLCHAIN=atfe` to build with Arm Toolchain for Embedded, which is LLVM
-based, instead of the GNU toolchain:
+For Arm Toolchain for Embedded 22.1, put `clang` on PATH. In a separate build
+directory use `-DCMAKE_TOOLCHAIN_FILE=cmake/armv8a-clang.cmake` and
+`-DTHREADX_ARCH=cortex_a75`, keeping `-DTHREADX_SMP=ON`.
 
-```sh
-TOOLCHAIN=atfe ATFE_CLANG=/path/to/clang ./build_threadx.sh
-```
+CTest launches `threadx_qemu.elf` on four QEMU `cortex-a76` CPUs.
+CPU 0 starts the secondary CPUs through PSCI. All four run at EL1. The
+Cortex-A53 SMP configuration tests entry at EL1 and at EL2, using the HVC and
+SMC conduits respectively. The example uses Aff0 for the core ID as provided
+by QEMU `virt`.
 
-The script derives the `-mcpu` value and the kernel source directory from the
-port directory it sits in, so one script serves every AArch64 port, SMP included.
+The guest exits through semihosting after checking that all four cores execute
+threads and receive at least one ThreadX preemption interrupt between them.
+It also checks the timer tick, progress from eight threads, queue order,
+semaphore and mutex contention, event flags, and register preservation across
+timer preemption on CPU 0.
 
-There is no sample image. Running ThreadX takes startup code, exception vectors,
-an interrupt controller driver, a periodic timer and a linker script for the
-target. Those files are specific to the target and are not part of ThreadX. Add
-them to your own project and link it with `tx.a`.
+Configure with `-DTX_ARMV8A_EXAMPLE_FP=ON` to also verify SIMD registers.
+Use `-DTX_ARMV8A_EXAMPLE_MASK_TIMER=ON` in a separate build to verify that a
+masked timer makes the guest exit with failure. Set
+`-DTX_ARMV8A_EXAMPLE_TESTS=OFF` to build without an installed emulator.

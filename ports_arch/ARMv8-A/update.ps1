@@ -155,17 +155,20 @@ ForEach ($PortSet in $PortSets) {
             If ($PortSet -eq 'txm_smp') {
             }
 
-            If ($PortSet -eq "tx" -and $compiler -eq "gnu" -and $CopyExample) {
+            If ($PortSet -in @("tx", "tx_smp") -and $compiler -eq "gnu" -and $CopyExample) {
                 $targetCore = $core -Replace "^cortex_",""
                 $qemuCore = switch -Regex ($targetCore) {
                     "^a34$" { "a35" }
                     "^a73$" { "a72" }
-                    "^a(65|65ae|75|76ae|77)$" { "a76" }
+                    "^a(65|65ae|75|76ae|77|78)$" { "a76" }
                     default { $targetCore }
                 }
                 $exampleDir = Join-Path $destination_directory "example_build"
                 New-Item -Path $exampleDir -ItemType Directory -Force | Out-Null
                 Copy-FilesVerbose -source "threadx\example\gnu\*" -destination_directory $exampleDir
+                If ($PortSet -eq "tx_smp") {
+                    Copy-FilesVerbose -source "threadx_smp\example\gnu\*" -destination_directory $exampleDir
+                }
                 If ($qemuCore -eq $targetCore) {
                     $modelNote = "QEMU emulates the target Cortex-$($targetCore.ToUpperInvariant()) directly."
                 } Else {

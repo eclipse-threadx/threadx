@@ -24,8 +24,17 @@
 #define EXAMPLE_UART_CLOCK_HZ    24000000U
 #define EXAMPLE_GICD_BASE        UINT32_C(0x08000000)
 #define EXAMPLE_GICR_BASE        UINT32_C(0x080a0000)
-#define EXAMPLE_GICR_SGI_BASE    UINT32_C(0x080b0000)
+#define EXAMPLE_GICR_STRIDE      UINT32_C(0x20000)
+#define EXAMPLE_GICR_SGI_OFFSET  UINT32_C(0x10000)
 #define EXAMPLE_TIMER_INTID      30U
+#define EXAMPLE_PREEMPT_INTID    0U
+
+#ifdef EXAMPLE_SMP
+#define EXAMPLE_CORES           4U
+int32_t example_psci_cpu_on(uint64_t entry_level, uint64_t core);
+void example_secondary_main(uint32_t core) __attribute__((noreturn));
+unsigned int example_sgi_seen(void);
+#endif
 
 void example_main(uint64_t entry_level) __attribute__((noreturn));
 void example_bad_level(uint64_t entry_level) __attribute__((noreturn));
@@ -35,7 +44,7 @@ void example_fail(const char *message) __attribute__((noreturn));
 void example_exit(unsigned int status) __attribute__((noreturn));
 
 void example_mmu_enable(void);
-void example_gic_init(void);
+void example_gic_init(uint32_t core);
 void example_irq(void);
 void example_timer_start(void);
 void example_timer_rearm(void);
