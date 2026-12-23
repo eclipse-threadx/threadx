@@ -18,6 +18,7 @@ project(tricore_tc1_6_2_regression_test LANGUAGES C)
 set(SOURCE_DIR ${CMAKE_CURRENT_LIST_DIR}/../../../regression)
 set(BSP_DIR ${CMAKE_CURRENT_LIST_DIR}/../bsp)
 set(EXAMPLE_DIR ${CMAKE_CURRENT_LIST_DIR}/../../../../../ports/tricore_tc1_6_2/gnu/example_build)
+set(PORT_SOURCE_DIR ${CMAKE_CURRENT_LIST_DIR}/../../../../../ports/tricore_tc1_6_2/gnu/src)
 set(LINKER_SCRIPT ${EXAMPLE_DIR}/sample_threadx.ld)
 
 # Tests that are not in the table test_control_tests[] of testcontrol.c.
@@ -121,4 +122,6 @@ foreach(port_test_case ${port_test_cases})
     tricore_test_image(${port_test_name} aurix_lite_kit_v2_example_bsp
         ${TESTCONTROL_SOURCE} ${port_test_case})
     target_compile_definitions(${port_test_name} PRIVATE CTEST)
+    # tx_port_tricore.h of the port.
+    target_include_directories(${port_test_name} PRIVATE ${PORT_SOURCE_DIR})
 endforeach()

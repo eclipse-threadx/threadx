@@ -46,21 +46,13 @@
 #include   <stdio.h>
 #include   "tx_api.h"
 #include   "tx_thread.h"
+#include   "tx_port_tricore.h"
 
-
-/* Core special function registers.  */
-#define TEST_CSFR_FCX               0xFE38
-#define TEST_LINK_MASK              0x000FFFFFUL    /* Segment and offset of a CSA */
-
-/* Words of a CSA.  */
-#define TEST_CSA_LINK               0
 
 /* Free context list underflow.  */
 #define TEST_TRAP_CLASS             3U
 #define TEST_TRAP_TIN_FCU           4U
 
-
-UINT * _tx_thread_decode_link_word(UINT link_word);
 
 static TX_THREAD        thread_0;
 static TX_THREAD        thread_2;
@@ -155,9 +147,9 @@ UINT    *second_csa;
     _disable();
 
     /* Test case 1: free context list ends after one CSA.  */
-    second_csa =  _tx_thread_decode_link_word(__mfcr(TEST_CSFR_FCX) & TEST_LINK_MASK);
-    second_csa =  _tx_thread_decode_link_word(second_csa[TEST_CSA_LINK] & TEST_LINK_MASK);
-    second_csa[TEST_CSA_LINK] =  0U;
+    second_csa =  _tx_thread_decode_link_word(__mfcr(TX_PORT_TRICORE_CSFR_FCX) & TX_PORT_TRICORE_CSA_LINK_MASK);
+    second_csa =  _tx_thread_decode_link_word(second_csa[TX_PORT_TRICORE_CSA_PCXI_LINK_WORD] & TX_PORT_TRICORE_CSA_LINK_MASK);
+    second_csa[TX_PORT_TRICORE_CSA_PCXI_LINK_WORD] =  0U;
 
     _tx_thread_stack_build(&thread_2, _tx_thread_shell_entry);
 

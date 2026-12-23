@@ -110,10 +110,12 @@ VOID   _tx_thread_stack_build(TX_THREAD *thread_ptr, VOID (*function_ptr)(VOID))
        FCX is not zero.  */
     first_csa_pcxi_link_word = __mfcr(TX_PORT_TRICORE_CSFR_FCX) & TX_PORT_TRICORE_CSA_LINK_MASK;
     first_csa_ptr = _tx_thread_decode_link_word(first_csa_pcxi_link_word);
+    _dsync();
 
     /* Get second free Context Save Area. */
     second_csa_pcxi_link_word = first_csa_ptr[TX_PORT_TRICORE_CSA_PCXI_LINK_WORD] & TX_PORT_TRICORE_CSA_LINK_MASK;
     second_csa_ptr = _tx_thread_decode_link_word(second_csa_pcxi_link_word);
+    _dsync();
 
     if( ( second_csa_ptr != TX_NULL ) && ( second_csa_pcxi_link_word != lcx_link_word ) )
     {

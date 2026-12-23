@@ -72,19 +72,10 @@
 #include   <stdio.h>
 #include   "tx_api.h"
 #include   "tx_thread.h"
+#include   "tx_port_tricore.h"
 
 
-/* Core special function registers.  */
-#define TEST_CSFR_PCXI              0xFE00
-#define TEST_CSFR_FCX               0xFE38
-#define TEST_CSFR_LCX               0xFE3C
-#define TEST_LINK_MASK              0x000FFFFFUL    /* Segment and offset of a CSA */
-#define TEST_PCXI_PIE               0x00200000UL    /* Previous interrupt enable */
 #define TEST_PCXI_PCPN_MSK          0x3FC00000UL    /* Previous CPU priority number */
-
-/* Words of a CSA.  */
-#define TEST_CSA_LINK               0
-#define TEST_LOWER_CONTEXT_A11      1
 
 /* Free context list depletion.  */
 #define TEST_TRAP_CLASS             3U
@@ -105,8 +96,6 @@
 /* Ticks in which thread 1 reaches its final state.  */
 #define TEST_WAIT_TICKS             5UL
 
-
-UINT * _tx_thread_decode_link_word(UINT link_word);
 
 /* First address after _tx_thread_stack_build, defined by the compiler.  */
 extern UCHAR            _tx_thread_stack_build_end[];
@@ -169,7 +158,7 @@ UINT    pcxi;
 ULONG   return_address;
 
 
-    pcxi =            __mfcr(TEST_CSFR_PCXI);
+    pcxi =            __mfcr(TX_PORT_TRICORE_CSFR_PCXI);
     return_address =  (ULONG) __builtin_return_address(0);
 
     trap_count++;
@@ -183,7 +172,7 @@ ULONG   return_address;
         _debug();
     }
 
-    __mtcr(TEST_CSFR_LCX, initial_lcx);
+    __mtcr(TX_PORT_TRICORE_CSFR_LCX, initial_lcx);
 
     if (trap_returns == TX_FALSE)
     {
@@ -191,7 +180,7 @@ ULONG   return_address;
     }
 
     /* Return with interrupts enabled at CPU priority 0.  */
-    pcxi =  (pcxi & ~TEST_PCXI_PCPN_MSK) | TEST_PCXI_PIE;
+    pcxi =  (pcxi & ~TEST_PCXI_PCPN_MSK) | (1UL << TX_PORT_TRICORE_PCXI_PIE_OFF);
     __asm__ volatile ("mtcr    $pcxi, %0\n\t"
                       "isync\n\t"
                       "mov.a   %%a11, %1\n\t"
@@ -214,11 +203,11 @@ ULONG   count;
 
     count =  0UL;
     _disable();
-    link =  __mfcr(TEST_CSFR_FCX) & TEST_LINK_MASK;
+    link =  __mfcr(TX_PORT_TRICORE_CSFR_FCX) & TX_PORT_TRICORE_CSA_LINK_MASK;
     while (link != 0U)
     {
         count++;
-        link =  _tx_thread_decode_link_word(link)[TEST_CSA_LINK] & TEST_LINK_MASK;
+        link =  _tx_thread_decode_link_word(link)[TX_PORT_TRICORE_CSA_PCXI_LINK_WORD] & TX_PORT_TRICORE_CSA_LINK_MASK;
     }
     _enable();
 
@@ -341,7 +330,7 @@ UINT    i;
        time.  */
     tx_thread_sleep(TEST_WAIT_TICKS);
 
-    initial_lcx =  __mfcr(TEST_CSFR_LCX);
+    initial_lcx =  __mfcr(TX_PORT_TRICORE_CSFR_LCX);
 
     /* Test case 1: two CSAs left.  */
     setup_run(TEST_CSAS_NEEDED, TX_FALSE);
@@ -376,7 +365,7 @@ UINT    i;
        continues.  */
     for (i = 0U; i < 2U; i++)
     {
-        loop_address[i] =  _tx_thread_decode_link_word(thread_1.tx_thread_csa)[TEST_LOWER_CONTEXT_A11];
+        loop_address[i] =  _tx_thread_decode_link_word(thread_1.tx_thread_csa)[TX_PORT_TRICORE_CSA_LOWER_CONTEXT_A11_RA];
         tx_thread_sleep(TEST_WAIT_TICKS);
     }
     if ((in_stack_build(loop_address[0]) == TX_FALSE) || (in_stack_build(loop_address[1]) == TX_FALSE) ||
@@ -423,17 +412,17 @@ ULONG   i;
 
     /* The call of _tx_thread_stack_build takes the first free CSA. LCX points
        to the CSA after the ones that are left.  */
-    link =  __mfcr(TEST_CSFR_FCX) & TEST_LINK_MASK;
+    link =  __mfcr(TX_PORT_TRICORE_CSFR_FCX) & TX_PORT_TRICORE_CSA_LINK_MASK;
     for (i = 0UL; i <= thread_input; i++)
     {
-        link =  _tx_thread_decode_link_word(link)[TEST_CSA_LINK] & TEST_LINK_MASK;
+        link =  _tx_thread_decode_link_word(link)[TX_PORT_TRICORE_CSA_PCXI_LINK_WORD] & TX_PORT_TRICORE_CSA_LINK_MASK;
     }
-    __mtcr(TEST_CSFR_LCX, link);
+    __mtcr(TX_PORT_TRICORE_CSFR_LCX, link);
     _isync();
 
     _tx_thread_stack_build(&thread_2, _tx_thread_shell_entry);
 
-    __mtcr(TEST_CSFR_LCX, initial_lcx);
+    __mtcr(TX_PORT_TRICORE_CSFR_LCX, initial_lcx);
     _isync();
     setup_returned =  TX_TRUE;
     _enable();

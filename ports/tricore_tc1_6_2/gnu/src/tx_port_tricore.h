@@ -83,7 +83,15 @@
 
 #include "tx_api.h"
 
-UINT * _tx_thread_decode_link_word(UINT link_word);
+/* Returns the address of the CSA that a link word selects. */
+__attribute__( ( always_inline ) ) static inline UINT * _tx_thread_decode_link_word(UINT link_word)
+{
+    UINT linked_context;
+
+    linked_context = ((link_word & TX_PORT_TRICORE_CSA_LINK_SEGMENT_MASK) << (TX_PORT_TRICORE_CSA_ADDRESS_SEGMENT_OFF - TX_PORT_TRICORE_CSA_LINK_SEGMENT_OFF)) |
+                     ((link_word & TX_PORT_TRICORE_CSA_LINK_OFFSET_MASK) << TX_PORT_TRICORE_CSA_ADDRESS_OFFSET_OFF);
+    return ( UINT * ) linked_context;
+}
 
 #endif  /* __ASSEMBLER__ */
 
