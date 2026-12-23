@@ -8,7 +8,7 @@ if(ENTRY_EL EQUAL 2)
 endif()
 
 execute_process(COMMAND "${QEMU}" -accel tcg -machine "virt,gic-version=3,virtualization=${virtualization}"
-    -cpu "${CPU}" -m 128M -smp 1 -nographic -monitor none
+    -cpu "${CPU}" -m 128M -smp 1 -nographic -monitor none -nic none
     -semihosting-config enable=on,target=native -kernel "${IMAGE}"
     RESULT_VARIABLE status OUTPUT_VARIABLE output ERROR_VARIABLE errors TIMEOUT 12)
 message("${output}${errors}")
