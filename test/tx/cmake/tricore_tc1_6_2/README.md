@@ -120,6 +120,8 @@ example, not the copy in `bsp/`.
 | `threadx_tricore_interrupt_dispatch_test.c` | The dispatch interrupt and the end of a time slice do not switch out a thread that has disabled preemption; `_tx_thread_context_save` and `_tx_thread_context_restore` have no effect |
 | `threadx_tricore_syscall_hook_default_test.c` | The weak default of `tx_port_tricore_syscall_hook` stops the CPU with interrupts disabled (checked by the debugger) |
 | `threadx_tricore_csa_list_end_test.c` | The setup of a thread raises the free context list underflow trap (FCU, class 3, TIN 4) when the free context list ends after one CSA (checked by the debugger) |
+| `threadx_tricore_csa_list_empty_test.c` | The setup of a thread raises FCU when the free context list is empty (checked by the debugger) |
+| `threadx_tricore_undefined_interrupt_test.c` | An interrupt without a handler stops the CPU in its slot of the interrupt vector table (checked by the debugger) |
 
 A port test image prints its result and ends with:
 
@@ -129,14 +131,19 @@ A port test image prints its result and ends with:
 **** REGRESSION EXIT CODE 0 ****
 ```
 
-Two port tests end with the CPU stopped instead, and the debugger checks the
+Four port tests end with the CPU stopped instead, and the debugger checks the
 result after the line `Running TriCore ... Test`. `tricore_syscall_hook_default.elf`
 passes if the CPU stays in `tx_port_tricore_syscall_hook` with `ICR.IE` = 0
-and `test_stop_id` is 1. `tricore_csa_list_end.elf` passes if the CPU stays in
-`tx_trap_error_hook` with `ICR.IE` = 0, `test_trap_count` is 1,
-`test_trap_class` is 3 and `test_trap_tin` is 4. Both functions execute
-`DEBUG` in their loop, so a debugger with debug events enabled halts there;
-resume once before saving the coverage counters.
+and `test_stop_id` is 1. `tricore_csa_list_end.elf` and
+`tricore_csa_list_empty.elf` pass if the CPU stays in `tx_trap_error_hook`
+with `ICR.IE` = 0, `test_trap_count` is 1, `test_trap_class` is 3 and
+`test_trap_tin` is 4.
+`tricore_undefined_interrupt.elf` passes if the CPU stays between
+`__INTTAB_CPU0` + 0xC80 and `__INTTAB_CPU0` + 0xC9F with `ICR.IE` = 0 and
+`ICR.CCPN` = 100. All four execute `DEBUG` in their loop, so a debugger with
+debug events enabled halts there; resume once before saving the coverage
+counters. `tricore_csa_depletion.elf` executes the `DEBUG` of
+`_tx_thread_stack_build` several times; resume it until the test ends.
 
 ## Board support
 
@@ -178,8 +185,8 @@ suffice.
 
 ## Expected output
 
-The run takes about half a minute. Each test prints one line, and the run
-ends with:
+The run takes about 5 seconds. Each test prints one line, and the run ends
+with:
 
 ```
 **** Testing Complete ****
@@ -198,7 +205,9 @@ after every test. The line belongs to the test control, not to a failure.
 sources are compiled with `--coverage`, the test sources and the BSP are not.
 `TX_TRICORE_COVERAGE_SKIP`, a regular expression, leaves library sources out.
 The instrumented system timer thread needs a stack of 4096 bytes
-(`TX_TIMER_THREAD_STACK_SIZE`).
+(`TX_TIMER_THREAD_STACK_SIZE`). `o3_build` raises the inlining limit of the
+compiler, so that it inlines `_tx_thread_csa_release` in spite of the
+counters.
 
 The `libgcov.a` of the AURIX GCC does not support a target without a file
 system. `bsp/tx_gcov.c` replaces `__gcov_init`, `__gcov_merge_add` and
@@ -208,6 +217,8 @@ the counters stay in DSPR0. A run is evaluated with a debugger:
 1. Run `regression.elf`, and each of the other images, to a breakpoint on
    `external_exit`.
    `test_control_failed_tests` and `test_control_system_errors` shall be 0.
+   The four port tests that stop the CPU do not reach `external_exit`; they
+   end in their loop (see [Port tests](#port-tests)).
 2. Save DSPR0, for example with TRACE32:
    `Data.SAVE.Binary dspr0.bin D:0x70000000++0x3BFFF`.
 3. Write the `.gcda` files from the dump and the ELF file with a host tool

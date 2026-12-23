@@ -186,9 +186,9 @@ VOID __attribute__( ( weak, noreturn ) ) tx_trap_error_hook(UINT trap_class, UIN
     (VOID) trap_class;
     (VOID) tin;
 
-    _debug();
     while (TX_TRUE)
     {
+        _debug();
     }
 }
 

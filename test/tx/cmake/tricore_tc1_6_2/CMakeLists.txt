@@ -135,8 +135,14 @@ if(TX_TRICORE_COVERAGE)
     if(TX_TRICORE_COVERAGE_SKIP)
         list(FILTER _tx_sources EXCLUDE REGEX "${TX_TRICORE_COVERAGE_SKIP}")
     endif()
+    set(_tx_coverage_options --coverage)
+    # The counters make _tx_thread_csa_release too large for -O3 to inline it.
+    # Only the inlined copy reaches the check of the first free CSA against LCX.
+    if(CMAKE_BUILD_TYPE STREQUAL "o3_build")
+        list(APPEND _tx_coverage_options --param=max-inline-insns-auto=100)
+    endif()
     set_source_files_properties(${_tx_sources} TARGET_DIRECTORY threadx
-        PROPERTIES COMPILE_OPTIONS --coverage)
+        PROPERTIES COMPILE_OPTIONS "${_tx_coverage_options}")
 endif()
 
 # With TX_NOT_INTERRUPTABLE, the cleanup functions of the common sources do

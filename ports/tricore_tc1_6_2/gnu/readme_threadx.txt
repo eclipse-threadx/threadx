@@ -134,7 +134,9 @@ _tx_thread_context_restore have no effect on this port.
 TX_PORT_TRICORE_INTERRUPT(isr, priority) in tx_port.h defines such a handler
 and places its vector table entry in the section .intvec_tc0_<priority>.
 The linker script shall locate this section at BIV + 32 * priority;
-sample_threadx.ld does so for the priorities 0 to 255.
+sample_threadx.ld does so for the priorities 0 to 255. It fills the free
+slots with DEBUG and a jump back to it, so an interrupt without a handler
+stops the CPU in its slot; ICR.CCPN is then the priority of the interrupt.
 
 Interrupts and traps taken from a thread switch to the CPU0 interrupt stack
 (__ISTACK_SIZE, 1 KiB, in sample_threadx.ld). It holds the local
@@ -182,18 +184,18 @@ configuration of test/tx/cmake/tricore_tc1_6_2 (see its README.md). The
 coverage build of the test measures the line and branch coverage of the
 common sources, the port and the utilities.
 
-The tests execute every line and both outcomes of every branch of the port,
-with two exceptions:
+The tests execute every line and both outcomes of every branch of the port
+in at least one configuration, with one exception: the loop at the end of
+_tx_thread_schedule, and in the release_build, minsizerel_build and o3_build
+configurations its closing brace. The system call
+TX_PORT_TRICORE_SYSCALL_ID_SCHEDULE returns to the first thread, never to
+_tx_thread_schedule, so the loop cannot be reached. It stops the CPU if the
+system call returns.
 
-  - The loop at the end of _tx_thread_schedule, and in the release_build,
-    minsizerel_build and o3_build configurations its closing brace. The
-    system call TX_PORT_TRICORE_SYSCALL_ID_SCHEDULE returns to the first
-    thread, never to _tx_thread_schedule, so the loop cannot be reached. It
-    stops the CPU if the system call returns.
-
-  - The case of an empty free context list in _tx_thread_stack_build. The
-    list continues after the CSA that LCX points to, so an earlier context
-    save raises FCD before the list is empty.
+Only o3_build reaches the error outcome of the first check in
+_tx_thread_stack_build: the free context list is empty or starts with the
+CSA that LCX points to. In the other configurations, the call of
+_tx_thread_csa_release raises the trap first.
 
 gcov counts the branches of each inlined copy of a function in tx_port.h
 separately. Each outcome of the conditions in __disable_interrupts and

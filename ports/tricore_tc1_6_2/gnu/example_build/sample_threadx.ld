@@ -60,7 +60,9 @@ INSERT BEFORE .traptab
 
 /* BIV selects a table of 256 slots, 32 bytes per priority. Advancing
    the location counter to the next slot makes an oversized entry fail
-   to link, including in the final slot. */
+   to link, including in the final slot. Free slots are filled with
+   DEBUG and a jump back to it, so an interrupt without a handler stops
+   the CPU in its slot. */
 SECTIONS
 {
     .inttab_tc0 : ALIGN(8K)
@@ -323,7 +325,7 @@ SECTIONS
         . = 32 * 254; KEEP (*(.intvec_tc0_254))
         . = 32 * 255; KEEP (*(.intvec_tc0_255))
         . = 8K;
-    } > CODE_MEM
+    } > CODE_MEM =0x00a03cff
 
     .invalid_intvec :
     {
