@@ -142,10 +142,7 @@ void example_irq(void)
     }
     else
     {
-        example_uart_write("Unexpected GIC INTID ");
-        example_uart_hex(intid);
-        example_uart_write("\n");
-        example_fail("unexpected interrupt");
+        example_fail_with_value("Unexpected GIC INTID ", intid, "unexpected interrupt");
     }
     __asm__ volatile("dsb sy; msr ICC_EOIR1_EL1, %0; isb"
                      : : "r"(acknowledge) : "memory");

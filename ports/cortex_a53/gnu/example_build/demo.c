@@ -36,8 +36,12 @@ static TX_MUTEX mutex;
 
 static ULONG progress[WORKERS];
 static volatile unsigned int registers_checked;
+
+/* Keep the exit claim initialized even before EL1 clears BSS. */
+static unsigned int exit_available = 1U;
 extern volatile uint32_t example_preemption_state;
 volatile uint32_t example_preemption_state;
+extern const unsigned char example_vectors[];
 
 #ifdef EXAMPLE_SMP
 #if TX_THREAD_SMP_MAX_CORES != EXAMPLE_CORES || TX_THREAD_SMP_CORE_MASK != 0xf || defined(TX_ARMV8_2)
@@ -64,27 +68,66 @@ void *memset(void *destination, int value, size_t length)
     return destination;
 }
 
-/* Terminate a QEMU test with its semihosting status. */
-void example_exit(unsigned int status)
-{
-    const uint64_t exit_args[] = {APPLICATION_EXIT, status};
-    register uint64_t operation __asm__("x0") = SYS_EXIT_EXTENDED;
-    register const uint64_t *argument __asm__("x1") = exit_args;
+static void example_halt(void) __attribute__((noreturn));
 
-    __asm__ volatile("hlt #0xf000" : "+r"(operation), "+r"(argument) : : "memory");
+/* Stop after the exit trap returns or raises a guest exception. */
+static void example_halt(void)
+{
     for (;;)
     {
         __asm__ volatile("wfi");
     }
 }
 
-/* Write the reason to the console and return a failing test status. */
-void example_fail(const char *message)
+/* Mask interrupts and reserve all terminal console output for one CPU. */
+static void example_claim_exit(void)
+{
+    __asm__ volatile("msr daifset, #0xf" : : : "memory");
+    if (__atomic_exchange_n(&exit_available, 0U, __ATOMIC_RELAXED) == 0U)
+    {
+        example_halt();
+    }
+}
+
+static void example_exit(unsigned int status) __attribute__((noreturn));
+
+/* Terminate a QEMU test with its semihosting status. */
+static void example_exit(unsigned int status)
+{
+    const uint64_t exit_args[] = {APPLICATION_EXIT, status};
+    register uint64_t operation __asm__("x0") = SYS_EXIT_EXTENDED;
+    register const uint64_t *argument __asm__("x1") = exit_args;
+
+    __asm__ volatile("hlt #0xf000" : "+r"(operation), "+r"(argument) : : "memory");
+    example_halt();
+}
+
+static void report_failure(const char *message) __attribute__((noreturn));
+
+/* Print the failure selected by the CPU that owns the console. */
+static void report_failure(const char *message)
 {
     example_uart_write("FAIL: ");
     example_uart_write(message);
     example_uart_write("\n");
     example_exit(1U);
+}
+
+/* Reserve the console and report a failing test status. */
+void example_fail(const char *message)
+{
+    example_claim_exit();
+    report_failure(message);
+}
+
+/* Reserve the console before printing an error and its numeric detail. */
+void example_fail_with_value(const char *label, uint64_t value, const char *message)
+{
+    example_claim_exit();
+    example_uart_write(label);
+    example_uart_hex(value);
+    example_uart_write("\n");
+    report_failure(message);
 }
 
 /* Report an unsupported exception level before any EL1 setup. */
@@ -94,12 +137,18 @@ void example_bad_level(uint64_t entry_level)
     example_uart_write("Unsupported entry EL ");
     example_uart_hex(entry_level);
     example_uart_write("\n");
-    example_fail("expected EL1 or EL2");
+    if (entry_level == 3U)
+    {
+        __asm__ volatile("msr vbar_el3, %0\n isb" : : "r"(example_vectors) : "memory");
+    }
+    /* The boot CPU is the only reporter before shared storage is initialized. */
+    report_failure("expected EL1 or EL2");
 }
 
 /* Report the exception syndrome and addresses from the vector. */
 void example_fault(uint64_t syndrome, uint64_t address, uint64_t fault_address)
 {
+    example_claim_exit();
     example_uart_write("Exception ESR=");
     example_uart_hex(syndrome);
     example_uart_write(" ELR=");
@@ -107,7 +156,7 @@ void example_fault(uint64_t syndrome, uint64_t address, uint64_t fault_address)
     example_uart_write(" FAR=");
     example_uart_hex(fault_address);
     example_uart_write("\n");
-    example_fail("unexpected exception");
+    report_failure("unexpected exception");
 }
 
 /* Fail on every non-success ThreadX API status. */
@@ -115,10 +164,7 @@ static void require_success(UINT status, const char *operation)
 {
     if (status != TX_SUCCESS)
     {
-        example_uart_write("ThreadX status ");
-        example_uart_hex(status);
-        example_uart_write("\n");
-        example_fail(operation);
+        example_fail_with_value("ThreadX status ", status, operation);
     }
 }
 
@@ -174,10 +220,7 @@ static void supervise(ULONG id)
         {
             if (__atomic_load_n(&progress[i], __ATOMIC_RELAXED) <= snapshot[i])
             {
-                example_uart_write("Stalled thread ");
-                example_uart_hex(i);
-                example_uart_write("\n");
-                example_fail("thread progress");
+                example_fail_with_value("Stalled thread ", i, "thread progress");
             }
         }
     }
@@ -190,6 +233,9 @@ static void supervise(ULONG id)
     {
         example_fail("no inter-core preemption interrupt");
     }
+#endif
+    example_claim_exit();
+#ifdef EXAMPLE_SMP
     example_uart_write("All four cores ran threads and a preemption SGI was taken\n");
 #endif
 #ifdef ENABLE_ARM_FP
@@ -328,12 +374,13 @@ void example_main(uint64_t entry_level)
         const int32_t status = example_psci_cpu_on(entry_level, core);
         if (status != 0)
         {
+            example_claim_exit();
             example_uart_write("PSCI CPU_ON failed for core ");
             example_uart_hex(core);
             example_uart_write(" with status ");
             example_uart_hex((uint32_t)status);
             example_uart_write("\n");
-            example_fail("secondary startup");
+            report_failure("secondary startup");
         }
     }
 #endif

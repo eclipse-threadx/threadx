@@ -56,10 +56,18 @@ example_vectors:
 /* Switch to the exception stack before diagnosing a potentially bad SP. */
 .Lfault:
     msr daifset, #0xf
+    mrs x0, CurrentEL
+    cmp x0, #4
+    b.ne .Lhalt
     msr spsel, #1
     mrs x0, esr_el1
     mrs x1, elr_el1
     mrs x2, far_el1
     b example_fault
+
+/* An early EL3 exit uses the exception table without entering the EL1 demo. */
+.Lhalt:
+    wfi
+    b .Lhalt
 
 .section .note.GNU-stack, "", %progbits

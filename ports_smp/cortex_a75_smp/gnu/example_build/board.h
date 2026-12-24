@@ -41,7 +41,8 @@ void example_bad_level(uint64_t entry_level) __attribute__((noreturn));
 void example_fault(uint64_t syndrome, uint64_t address, uint64_t fault_address)
     __attribute__((noreturn));
 void example_fail(const char *message) __attribute__((noreturn));
-void example_exit(unsigned int status) __attribute__((noreturn));
+void example_fail_with_value(const char *label, uint64_t value, const char *message)
+    __attribute__((noreturn));
 
 void example_mmu_enable(void);
 void example_gic_init(uint32_t core);
