@@ -1,29 +1,32 @@
-# Cortex-A9 GNU example build
+# Cortex-A9 GNU example
 
-This example demonstrates that ThreadX **builds and links** for the Cortex-A9.
-It is not a runnable image.
-
-`tx_initialize_low_level.S` here is the generic ARMv7-A skeleton: it provides
-the interrupt handler shell but programs no interrupt controller and no timer,
-and it does not install a vector table. ThreadX will therefore not receive a
-timer tick on this example, so threads that rely on time slicing or on
-`tx_thread_sleep()` will not run as intended.
-
-Startup code for a specific board or model, an interrupt controller driver and a
-timer driver are not included. Add them to `tx_initialize_low_level.S` and to the
-link to run ThreadX on a target.
-
-## Building
+Build the ThreadX library and the self-checking, single-core example from the
+repository root. Put the Arm GNU toolchain and `qemu-system-arm` on PATH.
 
 ```sh
-./build_threadx.sh          # the ThreadX library, tx.a
-./build_threadx_sample.sh   # the sample image
+cmake -S . -B build/cortex-a9 -G Ninja \
+  -DCMAKE_TOOLCHAIN_FILE=cmake/cortex_a9.cmake \
+  -DCMAKE_BUILD_TYPE=Release -DTX_ARMV7A_BUILD_QEMU_EXAMPLE=ON
+cmake --build build/cortex-a9 -j 4
+ctest --test-dir build/cortex-a9 -j 4 -V
 ```
 
-Set `TOOLCHAIN=atfe` to build with Arm Toolchain for Embedded instead of the
-GNU toolchain:
+For Arm Toolchain for Embedded 22.1, use
+`-DCMAKE_TOOLCHAIN_FILE=cmake/armv7a-clang.cmake`,
+`-DTHREADX_ARCH=cortex_a9` and
+`-DATFE_TOOLCHAIN_PATH=<toolchain-bin-directory>` in a fresh build directory.
+Use `-DTX_ARMV7A_EXAMPLE_TESTS=OFF` to build without a QEMU dependency.
 
-```sh
-TOOLCHAIN=atfe ATFE_CLANG=/path/to/clang ./build_threadx.sh
-TOOLCHAIN=atfe ATFE_CLANG=/path/to/clang ./build_threadx_sample.sh
-```
+The image runs on QEMU's `vexpress-a9` machine. QEMU emulates Cortex-A9 directly.
+It requires AArch32 Supervisor (SVC) mode at entry and runs eight ThreadX
+demo threads. On `virt`, set `virtualization=off` to enter in SVC mode.
+CTest checks the guest's semihosting exit status and console output. The demo
+verifies that the timer advances the ThreadX clock, all eight counters make
+progress, and registers survive a timer-driven context switch.
+
+Configure a fresh build with `-DTX_ARMV7A_EXAMPLE_FP=ON` to also check VFP
+registers and FPSCR across that switch. Configure another with
+`-DTX_ARMV7A_EXAMPLE_MASK_TIMER=ON` to check that the guest reports the missing
+interrupt and exits with failure.
+
+Not run on hardware.

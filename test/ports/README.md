@@ -32,6 +32,21 @@ There are several operations that can be performed by the CI/CD system:
 * CertificationTest: test examples using the certification test suite.
 * HardwareTest: test examples using attached hardware.
 
+## Armv7-A single-core GNU examples
+
+These examples use CMake and CTest. Each port's example README gives the
+build commands and the QEMU model used for its tests.
+
+| Build target | QEMU machine | QEMU CPU |
+| --- | --- | --- |
+| [Cortex-A5](../../ports/cortex_a5/gnu/example_build/readme.md) | `vexpress-a9` | Cortex-A9 stand-in |
+| [Cortex-A7](../../ports/cortex_a7/gnu/example_build/readme.md) | `virt`, GICv2 | Cortex-A7 |
+| [Cortex-A8](../../ports/cortex_a8/gnu/example_build/readme.md) | `realview-pb-a8` | Cortex-A8 |
+| [Cortex-A9](../../ports/cortex_a9/gnu/example_build/readme.md) | `vexpress-a9` | Cortex-A9 |
+| [Cortex-A12](../../ports/cortex_a12/gnu/example_build/readme.md) | `virt`, GICv2 | Cortex-A15 stand-in |
+| [Cortex-A15](../../ports/cortex_a15/gnu/example_build/readme.md) | `virt`, GICv2 | Cortex-A15 |
+| [Cortex-A17](../../ports/cortex_a17/gnu/example_build/readme.md) | `virt`, GICv2 | Cortex-A15 stand-in |
+
 ## Armv8-A single-core GNU examples
 
 The examples in this table use CMake and run through CTest on QEMU `virt`

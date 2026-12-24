@@ -4,68 +4,39 @@
 
 1.  Building the ThreadX run-time Library
 
-First make sure you are in the "example_build" directory. Also, make sure that
-you have setup your path and other environment variables necessary for the GNU
-development environment.
+From the repository root, put the Arm GNU toolchain on PATH and configure
+and build the ThreadX library with CMake and Ninja.
 
-At this point you may run the build_threadx.bat batch file. This will build the
-ThreadX run-time environment in the "example_build" directory.
+    cmake -S . -B build/cortex-a15 -G Ninja -DCMAKE_TOOLCHAIN_FILE=cmake/cortex_a15.cmake
+    cmake --build build/cortex-a15 -j 4
 
-You should observe assembly and compilation of a series of ThreadX source
-files. At the end of the batch file, they are all combined into the
-run-time library file: tx.a. This file must be linked with your
-application in order to use ThreadX.
+The library target is threadx (azrtos::threadx).
 
 
 2.  Demonstration System
 
-Execute the build_threadx_sample.bat batch file while inside the "example_build"
-directory. You should observe the compilation of sample_threadx.c (which is the
-demonstration application) and linking with tx.a.
-
-The resulting file, sample_threadx.out, shows that ThreadX builds and links. It
-cannot be run: tx_initialize_low_level.S programs no interrupt controller and no
-timer. Add support for those on your target.
+Enable TX_ARMV7A_BUILD_QEMU_EXAMPLE to build threadx_qemu.elf alongside
+the library. See example_build/readme.md for the build commands, QEMU
+model and CTest invocation. The demo checks the timer, eight threads,
+and register preservation across timer preemption.
 
 
 3.  System Initialization
 
-The entry point in ThreadX for the Cortex-A15 using GNU tools is at label _start.
-This is defined within the modified version of the GNU startup code - crt0.S.
+The example requires AArch32 Supervisor mode and enters at example_boot
+in boot.S. The startup assigns mode stacks and installs the table in
+vectors.S through VBAR. The board code sets up translation, the interrupt
+controller and the timer before calling tx_kernel_enter.
 
-The ThreadX tx_initialize_low_level.S file is responsible for setting up various
-system data structures, the interrupt vectors, and a periodic timer interrupt source.
-By default, the vector area is defined to be located at the "__vectors" label,
-which is defined in reset.S. This area is typically located at 0. In situations
-where this is impossible, the vectors at the "__vectors" label should be copied
-to address 0.
-
-This is also where initialization of a periodic timer interrupt source should take
-place.
-
-In addition, _tx_initialize_low_level defines the first available address
-for use by the application, which is supplied as the sole input parameter
-to your application definition function, tx_application_define.
+The example's _tx_initialize_low_level publishes the IRQ stack pointer
+and the first free RAM address. The latter is the sole argument to
+tx_application_define.
 
 
 4.  Assembler / Compiler Switches
 
-The following are compiler switches used in building the demonstration
-system:
-
-Compiler/Assembler                  Meaning
-    Switches
-
-    -g                      Specifies debug information
-    -c                      Specifies object code generation
-    -mcpu=cortex-a15         Specifies target cpu
-
-Linker Switch                       Meaning
-
-    -o sample_threadx.out     Specifies output file
-    -M > sample_threadx.map   Specifies demo map file
-    -A cortex-a15            Specifies target architecture
-    -T sample_threadx.ld      Specifies the loader control file
+The CMake toolchain file selects -mcpu=cortex-a15. The example uses
+example.ld to link threadx_qemu.elf.
 
 Application Defines ( -D option)
 
@@ -80,15 +51,17 @@ Application Defines ( -D option)
     TX_ENABLE_IRQ_NESTING                       This assembler define enables IRQ
                                                 nested support. If IRQ nested
                                                 interrupt support is needed, this
-                                                define should be applied to
-                                                tx_initialize_low_level.S.
+                                                define should be applied to the
+                                                library and the application should
+                                                supply the nested IRQ handler.
 
     TX_ENABLE_FIQ_NESTING                       This assembler define enables FIQ
                                                 nested support. If FIQ nested
                                                 interrupt support is needed, this
-                                                define should be applied to
-                                                tx_initialize_low_level.S. In addition,
-                                                IRQ nesting should also be enabled.
+                                                define should be applied to the
+                                                library and the application should
+                                                supply the nested FIQ handler. IRQ
+                                                nesting should also be enabled.
 
     TX_ENABLE_FIQ_SUPPORT                       This compiler define enables FIQ
                                                 interrupt handling in the ThreadX
@@ -259,8 +232,8 @@ associated thread control block TX_THREAD.
 
 6.  Improving Performance
 
-The distribution version of ThreadX is built without any compiler
-optimizations. This makes it easy to debug because you can trace or set
+Use CMAKE_BUILD_TYPE=Debug to debug the library and demonstration, or
+Release to build with optimizations.
 
 In addition, you can eliminate the ThreadX basic API error checking by
 compiling your application code with the symbol TX_DISABLE_ERROR_CHECKING
@@ -276,9 +249,9 @@ following sub-sections:
 
 7.1  Vector Area
 
-The Cortex-A15 vectors start at address zero. The demonstration system startup
-reset.S file contains the vectors and is loaded at address zero. On actual
-hardware platforms, this area might have to be copied to address 0.
+The demonstration system places its vector table in vectors.S. The
+startup in boot.S points VBAR at that table. Set VBAR to the table
+supplied by your board's startup code.
 
 
 7.2  IRQ ISRs
@@ -289,9 +262,9 @@ nested IRQ interrupts. The following sub-sections define the IRQ capabilities.
 
 7.2.1 Standard IRQ ISRs
 
-The standard ARM IRQ mechanism has a single interrupt vector at address 0x18. This IRQ
-interrupt is managed by the __tx_irq_handler code in tx_initialize_low_level. The following
-is the default IRQ handler defined in tx_initialize_low_level.S:
+The standard ARM IRQ mechanism has a single interrupt vector at offset 0x18
+from the vector table base. The following is an IRQ handler an application
+can supply:
 
     .global __tx_irq_handler
     .global __tx_irq_processing_return
@@ -315,8 +288,8 @@ __tx_irq_processing_return:
 7.2.2 Vectored IRQ ISRs
 
 The vectored ARM IRQ mechanism has multiple interrupt vectors at addresses specified
-by the particular implementation. The following is an example IRQ handler defined in
-tx_initialize_low_level.S:
+by the particular implementation. The following is an example IRQ handler
+an application can supply:
 
     .global __tx_irq_example_handler
 __tx_irq_example_handler:
@@ -353,7 +326,7 @@ Execution between the calls to _tx_thread_irq_nesting_start and
 _tx_thread_irq_nesting_end is enabled for IRQ nesting. This is achieved
 by switching from IRQ mode to SYS mode and enabling IRQ interrupts.
 The SYS mode stack is used during the SYS mode operation, which was
-setup in tx_initialize_low_level.S. When nested IRQ interrupts are no
+set up by application startup. When nested IRQ interrupts are no
 longer required, calling the _tx_thread_irq_nesting_end service disables
 nesting by disabling IRQ interrupts and switching back to IRQ mode in
 preparation for the IRQ context restore service.
@@ -392,7 +365,7 @@ and saving/restoring any registers used in the FIQ ISR processing. To globally
 enable FIQ interrupts, the application should enable FIQ interrupts at the
 beginning of each thread or before any threads are created in tx_application_define.
 In addition, the application must ensure that no ThreadX service calls are made
-from default FIQ ISRs, which is located in tx_initialize_low_level.S.
+from the application's FIQ ISRs when it manages the FIQ context.
 
 
 7.3.1  Managed FIQ Interrupts
@@ -400,8 +373,8 @@ from default FIQ ISRs, which is located in tx_initialize_low_level.S.
 Full ThreadX management of FIQ interrupts is provided if the ThreadX sources
 are built with the TX_ENABLE_FIQ_SUPPORT defined. If the library is built
 this way, the FIQ interrupt handlers are very similar to the IRQ interrupt
-handlers defined previously. The following is default FIQ handler
-defined in tx_initialize_low_level.S:
+handlers defined previously. The following is a managed FIQ handler an
+application can supply:
 
 
     .global __tx_fiq_handler
@@ -434,7 +407,7 @@ Execution between the calls to _tx_thread_fiq_nesting_start and
 _tx_thread_fiq_nesting_end is enabled for FIQ nesting. This is achieved
 by switching from FIQ mode to SYS mode and enabling FIQ interrupts.
 The SYS mode stack is used during the SYS mode operation, which was
-setup in tx_initialize_low_level.S. When nested FIQ interrupts are no longer required,
+set up by application startup. When nested FIQ interrupts are no longer required,
 calling the _tx_thread_fiq_nesting_end service disables nesting by disabling
 FIQ interrupts and switching back to FIQ mode in preparation for the FIQ
 context restore service.
@@ -477,8 +450,8 @@ interrupt source, these services are not functional but the remainder of
 ThreadX will still run.
 
 To add the timer interrupt processing, simply make a call to
-_tx_timer_interrupt in the IRQ processing. An example of this can be
-found in the file tx_initialize_low_level.S for the demonstration system.
+_tx_timer_interrupt in the IRQ processing. See the demonstration
+system's interrupt dispatcher in gic.c.
 
 
 9. VFP Support
