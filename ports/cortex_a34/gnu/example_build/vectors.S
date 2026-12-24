@@ -57,8 +57,6 @@ example_vectors:
 .Lfault:
     msr daifset, #0xf
     msr spsel, #1
-    ldr x3, =example_exception_stack
-    mov sp, x3
     mrs x0, esr_el1
     mrs x1, elr_el1
     mrs x2, far_el1

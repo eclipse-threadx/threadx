@@ -13,7 +13,9 @@ on:
       - "cmake/aarch64-none-elf.cmake"
       - "cmake/cortex_a*.cmake"
       - "common/**"
+      - "common_smp/**"
       - "ports/cortex_a*/gnu/**"
+      - "ports_smp/cortex_a*_smp/gnu/**"
       - "ports_arch/ARMv8-A/**"
       - "scripts/tx_ci_common.sh"
   pull_request:
@@ -24,7 +26,9 @@ on:
       - "cmake/aarch64-none-elf.cmake"
       - "cmake/cortex_a*.cmake"
       - "common/**"
+      - "common_smp/**"
       - "ports/cortex_a*/gnu/**"
+      - "ports_smp/cortex_a*_smp/gnu/**"
       - "ports_arch/ARMv8-A/**"
       - "scripts/tx_ci_common.sh"
 
@@ -38,10 +42,15 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        core: [a34, a35, a53, a55, a57, a65, a65ae, a72, a73, a75, a76, a76ae, a77]
+        core: [a34, a35, a53, a55, a57, a65, a65ae, a72, a73, a75, a76, a76ae, a77, a78]
+        smp: ["OFF", "ON"]
+        exclude:
+          - core: a78
+            smp: "OFF"
     env:
       GCC_VERSION: 14.3.rel1
       CORE: ${{ matrix.core }}
+      SMP: ${{ matrix.smp }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -88,9 +97,9 @@ jobs:
             shift
             cmake -S . -B "$build_dir" -G Ninja \
                 -DCMAKE_TOOLCHAIN_FILE="cmake/cortex_$CORE.cmake" \
-                -DCMAKE_BUILD_TYPE=Release -DTX_ARMV8A_BUILD_QEMU_EXAMPLE=ON "$@"
-            cmake --build "$build_dir"
-            ctest --test-dir "$build_dir" --output-on-failure --no-tests=error
+                -DCMAKE_BUILD_TYPE=Release -DTHREADX_SMP="$SMP" -DTX_ARMV8A_BUILD_QEMU_EXAMPLE=ON "$@"
+            cmake --build "$build_dir" -j 4
+            ctest --test-dir "$build_dir" -j 4 --output-on-failure --no-tests=error
           }
 
           check_example build/armv8a

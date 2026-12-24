@@ -153,17 +153,21 @@ for port_set in ${port_sets}; do
                 fi
             fi
 
-            if [ "${port_set}" = "tx" ] && [ "${compiler}" = "gnu" ] &&
+            if { [ "${port_set}" = "tx" ] || [ "${port_set}" = "tx_smp" ]; } &&
+               [ "${compiler}" = "gnu" ] &&
                [ "${copy_example}" -eq 1 ]; then
                 case "${core}" in
                     cortex_a34) qemu_core=a35 ;;
                     cortex_a73) qemu_core=a72 ;;
-                    cortex_a65|cortex_a65ae|cortex_a75|cortex_a76ae|cortex_a77) qemu_core=a76 ;;
+                    cortex_a65|cortex_a65ae|cortex_a75|cortex_a76ae|cortex_a77|cortex_a78) qemu_core=a76 ;;
                     *) qemu_core="${core_short_lower}" ;;
                 esac
                 example_directory="${destination_directory}/example_build"
                 mkdir -p "${example_directory}"
                 copy_files "threadx/example/gnu" "${example_directory}"
+                if [ "${port_set}" = "tx_smp" ]; then
+                    copy_files "threadx_smp/example/gnu" "${example_directory}"
+                fi
                 patch_file "${example_directory}/readme.md" "@TARGET@" "${core_short_upper}"
                 patch_file "${example_directory}/readme.md" "@CORE@" "${core_short_lower}"
                 patch_file "${example_directory}/readme.md" "@QEMU_CORE@" "${qemu_core}"

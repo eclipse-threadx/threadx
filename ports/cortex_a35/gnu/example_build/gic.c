@@ -31,12 +31,23 @@
 #define GICR_IPRIORITYR    0x0400U
 #define GICR_ICFGR1        0x0c04U
 #define TIMER_LINE         (UINT32_C(1) << EXAMPLE_TIMER_INTID)
+#define PREEMPT_LINE       (UINT32_C(1) << EXAMPLE_PREEMPT_INTID)
 #define TIMER_LEVEL_CONFIG (UINT32_C(2) << ((EXAMPLE_TIMER_INTID - 16U) * 2U))
 #define INTID_MASK         UINT64_C(0xffffff)
 #define INTID_SPECIAL      UINT64_C(1020)
 #define INTID_SPURIOUS     UINT64_C(1023)
 
 extern void _tx_timer_interrupt(void);
+
+#ifdef EXAMPLE_SMP
+static unsigned int sgi_seen;
+
+/* Report whether a core has acknowledged a ThreadX preemption SGI. */
+unsigned int example_sgi_seen(void)
+{
+    return __atomic_load_n(&sgi_seen, __ATOMIC_RELAXED);
+}
+#endif
 
 /* Access a naturally aligned GIC distributor or redistributor register. */
 static volatile uint32_t *gic_reg(uint32_t base, uint32_t offset)
@@ -63,28 +74,42 @@ static void gic_wait_clear(volatile const uint32_t *reg, uint32_t bits)
     }
 }
 
-/* Route the local level-sensitive physical timer through Group 1. */
-void example_gic_init(void)
+/* Route the primary's timer and each SMP core's preemption SGI through Group 1. */
+void example_gic_init(uint32_t core)
 {
     volatile uint32_t *const distributor = gic_reg(EXAMPLE_GICD_BASE, GICD_CTLR);
-    volatile uint32_t *const waker = gic_reg(EXAMPLE_GICR_BASE, GICR_WAKER);
+    const uint32_t redistributor = EXAMPLE_GICR_BASE + (core * EXAMPLE_GICR_STRIDE);
+    const uint32_t sgi = redistributor + EXAMPLE_GICR_SGI_OFFSET;
+    volatile uint32_t *const waker = gic_reg(redistributor, GICR_WAKER);
+    uint32_t enabled = (core == 0U) ? TIMER_LINE : 0U;
     uint64_t system_interface;
 
-    *distributor |= GICD_ARE;
-    gic_wait_clear(distributor, GICD_RWP);
+#ifdef EXAMPLE_SMP
+    enabled |= PREEMPT_LINE;
+#endif
+    if (core == 0U)
+    {
+        *distributor |= GICD_ARE;
+        gic_wait_clear(distributor, GICD_RWP);
+    }
     *waker &= ~GICR_SLEEP;
     gic_wait_clear(waker, GICR_CHILD_ASLEEP);
 
-    *gic_reg(EXAMPLE_GICR_SGI_BASE, GICR_ICENABLER0) = TIMER_LINE;
-    gic_wait_clear(gic_reg(EXAMPLE_GICR_BASE, GICR_CTLR), GICR_RWP);
-    *gic_reg(EXAMPLE_GICR_SGI_BASE, GICR_IGROUPR0) |= TIMER_LINE;
-    *gic_reg(EXAMPLE_GICR_SGI_BASE, GICR_ICFGR1) &= ~TIMER_LEVEL_CONFIG;
-    *gic_reg(EXAMPLE_GICR_SGI_BASE, GICR_ICPENDR0) = TIMER_LINE;
-    *(volatile uint8_t *)(uintptr_t)(EXAMPLE_GICR_SGI_BASE + GICR_IPRIORITYR +
-                                     EXAMPLE_TIMER_INTID) = 0x80U;
-    *gic_reg(EXAMPLE_GICR_SGI_BASE, GICR_ISENABLER0) = TIMER_LINE;
-    *distributor |= GICD_GROUP_1;
-    gic_wait_clear(distributor, GICD_RWP);
+    *gic_reg(sgi, GICR_ICENABLER0) = enabled;
+    gic_wait_clear(gic_reg(redistributor, GICR_CTLR), GICR_RWP);
+    *gic_reg(sgi, GICR_IGROUPR0) |= enabled;
+    *gic_reg(sgi, GICR_ICPENDR0) = enabled;
+#ifdef EXAMPLE_SMP
+    *(volatile uint8_t *)(uintptr_t)(sgi + GICR_IPRIORITYR + EXAMPLE_PREEMPT_INTID) = 0x80U;
+#endif
+    if (core == 0U)
+    {
+        *gic_reg(sgi, GICR_ICFGR1) &= ~TIMER_LEVEL_CONFIG;
+        *(volatile uint8_t *)(uintptr_t)(sgi + GICR_IPRIORITYR + EXAMPLE_TIMER_INTID) = 0x80U;
+        *distributor |= GICD_GROUP_1;
+        gic_wait_clear(distributor, GICD_RWP);
+    }
+    *gic_reg(sgi, GICR_ISENABLER0) = enabled;
     __asm__ volatile("mrs %0, ICC_SRE_EL1" : "=r"(system_interface));
     system_interface |= UINT64_C(1);
     __asm__ volatile(
@@ -93,7 +118,7 @@ void example_gic_init(void)
         : : "r"(system_interface), "r"(UINT64_C(0xff)), "r"(UINT64_C(1)) : "memory");
 }
 
-/* Rearm the level-triggered timer before ending the interrupt. */
+/* Acknowledge timer and preemption interrupts before restoring the thread context. */
 void example_irq(void)
 {
     uint64_t acknowledge;
@@ -104,14 +129,24 @@ void example_irq(void)
     {
         example_timer_rearm();
         _tx_timer_interrupt();
-        __asm__ volatile("dsb sy; msr ICC_EOIR1_EL1, %0; isb"
-                         : : "r"(acknowledge) : "memory");
     }
-    else if ((intid < INTID_SPECIAL) || (intid > INTID_SPURIOUS))
+#ifdef EXAMPLE_SMP
+    else if (intid == EXAMPLE_PREEMPT_INTID)
+    {
+        __atomic_store_n(&sgi_seen, 1U, __ATOMIC_RELAXED);
+    }
+#endif
+    else if ((intid >= INTID_SPECIAL) && (intid <= INTID_SPURIOUS))
+    {
+        return;
+    }
+    else
     {
         example_uart_write("Unexpected GIC INTID ");
         example_uart_hex(intid);
         example_uart_write("\n");
         example_fail("unexpected interrupt");
     }
+    __asm__ volatile("dsb sy; msr ICC_EOIR1_EL1, %0; isb"
+                     : : "r"(acknowledge) : "memory");
 }

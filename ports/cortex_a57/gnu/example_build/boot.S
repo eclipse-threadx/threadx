@@ -18,9 +18,31 @@
 .type example_reset, %function
 /* Set up EL1 and enter the example with the port's EL1t stack selection. */
 example_reset:
+#ifdef EXAMPLE_SMP
+    msr daifset, #0xf
+    mrs x4, mpidr_el1
+    and x4, x4, #0xff
+    cbz x4, example_boot_cpu
+
+    /* Only core 0 reports an unsupported simultaneous reset at EL3. */
+.Lpark:
+    wfe
+    b .Lpark
+
+    .global example_boot_cpu
+example_boot_cpu:
+#endif
     msr daifset, #0xf
     msr spsel, #1
     ldr x1, =example_boot_stack
+    ldr x3, =example_exception_stack
+#ifdef EXAMPLE_SMP
+    /* Select this core's boot and exception stacks. */
+    ldr x2, =example_boot_stack_size
+    madd x1, x4, x2, x1
+    ldr x2, =example_exception_stack_size
+    madd x3, x4, x2, x3
+#endif
     mov sp, x1
     mrs x0, CurrentEL
     lsr x0, x0, #2
@@ -29,25 +51,48 @@ example_reset:
     cmp x0, #2
     b.ne example_bad_level
 
-    /* Allow EL1 to use the timer and GIC system registers. */
+    /* Select AArch64 EL1 with stage 2 and interrupt redirection disabled. */
     mov x2, #(1 << 31)
     msr hcr_el2, x2
-    msr cptr_el2, xzr
+    isb
+
+    /* Expose the physical CPU IDs at EL1 and use VMID 0 on every core. */
+    mrs x2, mpidr_el1
+    msr vmpidr_el2, x2
+    mrs x2, midr_el1
+    msr vpidr_el2, x2
+    msr vttbr_el2, xzr
+
+    /* Clear debug and PMU traps, leaving any architected event counters to EL1. */
+    mov x5, xzr
+    mrs x2, id_aa64dfr0_el1
+    ubfx x2, x2, #8, #4
+    cbz x2, .Ldebug_control
+    cmp x2, #0xf
+    b.eq .Ldebug_control
+    mrs x2, pmcr_el0
+    ubfx x5, x2, #11, #5
+.Ldebug_control:
+    msr mdcr_el2, x5
+
+    /* Set the CPTR_EL2 RES1 bits and allow FP and physical timer access. */
+    mov x2, #0x33ff
+    msr cptr_el2, x2
     mov x2, #3
     msr cnthctl_el2, x2
     msr cntvoff_el2, xzr
-    mrs x2, ICC_SRE_EL2
-    orr x2, x2, #1
-    orr x2, x2, #8
+
+    /* Enable GIC system register access with bypass and virtualization disabled. */
+    mov x2, #0xf
     msr ICC_SRE_EL2, x2
     isb
+    msr ICH_HCR_EL2, xzr
 
     /* Set the Armv8-A RES1 bits and enter EL1 little-endian with the MMU and caches off. */
     ldr x2, =0x30d00800
     msr sctlr_el1, x2
 
-    ldr x2, =example_exception_stack
-    msr sp_el1, x2
+    msr sp_el1, x3
     msr sp_el0, x1
     adr x2, .Lboot_common
     msr elr_el2, x2
@@ -56,8 +101,7 @@ example_reset:
     eret
 
 .Lboot_el1:
-    ldr x2, =example_exception_stack
-    mov sp, x2
+    mov sp, x3
     msr sp_el0, x1
     msr spsel, #0
 
@@ -70,6 +114,13 @@ example_reset:
 #endif
     isb
 
+#ifdef EXAMPLE_SMP
+    /* PSCI starts secondaries after the primary has cleared shared storage. */
+    cbz x4, .Lprimary
+    mov x0, x4
+    b example_secondary_main
+.Lprimary:
+#endif
     ldr x1, =example_zero_begin
     ldr x2, =example_zero_end
 .Lclear:

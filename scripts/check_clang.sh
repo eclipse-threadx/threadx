@@ -190,7 +190,11 @@ C_CORES="cortex_m0 cortex_m4 cortex_m23 cortex_m33 cortex_m55 cortex_a7 cortex_a
 # Example builds driven by CMake rather than by a build_threadx.sh pair. These
 # are covered by their own stage below, so the script-driven loop passes over
 # them without reporting them as a gap.
-CMAKE_EXAMPLE_CORES="cortex_r52 cortex_a34 cortex_a35 cortex_a53 cortex_a55 cortex_a57 cortex_a65 cortex_a65ae cortex_a72 cortex_a73 cortex_a75 cortex_a76 cortex_a76ae cortex_a77"
+CMAKE_EXAMPLE_CORES=(cortex_r52 cortex_a34 cortex_a35 cortex_a53 cortex_a55 cortex_a57
+    cortex_a65 cortex_a65ae cortex_a72 cortex_a73 cortex_a75 cortex_a76 cortex_a76ae cortex_a77
+    cortex_a34_smp cortex_a35_smp cortex_a53_smp cortex_a55_smp cortex_a57_smp
+    cortex_a65_smp cortex_a65ae_smp cortex_a72_smp cortex_a73_smp cortex_a75_smp
+    cortex_a76_smp cortex_a76ae_smp cortex_a77_smp cortex_a78_smp)
 
 # Example builds that are not expected to link, with the reason. Named by
 # their port directory, which covers both ports/ and ports_smp/. Listed
@@ -460,7 +464,7 @@ if [ "$no_examples" -eq 0 ]; then
         [ -n "${PORT_TARGET[$core]:-}" ] || continue
 
         # Covered by the CMake stage below rather than here.
-        case " $CMAKE_EXAMPLE_CORES " in
+        case " ${CMAKE_EXAMPLE_CORES[*]} " in
             *" $core "*) continue ;;
         esac
 
@@ -514,7 +518,7 @@ if [ "$no_examples" -eq 0 ]; then
     if ! command -v cmake >/dev/null 2>&1 || ! command -v ninja >/dev/null 2>&1; then
         say "  skipped: cmake and ninja are both required"
     else
-        for core in $CMAKE_EXAMPLE_CORES; do
+        for core in "${CMAKE_EXAMPLE_CORES[@]}"; do
             build_dir="$(mktemp -d)"
             compiler_dir="$(dirname "$CC")"
             if [ "$core" = cortex_r52 ]; then
@@ -523,9 +527,12 @@ if [ "$no_examples" -eq 0 ]; then
                          -DTX_R52_BUILD_FVP_EXAMPLE=ON -DTX_R52_ENABLE_MPU=ON)
             else
                 toolchain="cmake/armv8a-clang.cmake"
-                options=(-DTHREADX_ARCH="$core" -DCMAKE_C_COMPILER="$CC"
+                options=(-DTHREADX_ARCH="${core%_smp}" -DCMAKE_C_COMPILER="$CC"
                          -DATFE_TOOLCHAIN_PATH="$compiler_dir"
                          -DTX_ARMV8A_BUILD_QEMU_EXAMPLE=ON -DTX_ARMV8A_EXAMPLE_TESTS=OFF)
+                if [[ "$core" == *_smp ]]; then
+                    options+=(-DTHREADX_SMP=ON)
+                fi
             fi
             if cmake -S . -B "$build_dir" -G Ninja \
                     -DCMAKE_TOOLCHAIN_FILE="$toolchain" "${options[@]}" \
@@ -549,7 +556,7 @@ if [ "$no_examples" -eq 0 ]; then
                     built=0; total=0
                     for image in $images; do
                         total=$((total + 1))
-                        if ninja -C "$build_dir" "$image" \
+                        if ninja -C "$build_dir" -j 4 "$image" \
                                 >"$build_dir/$image.log" 2>&1; then
                             built=$((built + 1))
                         else
