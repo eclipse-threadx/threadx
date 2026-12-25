@@ -12,7 +12,7 @@ set_target_properties(threadx_qemu.elf PROPERTIES
     C_STANDARD 99 C_STANDARD_REQUIRED YES C_EXTENSIONS NO)
 target_compile_definitions(threadx_qemu.elf PRIVATE EL1)
 target_compile_options(threadx_qemu.elf PRIVATE
-    $<$<COMPILE_LANGUAGE:C>:-ffreestanding;-mgeneral-regs-only;-Wall;-Wextra;-Werror>)
+    $<$<COMPILE_LANGUAGE:C>:-ffreestanding;-mgeneral-regs-only;-mno-outline-atomics;-Wall;-Wextra;-Werror>)
 target_link_libraries(threadx_qemu.elf PRIVATE azrtos::threadx)
 target_link_options(threadx_qemu.elf PRIVATE -nostdlib
     -Wl,--fatal-warnings,--build-id=none "-T${CMAKE_CURRENT_SOURCE_DIR}/example.ld")
@@ -63,19 +63,24 @@ if(TX_ARMV8A_EXAMPLE_TESTS)
     if(THREADX_ARCH STREQUAL "cortex_a53" AND NOT TX_ARMV8A_EXAMPLE_MASK_TIMER)
         list(APPEND entry_levels 2)
     endif()
+    set(run_example "${CMAKE_COMMAND}" "-DQEMU=${QEMU_AARCH64}" "-DCPU=${qemu_cpu}"
+        "-DCORES=${example_cores}" "-DIMAGE=$<TARGET_FILE:threadx_qemu.elf>"
+        "-DMASK_TIMER=${TX_ARMV8A_EXAMPLE_MASK_TIMER}" "-DCHECK_FP=${TX_ARMV8A_EXAMPLE_FP}")
     foreach(entry IN LISTS entry_levels)
         set(test_name "${test_core}_qemu_el${entry}")
         if(TX_ARMV8A_EXAMPLE_MASK_TIMER)
             string(APPEND test_name "_masked_timer")
         endif()
         add_test(NAME "${test_name}"
-            COMMAND "${CMAKE_COMMAND}"
-                "-DQEMU=${QEMU_AARCH64}" "-DCPU=${qemu_cpu}" "-DENTRY_EL=${entry}"
-                "-DCORES=${example_cores}"
-                "-DIMAGE=$<TARGET_FILE:threadx_qemu.elf>"
-                "-DMASK_TIMER=${TX_ARMV8A_EXAMPLE_MASK_TIMER}"
-                "-DCHECK_FP=${TX_ARMV8A_EXAMPLE_FP}"
+            COMMAND ${run_example} "-DENTRY_EL=${entry}"
                 -P "${CMAKE_CURRENT_SOURCE_DIR}/run.cmake")
         set_tests_properties("${test_name}" PROPERTIES TIMEOUT 15)
     endforeach()
+    if(THREADX_ARCH STREQUAL "cortex_a53" AND
+       NOT TX_ARMV8A_EXAMPLE_FP AND NOT TX_ARMV8A_EXAMPLE_MASK_TIMER)
+        add_test(NAME "${test_core}_qemu_el1_no_semihosting"
+            COMMAND ${run_example} -DENTRY_EL=1 -DNO_SEMIHOSTING=ON
+                -P "${CMAKE_CURRENT_SOURCE_DIR}/run.cmake")
+        set_tests_properties("${test_core}_qemu_el1_no_semihosting" PROPERTIES TIMEOUT 8)
+    endif()
 endif()

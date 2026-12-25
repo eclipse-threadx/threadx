@@ -29,6 +29,9 @@ semihosting after checking the timer tick, progress from eight threads,
 queue order, semaphore and mutex contention, event flags and register
 preservation across timer preemption.
 
+Without semihosting the guest prints a final PASS or FAIL line and halts
+until QEMU is stopped. The Cortex-A53 default build also tests this behavior.
+
 Configure with `-DTX_ARMV8A_EXAMPLE_FP=ON` to also verify SIMD registers.
 Use `-DTX_ARMV8A_EXAMPLE_MASK_TIMER=ON` in a separate build to test that a
 masked timer makes the guest exit with failure. Set
