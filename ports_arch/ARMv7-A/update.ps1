@@ -82,7 +82,7 @@ $compilers = @("ac6", "gnu")
 #$compilers = @("ac5", "ac6", "gnu", "iar")
 $patches = @(
     ,('example_build\tx\.cproject', (
-        ('value=`"cortex-a7`"', 'value=`"cortex-$($core_short_lower)`"'),
+        ('value="cortex-a7"', 'value="cortex-$($core_short_lower)"'),
         ('Cortex-A7.NoFPU', 'Cortex-$($core_short_upper).NoFPU')
     ))
 )
@@ -120,7 +120,12 @@ ForEach ($PortSet in $PortSets) {
             $destination_directory = $compiler_directory
 
             If ($CopyCommonFiles) {
-                Copy-FilesVerbose -source "threadx\common\*" -destination_directory $destination_directory
+                If ($PortSet -eq "tx" -and $compiler -eq "gnu") {
+                    Copy-FilesVerbose -source "threadx\common\inc" -destination_directory $destination_directory
+                    Copy-FilesVerbose -source "threadx\common\src" -destination_directory $destination_directory
+                } Else {
+                    Copy-FilesVerbose -source "threadx\common\*" -destination_directory $destination_directory
+                }
             }
 
             If ($CopyPortFiles) {
@@ -140,6 +145,32 @@ ForEach ($PortSet in $PortSets) {
             }
 
             If ($PortSet -eq 'txm_smp') {
+            }
+
+            If ($PortSet -eq "tx" -and $compiler -eq "gnu" -and $CopyExample) {
+                $targetCore = $core.Substring("cortex_".Length)
+                $targetName = $targetCore.ToUpperInvariant()
+                $qemuCore = $targetCore
+                $machine = "virt"
+                Switch -Regex ($targetCore) {
+                    "^a(5|9)$" { $qemuCore = "a9"; $machine = "vexpress-a9" }
+                    "^a8$" { $machine = "realview-pb-a8" }
+                    "^a(12|17)$" { $qemuCore = "a15" }
+                }
+                If ($qemuCore -eq $targetCore) {
+                    $modelNote = "QEMU emulates Cortex-$targetName directly."
+                } Else {
+                    $modelNote = "QEMU uses Cortex-$($qemuCore.ToUpperInvariant()) as a stand-in for Cortex-$targetName."
+                }
+                $exampleDir = Join-Path $destination_directory "example_build"
+                New-Item -Path $exampleDir -ItemType Directory -Force | Out-Null
+                Copy-FilesVerbose -source "threadx\example\gnu\*" -destination_directory $exampleDir
+
+                $readme = (Resolve-Path (Join-Path $exampleDir "readme.md")).Path
+                $content = [IO.File]::ReadAllText($readme)
+                $content = $content.Replace("@TARGET@", $targetName).Replace("@CORE@", $targetCore)
+                $content = $content.Replace("@MACHINE@", $machine).Replace("@MODEL_NOTE@", $modelNote)
+                [IO.File]::WriteAllText($readme, $content.Replace("`r`n", "`n"))
             }
 
             If ($PatchFiles) {

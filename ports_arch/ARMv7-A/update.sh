@@ -28,10 +28,8 @@
 #                 --copy-example --copy-validation-test --copy-regression-test \
 #                 --patch-files
 #
-# --copy-example, --copy-validation-test and --copy-regression-test are
-# accepted and ignored, exactly as in update.ps1, where they are declared as
-# parameters but never consulted. They are kept so that both scripts take the
-# same command line.
+# --copy-validation-test and --copy-regression-test are accepted without
+# generating tests, matching the PowerShell command line.
 
 set -eu
 
@@ -43,6 +41,7 @@ compilers="ac6 gnu"
 port_sets=""
 copy_common_files=0
 copy_port_files=0
+copy_example=0
 patch_files=0
 
 usage() {
@@ -60,8 +59,8 @@ while [ "$#" -gt 0 ]; do
         --copy-common-files)    copy_common_files=1; shift ;;
         --copy-port-files)      copy_port_files=1;   shift ;;
         --patch-files)          patch_files=1;       shift ;;
-        # Accepted and ignored, as in update.ps1.
-        --copy-example|--copy-validation-test|--copy-regression-test) shift ;;
+        --copy-example)         copy_example=1; shift ;;
+        --copy-validation-test|--copy-regression-test) shift ;;
         -h|--help)              usage 0 ;;
         *) echo "Error: unknown option '$1'" >&2; usage ;;
     esac
@@ -126,7 +125,11 @@ for port_set in ${port_sets}; do
             mkdir -p "${destination_directory}"
 
             if [ "${copy_common_files}" -eq 1 ]; then
-                copy_files "threadx/common" "${destination_directory}"
+                if [ "${port_set}" = "tx" ] && [ "${compiler}" = "gnu" ]; then
+                    cp -Rf threadx/common/inc threadx/common/src "${destination_directory}/"
+                else
+                    copy_files "threadx/common" "${destination_directory}"
+                fi
             fi
 
             if [ "${copy_port_files}" -eq 1 ]; then
@@ -140,6 +143,29 @@ for port_set in ${port_sets}; do
                 if [ "${copy_port_files}" -eq 1 ]; then
                     copy_files "threadx_smp/ports/${compiler}" "${destination_directory}"
                 fi
+            fi
+
+            if [ "${port_set}" = "tx" ] && [ "${compiler}" = "gnu" ] &&
+               [ "${copy_example}" -eq 1 ]; then
+                qemu_core="${core_short_lower}"
+                machine=virt
+                case "${core}" in
+                    cortex_a5|cortex_a9) qemu_core=a9; machine=vexpress-a9 ;;
+                    cortex_a8) machine=realview-pb-a8 ;;
+                    cortex_a12|cortex_a17) qemu_core=a15 ;;
+                esac
+                if [ "${qemu_core}" = "${core_short_lower}" ]; then
+                    model_note="QEMU emulates Cortex-${core_short_upper} directly."
+                else
+                    model_note="QEMU uses Cortex-${qemu_core^^} as a stand-in for Cortex-${core_short_upper}."
+                fi
+                example_directory="${destination_directory}/example_build"
+                mkdir -p "${example_directory}"
+                copy_files "threadx/example/gnu" "${example_directory}"
+                patch_file "${example_directory}/readme.md" "@TARGET@" "${core_short_upper}"
+                patch_file "${example_directory}/readme.md" "@CORE@" "${core_short_lower}"
+                patch_file "${example_directory}/readme.md" "@MACHINE@" "${machine}"
+                patch_file "${example_directory}/readme.md" "@MODEL_NOTE@" "${model_note}"
             fi
 
             if [ "${patch_files}" -eq 1 ]; then

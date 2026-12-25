@@ -80,6 +80,21 @@ jobs:
           exit 1
         fi
 
+    - name: Compare Bash and PowerShell Armv7-A generation
+      run: |
+        set -eu
+        scratch="$(mktemp -d)"
+        trap 'rm -rf "$scratch"' EXIT
+        for generator in bash powershell; do
+          mkdir -p "$scratch/$generator/ports_arch"
+          cp -R ports_arch/ARMv7-A "$scratch/$generator/ports_arch/"
+        done
+        (cd "$scratch/bash/ports_arch/ARMv7-A" && ./update.sh --port-sets tx \
+            --copy-common-files --copy-port-files --copy-example --patch-files)
+        (cd "$scratch/powershell/ports_arch/ARMv7-A" && pwsh -NoProfile -Command \
+            './update.ps1 -PortSets tx -CopyCommonFiles -CopyPortFiles -CopyExample -PatchFiles')
+        diff -r "$scratch/bash/ports" "$scratch/powershell/ports"
+
     - name: Compare Bash and PowerShell Armv8-A generation
       run: |
         set -eu
