@@ -16,6 +16,15 @@
 #include "board.h"
 #include "tx_api.h"
 
+#if EXAMPLE_CORES > 1
+#if TX_THREAD_SMP_MAX_CORES != EXAMPLE_CORES
+#error "The example requires four ThreadX cores"
+#endif
+void _tx_thread_smp_initialize_wait(void) __attribute__((noreturn));
+void _tx_thread_smp_core_preempt(UINT core);
+ULONG _tx_thread_smp_time_get(void);
+#endif
+
 #define WORKERS          8U
 #define STACK_BYTES      2048U
 #define QUEUE_DEPTH      8U
@@ -37,6 +46,9 @@ static TX_MUTEX mutex;
 static volatile ULONG progress[WORKERS];
 static volatile unsigned int registers_checked;
 static volatile uint32_t exit_requested;
+#if EXAMPLE_CORES > 1
+static uint32_t core_progress[EXAMPLE_CORES];
+#endif
 volatile uint32_t example_preemption_state;
 
 /* Supply the freestanding byte-fill operation used by ThreadX at startup. */
@@ -62,6 +74,20 @@ static void example_halt(void)
     }
 }
 
+/* Claim the console before emitting the final diagnostic. */
+static void claim_exit(void)
+{
+    __asm__ volatile("cpsid aif" : : : "memory");
+#if EXAMPLE_CORES > 1
+    if (__atomic_exchange_n(&exit_requested, 1U, __ATOMIC_RELAXED) != 0U)
+    {
+        example_halt();
+    }
+#else
+    exit_requested = 1U;
+#endif
+}
+
 static void example_exit(unsigned int status) __attribute__((noreturn));
 
 /* Report an extended semihosting exit status using the A32 trap. */
@@ -75,8 +101,6 @@ static void example_exit(unsigned int status)
     {
         __asm__ volatile("cpsid aif" : : : "memory");
     }
-    exit_requested = 1U;
-
     register uint32_t operation __asm__("r0") = SYS_EXIT_EXTENDED;
     register const uint32_t *argument __asm__("r1") = exit_args;
 
@@ -84,13 +108,32 @@ static void example_exit(unsigned int status)
     example_halt();
 }
 
-/* Write the reason to the console and return a failing test status. */
-void example_fail(const char *message)
+static void report_failure(const char *message) __attribute__((noreturn));
+
+/* Write a failure report after claiming the console. */
+static void report_failure(const char *message)
 {
     example_uart_write("FAIL: ");
     example_uart_write(message);
     example_uart_write("\n");
     example_exit(1U);
+}
+
+/* Write the reason to the console and return a failing test status. */
+void example_fail(const char *message)
+{
+    claim_exit();
+    report_failure(message);
+}
+
+/* Report the unexpected interrupt after claiming the console. */
+void example_unexpected_irq(uint32_t interrupt)
+{
+    claim_exit();
+    example_uart_write("Unexpected GIC INTID ");
+    example_uart_hex(interrupt);
+    example_uart_write("\n");
+    report_failure("unexpected interrupt");
 }
 
 /* Report the entry mode using the console before the board is initialized. */
@@ -100,7 +143,8 @@ void example_bad_mode(uint32_t mode)
     example_uart_write("Unsupported entry mode ");
     example_uart_hex(mode);
     example_uart_write("\n");
-    example_fail("expected AArch32 Supervisor mode");
+    exit_requested = 1U;
+    report_failure("expected AArch32 Supervisor mode");
 }
 
 /* Decode the vector and print the captured exception state. */
@@ -111,6 +155,7 @@ void example_fault(uint32_t vector, uint32_t pc, uint32_t status,
     {
         example_halt();
     }
+    claim_exit();
     example_uart_init();
     example_uart_write("Exception vector ");
     example_uart_hex(vector);
@@ -121,7 +166,7 @@ void example_fault(uint32_t vector, uint32_t pc, uint32_t status,
     example_uart_write(" fault address ");
     example_uart_hex(fault_address);
     example_uart_write("\n");
-    example_fail("unexpected exception");
+    report_failure("unexpected exception");
 }
 
 /* Fail on every non-success ThreadX API status. */
@@ -129,18 +174,50 @@ static void require_success(UINT status, const char *operation)
 {
     if (status != TX_SUCCESS)
     {
+        claim_exit();
         example_uart_write("ThreadX status ");
         example_uart_hex(status);
         example_uart_write("\n");
-        example_fail(operation);
+        report_failure(operation);
     }
 }
 
 /* Record progress from the worker that owns this counter. */
 static void record_progress(ULONG id)
 {
+#if EXAMPLE_CORES > 1
+    const unsigned int core = tx_thread_smp_core_get();
+
+    (void)__atomic_add_fetch(&core_progress[core], 1U, __ATOMIC_RELAXED);
+    (void)__atomic_add_fetch(&progress[id], 1U, __ATOMIC_RELAXED);
+#else
     ++progress[id];
+#endif
 }
+
+/* Read a counter written by a worker. */
+static ULONG worker_progress(unsigned int id)
+{
+#if EXAMPLE_CORES > 1
+    return __atomic_load_n(&progress[id], __ATOMIC_RELAXED);
+#else
+    return progress[id];
+#endif
+}
+
+#if EXAMPLE_CORES > 1
+/* Ready the higher priority thread from the timer IRQ on the producer's core. */
+void example_resume_on_tick(void)
+{
+    static unsigned int resumed;
+
+    if ((resumed == 0U) && (example_preemption_state == 1U))
+    {
+        resumed = 1U;
+        require_success(tx_thread_resume(&threads[0]), "resume supervisor from timer IRQ");
+    }
+}
+#endif
 
 /* Verify that all eight threads make progress and that the kernel clock runs. */
 static void supervise(ULONG id)
@@ -151,18 +228,23 @@ static void supervise(ULONG id)
     tx_thread_vfp_enable();
 #endif
     const ULONG initial_tick = tx_time_get();
+#if EXAMPLE_CORES > 1
+    const ULONG initial_counter = _tx_thread_smp_time_get();
+    _tx_thread_smp_core_preempt(1U);
+#else
     require_success(tx_thread_sleep(1U), "supervisor sleep");
     while (example_preemption_state == 0U)
     {
         require_success(tx_thread_sleep(1U), "wait for register test");
     }
+#endif
     example_signal_preemption();
 
     for (unsigned int sample = 0U; sample < 2U; ++sample)
     {
         for (unsigned int i = 0U; i < WORKERS; ++i)
         {
-            snapshot[i] = progress[i];
+            snapshot[i] = worker_progress(i);
         }
         const ULONG start = tx_time_get();
         for (unsigned int step = 0U; step < SAMPLE_STEPS; ++step)
@@ -171,18 +253,22 @@ static void supervise(ULONG id)
             record_progress(id);
             require_success(tx_thread_sleep(1U), "supervisor sleep");
         }
+#if EXAMPLE_CORES > 1
+        require_success(tx_thread_sleep(2U), "allow the next timer tick");
+#endif
         if (tx_time_get() == start)
         {
             example_fail("ThreadX clock did not advance");
         }
         for (unsigned int i = 0U; i < WORKERS; ++i)
         {
-            if (progress[i] <= snapshot[i])
+            if (worker_progress(i) <= snapshot[i])
             {
+                claim_exit();
                 example_uart_write("Stalled thread ");
                 example_uart_hex(i);
                 example_uart_write("\n");
-                example_fail("thread progress");
+                report_failure("thread progress");
             }
         }
     }
@@ -190,6 +276,27 @@ static void supervise(ULONG id)
     {
         example_fail("tick or preemption was not observed");
     }
+#if EXAMPLE_CORES > 1
+    if (_tx_thread_smp_time_get() == initial_counter)
+    {
+        example_fail("SMP time source did not advance");
+    }
+    for (unsigned int core = 0U; core < EXAMPLE_CORES; ++core)
+    {
+        if (__atomic_load_n(&core_progress[core], __ATOMIC_RELAXED) == 0U)
+        {
+            example_fail("a core did not run a thread");
+        }
+    }
+    if (example_gic_sgi_count(1U) == 0U)
+    {
+        example_fail("no inter-core interrupt on core 1");
+    }
+#endif
+    claim_exit();
+#if EXAMPLE_CORES > 1
+    example_uart_write("All four cores ran threads and a preemption SGI was taken\n");
+#endif
 #ifdef TX_ENABLE_VFP_SUPPORT
     example_uart_write("Floating-point context survived preemption\n");
 #endif
@@ -302,15 +409,82 @@ void tx_application_define(void *first_unused_memory)
     for (unsigned int i = 0U; i < WORKERS; ++i)
     {
         const UINT priority = (i == 0U) ? WATCH_PRIORITY : WORKER_PRIORITY;
+        UINT start = TX_AUTO_START;
+#if EXAMPLE_CORES > 1
+        static const unsigned int affinity[WORKERS] = {0U, 0U, 1U, 1U, 2U, 2U, 2U, 3U};
+        start = TX_DONT_START;
+#endif
         require_success(tx_thread_create(&threads[i], "demo worker", entry[i], i,
                                          stacks[i], sizeof(stacks[i]), priority, priority,
-                                         TX_NO_TIME_SLICE, TX_AUTO_START), "thread create");
+                                         TX_NO_TIME_SLICE, start), "thread create");
+#if EXAMPLE_CORES > 1
+        require_success(tx_thread_smp_core_exclude(&threads[i],
+                        TX_THREAD_SMP_CORE_MASK & ~(1UL << affinity[i])), "set thread affinity");
+        if (i != 0U)
+        {
+            require_success(tx_thread_resume(&threads[i]), "start worker");
+        }
+#endif
     }
 }
+
+#if EXAMPLE_CORES > 1
+/* Publish the table once every secondary has reported its entry mode. */
+static void release_secondaries(void)
+{
+#ifdef EXAMPLE_MPCORE
+    example_scu_enable();
+    example_global_timer_start();
+    const ULONG boot_start = _tx_thread_smp_time_get();
+    /* Allow ten seconds of the MPCore peripheral clock for all secondaries. */
+    const ULONG boot_timeout = 10UL * EXAMPLE_TIMER_CLOCK_HZ;
+#else
+    for (unsigned int core = 1U; core < EXAMPLE_CORES; ++core)
+    {
+        if (example_psci_cpu_on(core) != 0)
+        {
+            example_uart_init();
+            exit_requested = 1U;
+            report_failure("PSCI CPU_ON");
+        }
+    }
+#endif
+    for (unsigned int core = 1U; core < EXAMPLE_CORES; ++core)
+    {
+        uint32_t mode;
+        do
+        {
+            mode = example_boot_modes[core];
+#ifdef EXAMPLE_MPCORE
+            if ((mode == 0U) && ((_tx_thread_smp_time_get() - boot_start) >= boot_timeout))
+            {
+                example_uart_init();
+                exit_requested = 1U;
+                example_uart_write("FAIL: secondary core ");
+                example_uart_hex(core);
+                example_uart_write(" did not start\n");
+                example_exit(1U);
+            }
+#endif
+        } while (mode == 0U);
+        if (mode != EXAMPLE_MODE_SVC)
+        {
+            example_bad_mode(mode);
+        }
+    }
+    __asm__ volatile("dsb sy" : : : "memory");
+    example_boot_ready = 1U;
+    __asm__ volatile("dsb sy\n sev" : : : "memory");
+}
+#endif
 
 /* Initialize board devices with IRQs masked before entering ThreadX. */
 void example_main(void)
 {
+    example_mmu_build();
+#if EXAMPLE_CORES > 1
+    release_secondaries();
+#endif
     example_mmu_enable();
     example_uart_init();
     example_gic_init();
@@ -318,3 +492,13 @@ void example_main(void)
     tx_kernel_enter();
     example_fail("ThreadX returned from the scheduler");
 }
+
+#if EXAMPLE_CORES > 1
+/* Install the primary's mappings and join the ThreadX release sequence. */
+void example_secondary_main(void)
+{
+    example_mmu_enable();
+    example_gic_init();
+    _tx_thread_smp_initialize_wait();
+}
+#endif

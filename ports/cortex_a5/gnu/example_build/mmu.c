@@ -19,6 +19,11 @@
 #define SECTION_COUNT      4096U
 #define SECTION_DESC       (2U | (1U << 10U))
 #define NORMAL_MEMORY      (1U << 12U)
+#if EXAMPLE_CORES > 1
+#define SHARED_RAM         (NORMAL_MEMORY | (1U << 16U))
+#else
+#define SHARED_RAM         NORMAL_MEMORY
+#endif
 #define DEVICE_MEMORY      (1U << 4U)
 #define SCTLR_MMU_ENABLE   1U
 
@@ -35,20 +40,16 @@ static void map_section(uint32_t address, uint32_t attributes)
     table[section] = (section << SECTION_SHIFT) | SECTION_DESC | attributes;
 }
 
-/* Enable short descriptors with uncached RAM and strongly ordered, execute-never MMIO. */
-void example_mmu_enable(void)
+/* Build identity mappings with uncached RAM and strongly ordered, execute-never MMIO. */
+void example_mmu_build(void)
 {
     const uint32_t ram_start = (uint32_t)(uintptr_t)__example_ram_start;
     const uint32_t ram_end = (uint32_t)(uintptr_t)__example_ram_end;
-    const uint32_t base = (uint32_t)(uintptr_t)table;
-    const uint32_t zero = 0U;
-    const uint32_t domain_client = 1U;
-    const uint32_t system_control = EXAMPLE_SCTLR_INITIAL | SCTLR_MMU_ENABLE;
-
     for (uint32_t address = ram_start; address < ram_end; address += (1U << SECTION_SHIFT))
     {
-        map_section(address, NORMAL_MEMORY);
+        map_section(address, SHARED_RAM);
     }
+    /* On Versatile Express this also covers the SCU and MPCore timers. */
     map_section(EXAMPLE_GIC_DIST_BASE, DEVICE_MEMORY);
     map_section(EXAMPLE_GIC_CPU_BASE, DEVICE_MEMORY);
     map_section(EXAMPLE_UART_BASE, DEVICE_MEMORY);
@@ -56,6 +57,15 @@ void example_mmu_enable(void)
     map_section(EXAMPLE_TIMER_BASE, DEVICE_MEMORY);
     map_section(EXAMPLE_WATCHDOG_BASE, DEVICE_MEMORY);
 #endif
+}
+
+/* Install the primary's short-descriptor table on the calling core. */
+void example_mmu_enable(void)
+{
+    const uint32_t base = (uint32_t)(uintptr_t)table;
+    const uint32_t zero = 0U;
+    const uint32_t domain_client = 1U;
+    const uint32_t system_control = EXAMPLE_SCTLR_INITIAL | SCTLR_MMU_ENABLE;
 
     __asm__ volatile("dsb sy\n"
                      "mcr p15, 0, %0, c2, c0, 2\n"

@@ -96,7 +96,7 @@ else
     run_generator ./scripts/copy_armv7_m.sh
     run_generator ./scripts/copy_armv8_m.sh
     run_generator ./scripts/copy_module_armv7_m.sh
-    run_generator env -C ports_arch/ARMv7-A ./update.sh --port-sets tx \
+    run_generator env -C ports_arch/ARMv7-A ./update.sh --port-sets tx,tx_smp \
         --copy-common-files --copy-port-files --copy-example --patch-files
     run_generator env -C ports_arch/ARMv8-A ./update.sh --port-sets tx,tx_smp \
         --copy-common-files --copy-port-files --copy-example --patch-files
