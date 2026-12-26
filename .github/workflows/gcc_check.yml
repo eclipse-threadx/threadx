@@ -58,6 +58,7 @@ on:
       - "ports_arch/**"
       - "ports_module/**"
       - "ports_smp/**"
+      - "test/ports/cmake_link/**"
   pull_request:
     branches: [ master, dev ]
     # The two lists are duplicated rather than shared through a YAML anchor.
@@ -89,6 +90,7 @@ on:
       - "ports_arch/**"
       - "ports_module/**"
       - "ports_smp/**"
+      - "test/ports/cmake_link/**"
 
 jobs:
   gnu:
