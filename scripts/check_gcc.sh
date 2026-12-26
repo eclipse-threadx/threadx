@@ -14,13 +14,14 @@
 # SPDX-License-Identifier: MIT and CC0-1.0
 ##############################################################################
 
-# Builds the Arm ports with the GNU toolchain, in seven stages: assemble every
+# Builds the Arm ports with the GNU toolchain, in eight stages: assemble every
 # assembly source of every Arm gnu port, assemble again the parts guarded by
 # feature macros, compile the common C sources for one core per architecture
 # profile, compile the module manager C sources once per Arm module port, link
 # the example builds, both the script-driven ones and those driven by CMake,
-# and finally assert that the option combinations the Cortex-R52 port refuses
-# are in fact refused. Only the linking stages need a target C library.
+# link an application with the CMake library of each Armv8-M port, and finally
+# assert that the option combinations the Cortex-R52 port refuses are in fact
+# refused. Only the linking stages need a target C library.
 #
 #     scripts/check_gcc.sh                          # both drivers from PATH
 #     scripts/check_gcc.sh --arm-none-eabi /path/to/toolchain/bin \
@@ -664,6 +665,39 @@ if [ "$no_examples" -eq 0 ]; then
             else
                 fail "$core: CMake configure failed"
                 tail -6 "$build_dir/configure.log" | sed 's/^/        /'
+                failures=$((failures + 1))
+            fi
+            rm -rf "$build_dir"
+        done
+    fi
+fi
+
+# --------------------------------------------------------------------------
+# Applications linked against the CMake library of each Armv8-M port.
+#
+# The example scripts name every source themselves, so they cannot show that a
+# port's CMakeLists.txt omits one. The library still builds in that case, and
+# only an application that links it fails. These ports have no CMake example,
+# so a minimal application stands in for one.
+if [ "$no_examples" -eq 0 ]; then
+    say ""
+    say "== Applications linked with the CMake library of each Armv8-M port =="
+
+    if ! command -v cmake >/dev/null 2>&1 || ! command -v ninja >/dev/null 2>&1; then
+        say "  skipped: cmake and ninja are both required"
+    else
+        for core in cortex_m23 cortex_m33 cortex_m42 cortex_m52 cortex_m55 cortex_m85; do
+            build_dir="$(mktemp -d)"
+            if cmake -S test/ports/cmake_link -B "$build_dir" -G Ninja \
+                    -DCMAKE_TOOLCHAIN_FILE="$PWD/cmake/$core.cmake" \
+                    -DARM_TOOLCHAIN_PATH="$(dirname "$CC_ARM")" \
+                    >"$build_dir/link.log" 2>&1 \
+               && ninja -C "$build_dir" -j 4 threadx_link_check.elf \
+                    >>"$build_dir/link.log" 2>&1; then
+                say "  $core: linked"
+            else
+                fail "$core: an application did not link with the CMake library"
+                tail -6 "$build_dir/link.log" | sed 's/^/        /'
                 failures=$((failures + 1))
             fi
             rm -rf "$build_dir"
