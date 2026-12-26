@@ -191,6 +191,7 @@ C_CORES="cortex_m0 cortex_m4 cortex_m23 cortex_m33 cortex_m55 cortex_a7 cortex_a
 # are covered by their own stage below, so the script-driven loop passes over
 # them without reporting them as a gap.
 CMAKE_EXAMPLE_CORES=(cortex_r52 cortex_a5 cortex_a7 cortex_a8 cortex_a9 cortex_a12 cortex_a15 cortex_a17
+    cortex_a5_smp cortex_a7_smp cortex_a9_smp
     cortex_a34 cortex_a35 cortex_a53 cortex_a55 cortex_a57
     cortex_a65 cortex_a65ae cortex_a72 cortex_a73 cortex_a75 cortex_a76 cortex_a76ae cortex_a77
     cortex_a34_smp cortex_a35_smp cortex_a53_smp cortex_a55_smp cortex_a57_smp
@@ -526,9 +527,9 @@ if [ "$no_examples" -eq 0 ]; then
                 toolchain="cmake/cortex_r52_clang.cmake"
                 options=(-DATFE_TOOLCHAIN_PATH="$compiler_dir"
                          -DTX_R52_BUILD_FVP_EXAMPLE=ON -DTX_R52_ENABLE_MPU=ON)
-            elif [[ "$core" =~ ^cortex_a(5|7|8|9|12|15|17)$ ]]; then
+            elif [[ "${core%_smp}" =~ ^cortex_a(5|7|8|9|12|15|17)$ ]]; then
                 toolchain="cmake/armv7a-clang.cmake"
-                options=(-DTHREADX_ARCH="$core" -DCMAKE_C_COMPILER="$CC"
+                options=(-DTHREADX_ARCH="${core%_smp}" -DCMAKE_C_COMPILER="$CC"
                          -DATFE_TOOLCHAIN_PATH="$compiler_dir"
                          -DTX_ARMV7A_BUILD_QEMU_EXAMPLE=ON -DTX_ARMV7A_EXAMPLE_TESTS=OFF)
             else
@@ -536,9 +537,9 @@ if [ "$no_examples" -eq 0 ]; then
                 options=(-DTHREADX_ARCH="${core%_smp}" -DCMAKE_C_COMPILER="$CC"
                          -DATFE_TOOLCHAIN_PATH="$compiler_dir"
                          -DTX_ARMV8A_BUILD_QEMU_EXAMPLE=ON -DTX_ARMV8A_EXAMPLE_TESTS=OFF)
-                if [[ "$core" == *_smp ]]; then
-                    options+=(-DTHREADX_SMP=ON)
-                fi
+            fi
+            if [[ "$core" == *_smp ]]; then
+                options+=(-DTHREADX_SMP=ON)
             fi
             if cmake -S . -B "$build_dir" -G Ninja \
                     -DCMAKE_TOOLCHAIN_FILE="$toolchain" "${options[@]}" \

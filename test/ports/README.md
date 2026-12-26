@@ -47,6 +47,17 @@ build commands and the QEMU model used for its tests.
 | [Cortex-A15](../../ports/cortex_a15/gnu/example_build/readme.md) | `virt`, GICv2 | Cortex-A15 |
 | [Cortex-A17](../../ports/cortex_a17/gnu/example_build/readme.md) | `virt`, GICv2 | Cortex-A15 stand-in |
 
+## Armv7-A SMP GNU examples
+
+CTest runs each example with four cores on the QEMU machine shown below.
+The example README gives the build and test commands.
+
+| Build target | QEMU machine | QEMU CPU |
+| --- | --- | --- |
+| [Cortex-A5 SMP](../../ports_smp/cortex_a5_smp/gnu/example_build/readme.md) | `vexpress-a9` | Cortex-A9 stand-in |
+| [Cortex-A7 SMP](../../ports_smp/cortex_a7_smp/gnu/example_build/readme.md) | `virt`, GICv2 | Cortex-A7 |
+| [Cortex-A9 SMP](../../ports_smp/cortex_a9_smp/gnu/example_build/readme.md) | `vexpress-a9` | Cortex-A9 |
+
 ## Armv8-A single-core GNU examples
 
 The examples in this table use CMake and run through CTest on QEMU `virt`

@@ -122,9 +122,6 @@
 "ThreadX SMP for Cortex A76AE using the ARM compiler v6", "TX ThreadX SMP ARM Cortex A76AE ARMv8-A ARM compiler v6", "ports_smp\cortex_a76ae_smp\ac6\example_build", "Win32NT", "azrtos_setenv_arm_ds.bat", "azrtos_clean_tx_arm_ds.bat", "azrtos_setenv_arm_ds.bat", "azrtos_build_tx_arm_ds.bat", "", ""
 "ThreadX SMP for Cortex A77 using the ARM compiler v6", "TX ThreadX SMP ARM Cortex A77 ARMv8-A ARM compiler v6", "ports_smp\cortex_a77_smp\ac6\example_build", "Win32NT", "azrtos_setenv_arm_ds.bat", "azrtos_clean_tx_arm_ds.bat", "azrtos_setenv_arm_ds.bat", "azrtos_build_tx_arm_ds.bat", "", ""
 ### GCC
-"ThreadX SMP for Cortex A5 using the GNU Compiler Collection", "TX ThreadX SMP ARM Cortex A5 GNU GCC", "ports_smp\cortex_a5_smp\gnu\example_build", "Win32NT", "azrtos_setenv_arm_ds.bat", "azrtos_clean_tx_arm_ds.bat", "azrtos_setenv_arm_ds.bat", "azrtos_build_tx_arm_ds.bat", "", ""
-"ThreadX SMP for Cortex A7 using the GNU Compiler Collection", "TX ThreadX SMP ARM Cortex A7 GNU GCC", "ports_smp\cortex_a7_smp\gnu\example_build", "Win32NT", "azrtos_setenv_arm_ds.bat", "azrtos_clean_tx_arm_ds.bat", "azrtos_setenv_arm_ds.bat", "azrtos_build_tx_arm_ds.bat", "", ""
-"ThreadX SMP for Cortex A9 using the GNU Compiler Collection", "TX ThreadX SMP ARM Cortex A9 GNU GCC", "ports_smp\cortex_a9_smp\gnu\example_build", "Win32NT", "azrtos_setenv_arm_ds.bat", "azrtos_clean_tx_arm_ds.bat", "azrtos_setenv_arm_ds.bat", "azrtos_build_tx_arm_ds.bat", "", ""
 ### GCC - ARMv8-A-SMP legacy
 "ThreadX SMP for Cortex A5x using the GNU Compiler Collection", "TX ThreadX SMP ARM Cortex A5x GNU GCC", "ports_smp\cortex_a5x_smp\gnu\example_build", "Win32NT", "azrtos_setenv_arm_ds.bat", "azrtos_clean_tx_arm_ds.bat", "azrtos_setenv_arm_ds.bat", "azrtos_build_tx_arm_ds.bat", "", ""
 ### GCC - ARMv8-A-SMP

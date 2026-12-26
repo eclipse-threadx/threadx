@@ -44,16 +44,17 @@ SECTIONS
     {
         . += 4096;
         __example_svc_stack_top = .;
-        . += 4096;
+        . += 4096 * example_cores;
         __example_irq_stack_top = .;
-        . += 1024;
+        . += (example_cores > 1 ? 4096 * example_cores : 1024);
         __example_fiq_stack_top = .;
-        . += 1024;
+        . += (example_cores > 1 ? 4096 * example_cores : 1024);
         __example_abort_stack_top = .;
-        . += 1024;
+        . += (example_cores > 1 ? 4096 * example_cores : 1024);
         __example_undefined_stack_top = .;
-        . += 4096;
+        . += 4096 * example_cores;
         __example_system_stack_top = .;
+        . += 4096 * (example_cores - 1);
         __example_unused_memory = .;
     } > RAM :data
 

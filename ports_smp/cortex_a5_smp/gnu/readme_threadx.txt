@@ -4,49 +4,31 @@
 
 1.  Building the ThreadX run-time Library
 
-First make sure you are in the "example_build" directory. Also, make sure that
-you have setup your path and other environment variables necessary for the GNU
-development environment.
+From the repository root, put the Arm GNU toolchain on PATH and configure
+and build the ThreadX SMP library with CMake and Ninja.
 
-At this point you may run the build_threadx.bat batch file. This will build the
-ThreadX run-time environment in the "example_build" directory.
+    cmake -S . -B build/cortex-a5-smp -G Ninja -DCMAKE_TOOLCHAIN_FILE=cmake/cortex_a5.cmake -DTHREADX_SMP=ON
+    cmake --build build/cortex-a5-smp -j 4
 
-You should observe assembly and compilation of a series of ThreadX source
-files. At the end of the batch file, they are all combined into the
-run-time library file: tx.a. This file must be linked with your
-application in order to use ThreadX.
+The library target is threadx (azrtos::threadx).
 
 
 2.  Demonstration System
 
-This port does not include a demonstration project.
-
-Running ThreadX on a board or a simulator takes startup code, a vector table, an
-interrupt controller driver, a periodic timer and a linker control file. These
-files are specific to the target and are not part of ThreadX. Add them to your own
-project and link it with the ThreadX library.
+Enable TX_ARMV7A_BUILD_QEMU_EXAMPLE to build threadx_qemu.elf. See
+example_build/readme.md for the QEMU model, build commands and tests.
 
 
 3.  System Initialization
 
-The entry point in ThreadX for the Cortex-A5 using GNU tools is at label
-Reset_Handler in startup.s. After the basic core initialization is complete,
-control will transfer to __main, which is where all static and global pre-set
-C variable initialization processing takes place.
+The example enters in AArch32 Supervisor mode at example_boot in
+smp_boot.S. Each core installs its own mode stacks and sets VBAR to
+the table in vectors.S. Core 0 initializes the board and calls
+tx_kernel_enter. The secondaries enter _tx_thread_smp_initialize_wait.
 
-The ThreadX tx_initialize_low_level.s file is responsible for setting up
-various system data structures, the vector area, and a periodic timer interrupt
-source. By default, the vector area is defined to be located in the Init area,
-which is defined at the top of tx_initialize_low_level.s. This area is typically
-located at 0. In situations where this is impossible, the vectors at the beginning
-of the Init area should be copied to address 0.
-
-This is also where initialization of a periodic timer interrupt source
-should take place.
-
-In addition, _tx_initialize_low_level determines the first available
-address for use by the application, which is supplied as the sole input
-parameter to your application definition function, tx_application_define.
+The example's _tx_initialize_low_level publishes the IRQ stack pointer
+and the first free RAM address. The latter is the sole argument to
+tx_application_define.
 
 
 4.  Register Usage and Stack Frames
@@ -89,11 +71,7 @@ associated thread control block TX_THREAD.
 
 5.  Improving Performance
 
-The distribution version of ThreadX is built without any compiler
-optimizations. This makes it easy to debug because you can trace or set
-breakpoints inside of ThreadX itself. Of course, this costs some
-performance. To make it run faster, you can change the build_threadx.bat file to
-remove the -g option and enable all compiler optimizations.
+Configure with -DCMAKE_BUILD_TYPE=Release to enable optimization.
 
 In addition, you can eliminate the ThreadX basic API error checking by
 compiling your application code with the symbol TX_DISABLE_ERROR_CHECKING
@@ -109,9 +87,8 @@ following sub-sections:
 
 6.1  Vector Area
 
-The Cortex-A5 vectors start at address zero. The startup
-Init area contains the vectors and is loaded at address zero. On actual
-hardware platforms, this area might have to be copied to address 0.
+The example installs vectors.S through VBAR on each core. Vector
+offsets in this section are relative to that base.
 
 
 6.2  IRQ ISRs

@@ -22,6 +22,9 @@
 #define GICD_PRIORITY    0x400U
 #define GICD_TARGET      0x800U
 #define GICD_CONFIG      0xc00U
+#if EXAMPLE_CORES > 1
+#define GICD_SGI         0xf00U
+#endif
 
 #define GICC_CONTROL     0x000U
 #define GICC_PRIORITY    0x004U
@@ -35,13 +38,19 @@
 
 extern void _tx_timer_interrupt(void);
 
+#if EXAMPLE_CORES > 1
+#include "tx_api.h"
+
+static uint32_t sgi_count[EXAMPLE_CORES];
+#endif
+
 /* Access a word register on one of the two GIC interfaces. */
 static volatile uint32_t *gic_reg(uint32_t base, uint32_t offset)
 {
     return (volatile uint32_t *)(uintptr_t)(base + offset);
 }
 
-/* Enable the timer's interrupt on the single active CPU interface. */
+/* Configure the local CPU interface and route the timer to core 0. */
 void example_gic_init(void)
 {
     const uint32_t dist = EXAMPLE_GIC_DIST_BASE;
@@ -52,7 +61,20 @@ void example_gic_init(void)
         (volatile uint8_t *)(uintptr_t)(dist + GICD_PRIORITY + EXAMPLE_TIMER_IRQ);
 
     *gic_reg(cpu, GICC_CONTROL) = 0U;
+#if EXAMPLE_CORES > 1
+    const unsigned int core = tx_thread_smp_core_get();
+    volatile uint8_t *const sgi_priority =
+        (volatile uint8_t *)(uintptr_t)(dist + GICD_PRIORITY + EXAMPLE_SGI);
+
+    if (core == 0U)
+    {
+        *gic_reg(dist, GICD_CONTROL) = 0U;
+    }
+    *sgi_priority = 0x80U;
+    *gic_reg(dist, GICD_SET_EN) = 1U << EXAMPLE_SGI;
+#else
     *gic_reg(dist, GICD_CONTROL) = 0U;
+#endif
     *gic_reg(dist, GICD_CLEAR_EN + bank) = bit;
     *gic_reg(dist, GICD_CLEAR_PEND + bank) = bit;
     *priority = 0x80U;
@@ -67,13 +89,33 @@ void example_gic_init(void)
     *target = 1U;
     *config &= ~edge;
 #endif
-    *gic_reg(dist, GICD_SET_EN + bank) = bit;
-    *gic_reg(dist, GICD_CONTROL) = GIC_ENABLED;
+#if EXAMPLE_CORES > 1
+    if (core == 0U)
+#endif
+    {
+        *gic_reg(dist, GICD_SET_EN + bank) = bit;
+        *gic_reg(dist, GICD_CONTROL) = GIC_ENABLED;
+    }
     *gic_reg(cpu, GICC_BINARY_PT) = 0U;
     *gic_reg(cpu, GICC_PRIORITY) = 0xffU;
     *gic_reg(cpu, GICC_CONTROL) = GIC_ENABLED;
     __asm__ volatile("dsb sy\n isb" : : : "memory");
 }
+
+#if EXAMPLE_CORES > 1
+/* Return the number of scheduling SGIs acknowledged by this core. */
+unsigned int example_gic_sgi_count(unsigned int core)
+{
+    return __atomic_load_n(&sgi_count[core], __ATOMIC_RELAXED);
+}
+
+/* Order scheduler state updates before targeting another CPU interface. */
+void sendSGI(unsigned int id, unsigned int targets, unsigned int filter)
+{
+    __asm__ volatile("dsb sy" : : : "memory");
+    *gic_reg(EXAMPLE_GIC_DIST_BASE, GICD_SGI) = (filter << 24U) | (targets << 16U) | id;
+}
+#endif
 
 /* Clear the level-sensitive timer before completing its GIC interrupt. */
 void example_irq_dispatch(void)
@@ -85,13 +127,20 @@ void example_irq_dispatch(void)
     {
         example_timer_acknowledge();
         _tx_timer_interrupt();
+#if EXAMPLE_CORES > 1
+        example_resume_on_tick();
+#endif
     }
+#if EXAMPLE_CORES > 1
+    else if (id == EXAMPLE_SGI)
+    {
+        const unsigned int core = tx_thread_smp_core_get();
+        (void)__atomic_add_fetch(&sgi_count[core], 1U, __ATOMIC_RELAXED);
+    }
+#endif
     else if (id < GIC_RESERVED_ID)
     {
-        example_uart_write("Unexpected GIC INTID ");
-        example_uart_hex(id);
-        example_uart_write("\n");
-        example_fail("unexpected interrupt");
+        example_unexpected_irq(id);
     }
     else
     {

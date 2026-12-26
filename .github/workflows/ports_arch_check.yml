@@ -70,7 +70,7 @@ jobs:
     # a generated port was edited directly instead of ports_arch.
     - name: Check the Cortex-A ports
       run: |
-        (cd ports_arch/ARMv7-A && ./update.sh --port-sets tx \
+        (cd ports_arch/ARMv7-A && ./update.sh --port-sets tx,tx_smp \
             --copy-common-files --copy-port-files --copy-example --patch-files)
         (cd ports_arch/ARMv8-A && ./update.sh --port-sets tx,tx_smp \
             --copy-common-files --copy-port-files --copy-example --patch-files)
@@ -89,11 +89,12 @@ jobs:
           mkdir -p "$scratch/$generator/ports_arch"
           cp -R ports_arch/ARMv7-A "$scratch/$generator/ports_arch/"
         done
-        (cd "$scratch/bash/ports_arch/ARMv7-A" && ./update.sh --port-sets tx \
+        (cd "$scratch/bash/ports_arch/ARMv7-A" && ./update.sh --port-sets tx,tx_smp \
             --copy-common-files --copy-port-files --copy-example --patch-files)
         (cd "$scratch/powershell/ports_arch/ARMv7-A" && pwsh -NoProfile -Command \
-            './update.ps1 -PortSets tx -CopyCommonFiles -CopyPortFiles -CopyExample -PatchFiles')
+            './update.ps1 -PortSets tx,tx_smp -CopyCommonFiles -CopyPortFiles -CopyExample -PatchFiles')
         diff -r "$scratch/bash/ports" "$scratch/powershell/ports"
+        diff -r "$scratch/bash/ports_smp" "$scratch/powershell/ports_smp"
 
     - name: Compare Bash and PowerShell Armv8-A generation
       run: |

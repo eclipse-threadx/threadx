@@ -57,6 +57,14 @@ void example_timer_start(void)
 #define TICK_ENABLE       1U
 #define TICK_PERIODIC     (1U << 1U)
 #define TICK_IRQ_EN       (1U << 2U)
+#ifdef EXAMPLE_MPCORE
+#define GLOBAL_COUNT_LOW  0x00U
+#define GLOBAL_COUNT_HIGH 0x04U
+#define GLOBAL_CONTROL    0x08U
+#define GLOBAL_ENABLE     1U
+#define SCU_CONTROL       0x00U
+#define SCU_ENABLE        1U
+#endif
 #else
 #define TICK_LOAD         SP804_LOAD
 #define TICK_CONTROL      SP804_CONTROL
@@ -71,6 +79,23 @@ static volatile uint32_t *timer_reg(uint32_t base, uint32_t offset)
 {
     return (volatile uint32_t *)(uintptr_t)(base + offset);
 }
+
+#ifdef EXAMPLE_MPCORE
+/* Enable snooping for the MPCore cluster before releasing secondaries. */
+void example_scu_enable(void)
+{
+    *timer_reg(EXAMPLE_SCU_BASE, SCU_CONTROL) = SCU_ENABLE;
+}
+
+/* Start the shared counter for secondary startup and SMP timestamps. */
+void example_global_timer_start(void)
+{
+    *timer_reg(EXAMPLE_GLOBAL_TIMER, GLOBAL_CONTROL) = 0U;
+    *timer_reg(EXAMPLE_GLOBAL_TIMER, GLOBAL_COUNT_LOW) = 0U;
+    *timer_reg(EXAMPLE_GLOBAL_TIMER, GLOBAL_COUNT_HIGH) = 0U;
+    *timer_reg(EXAMPLE_GLOBAL_TIMER, GLOBAL_CONTROL) = GLOBAL_ENABLE;
+}
+#endif
 
 /* Clear the timer's active interrupt. */
 void example_timer_acknowledge(void)

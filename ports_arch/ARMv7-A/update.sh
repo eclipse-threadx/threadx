@@ -20,7 +20,7 @@
 # equivalent: same cores, same compilers, same copy sets and the same patches.
 #
 # To update the ThreadX ports for the source tree:
-#     ./update.sh --port-sets tx --copy-common-files --copy-port-files \
+#     ./update.sh --port-sets tx,tx_smp --copy-common-files --copy-port-files \
 #                 --copy-example --patch-files
 #
 # To update the ThreadX ports for the test tree:
@@ -111,7 +111,12 @@ for port_set in ${port_sets}; do
     for core in ${cores}; do
         case "${port_set}" in
             tx)      core_directory="../../ports/${core}" ;;
-            tx_smp)  core_directory="../../ports_smp/${core}_smp" ;;
+            tx_smp)
+                # SMP libraries are maintained in their port directories.
+                [ "${copy_example}" -eq 1 ] || continue
+                case "${core}" in cortex_a5|cortex_a7|cortex_a9) ;; *) continue ;; esac
+                core_directory="../../ports_smp/${core}_smp"
+                ;;
             txm)     core_directory="../../ports_module/${core}" ;;
             txm_smp) core_directory="../../ports_module_smp/${core}_smp" ;;
         esac
@@ -121,10 +126,13 @@ for port_set in ${port_sets}; do
         core_short_upper="$(printf '%s' "${core_short}" | tr '[:lower:]' '[:upper:]')"
 
         for compiler in ${compilers}; do
+            if [ "${port_set}" = tx_smp ] && [ "${compiler}" != gnu ]; then
+                continue
+            fi
             destination_directory="${core_directory}/${compiler}"
             mkdir -p "${destination_directory}"
 
-            if [ "${copy_common_files}" -eq 1 ]; then
+            if [ "${port_set}" != tx_smp ] && [ "${copy_common_files}" -eq 1 ]; then
                 if [ "${port_set}" = "tx" ] && [ "${compiler}" = "gnu" ]; then
                     cp -Rf threadx/common/inc threadx/common/src "${destination_directory}/"
                 else
@@ -132,20 +140,12 @@ for port_set in ${port_sets}; do
                 fi
             fi
 
-            if [ "${copy_port_files}" -eq 1 ]; then
+            if [ "${port_set}" != tx_smp ] && [ "${copy_port_files}" -eq 1 ]; then
                 copy_files "threadx/ports/${compiler}" "${destination_directory}"
             fi
 
-            if [ "${port_set}" = "tx_smp" ]; then
-                if [ "${copy_common_files}" -eq 1 ]; then
-                    copy_files "threadx_smp/common" "${destination_directory}"
-                fi
-                if [ "${copy_port_files}" -eq 1 ]; then
-                    copy_files "threadx_smp/ports/${compiler}" "${destination_directory}"
-                fi
-            fi
-
-            if [ "${port_set}" = "tx" ] && [ "${compiler}" = "gnu" ] &&
+            if { [ "${port_set}" = tx ] || [ "${port_set}" = tx_smp ]; } &&
+               [ "${compiler}" = gnu ] &&
                [ "${copy_example}" -eq 1 ]; then
                 qemu_core="${core_short_lower}"
                 machine=virt
@@ -161,14 +161,28 @@ for port_set in ${port_sets}; do
                 fi
                 example_directory="${destination_directory}/example_build"
                 mkdir -p "${example_directory}"
-                copy_files "threadx/example/gnu" "${example_directory}"
+                if [ "${port_set}" = tx_smp ]; then
+                    for file in threadx/example/gnu/*; do
+                        case "${file##*/}" in boot.S|readme.md) continue ;; esac
+                        cp -f "${file}" "${example_directory}/"
+                    done
+                    copy_files "threadx_smp/example/gnu" "${example_directory}"
+                    if [ "${machine}" = virt ]; then
+                        startup_note="Core 0 starts the other cores through PSCI on GICv2 virt with virtualization disabled."
+                    else
+                        startup_note="All four cores start at the ELF entry point, and core 0 releases them after initializing shared memory."
+                    fi
+                    patch_file "${example_directory}/readme.md" "@STARTUP_NOTE@" "${startup_note}"
+                else
+                    copy_files "threadx/example/gnu" "${example_directory}"
+                fi
                 patch_file "${example_directory}/readme.md" "@TARGET@" "${core_short_upper}"
                 patch_file "${example_directory}/readme.md" "@CORE@" "${core_short_lower}"
                 patch_file "${example_directory}/readme.md" "@MACHINE@" "${machine}"
                 patch_file "${example_directory}/readme.md" "@MODEL_NOTE@" "${model_note}"
             fi
 
-            if [ "${patch_files}" -eq 1 ]; then
+            if [ "${port_set}" != tx_smp ] && [ "${patch_files}" -eq 1 ]; then
                 tx_cproject="${destination_directory}/example_build/tx/.cproject"
                 patch_file "${tx_cproject}" 'value="cortex-a7"' "value=\"cortex-${core_short_lower}\""
                 patch_file "${tx_cproject}" 'Cortex-A7.NoFPU' "Cortex-${core_short_upper}.NoFPU"

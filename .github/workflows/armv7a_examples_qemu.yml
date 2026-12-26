@@ -13,7 +13,9 @@ on:
       - "cmake/arm-none-eabi.cmake"
       - "cmake/cortex_a*.cmake"
       - "common/**"
+      - "common_smp/**"
       - "ports/cortex_a*/gnu/**"
+      - "ports_smp/cortex_a[579]_smp/gnu/**"
       - "ports_arch/ARMv7-A/**"
       - "scripts/tx_ci_common.sh"
   pull_request:
@@ -24,7 +26,9 @@ on:
       - "cmake/arm-none-eabi.cmake"
       - "cmake/cortex_a*.cmake"
       - "common/**"
+      - "common_smp/**"
       - "ports/cortex_a*/gnu/**"
+      - "ports_smp/cortex_a[579]_smp/gnu/**"
       - "ports_arch/ARMv7-A/**"
       - "scripts/tx_ci_common.sh"
 
@@ -38,7 +42,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        core: [a5, a7, a8, a9, a12, a15, a17]
+        core: [a5, a7, a8, a9, a12, a15, a17, a5_smp, a7_smp, a9_smp]
     env:
       GCC_VERSION: 14.3.rel1
       CORE: ${{ matrix.core }}
@@ -83,12 +87,17 @@ jobs:
           set -eu
           export PATH="$GITHUB_WORKSPACE/toolchain/arm-gnu-toolchain-$GCC_VERSION-x86_64-arm-none-eabi/bin:$PATH"
 
+          smp=OFF
+          if [[ "$CORE" == *_smp ]]; then
+            smp=ON
+          fi
+
           check_example() {
             build_dir=$1
             shift
             cmake -S . -B "$build_dir" -G Ninja \
-                -DCMAKE_TOOLCHAIN_FILE="cmake/cortex_$CORE.cmake" \
-                -DCMAKE_BUILD_TYPE=Release -DTX_ARMV7A_BUILD_QEMU_EXAMPLE=ON "$@"
+                -DCMAKE_TOOLCHAIN_FILE="cmake/cortex_${CORE%_smp}.cmake" \
+                -DCMAKE_BUILD_TYPE=Release -DTHREADX_SMP="$smp" -DTX_ARMV7A_BUILD_QEMU_EXAMPLE=ON "$@"
             cmake --build "$build_dir" -j 4
             ctest --test-dir "$build_dir" -j 4 --output-on-failure --no-tests=error
           }

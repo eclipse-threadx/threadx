@@ -20,11 +20,23 @@ elseif(THREADX_ARCH STREQUAL "cortex_a8")
     set(example_board 2)
 endif()
 
-add_executable(threadx_qemu.elf boot.S vectors.S tx_initialize_low_level.S
+set(example_boot boot.S)
+set(example_cores 1)
+if(THREADX_SMP)
+    set(example_boot smp_boot.S)
+    set(example_cores 4)
+    # Match the QEMU core count, including on Cortex-A5 which defaults to two.
+    math(EXPR example_core_mask "(1 << ${example_cores}) - 1")
+    target_compile_definitions(threadx PUBLIC
+        TX_THREAD_SMP_MAX_CORES=${example_cores} TX_THREAD_SMP_CORE_MASK=${example_core_mask})
+endif()
+
+add_executable(threadx_qemu.elf ${example_boot} vectors.S tx_initialize_low_level.S
     registers.S mmu.c gic.c timer.c uart.c demo.c)
 set_target_properties(threadx_qemu.elf PROPERTIES
     C_STANDARD 99 C_STANDARD_REQUIRED YES C_EXTENSIONS NO)
-target_compile_definitions(threadx_qemu.elf PRIVATE EXAMPLE_BOARD=${example_board})
+target_compile_definitions(threadx_qemu.elf PRIVATE
+    EXAMPLE_BOARD=${example_board} EXAMPLE_CORES=${example_cores})
 target_compile_options(threadx_qemu.elf PRIVATE
     $<$<COMPILE_LANGUAGE:C>:-ffreestanding;-mfloat-abi=soft;-Wall;-Wextra;-Werror>)
 target_compile_options(threadx PRIVATE $<$<COMPILE_LANGUAGE:C>:-ffreestanding;-mfloat-abi=soft>)
@@ -37,12 +49,16 @@ endif()
 set(example_linker_script "${CMAKE_CURRENT_SOURCE_DIR}/example.ld")
 target_link_options(threadx_qemu.elf PRIVATE -nostdlib -mfloat-abi=soft
     -Wl,--fatal-warnings,--build-id=none,-z,noexecstack
-    "-Wl,--defsym=example_board=${example_board}" "-T${example_linker_script}")
+    "-Wl,--defsym=example_board=${example_board},--defsym=example_cores=${example_cores}"
+    "-T${example_linker_script}")
 set_property(TARGET threadx_qemu.elf APPEND PROPERTY LINK_DEPENDS "${example_linker_script}")
 
 if(TX_ARMV7A_EXAMPLE_FP)
     target_compile_definitions(threadx PRIVATE TX_ENABLE_VFP_SUPPORT)
     target_compile_definitions(threadx_qemu.elf PRIVATE TX_ENABLE_VFP_SUPPORT)
+    if(THREADX_SMP)
+        target_compile_definitions(threadx PRIVATE TARGET_FPU_VFP)
+    endif()
     foreach(target IN ITEMS threadx threadx_qemu.elf)
         target_compile_options(${target} PRIVATE
             $<$<COMPILE_LANGUAGE:ASM>:-mfpu=neon;-mfloat-abi=softfp>)
@@ -58,6 +74,9 @@ if(TX_ARMV7A_EXAMPLE_TESTS)
         message(FATAL_ERROR "qemu-system-arm is required to run the example tests")
     endif()
     set(test_name "${THREADX_ARCH}_qemu")
+    if(THREADX_SMP)
+        set(test_name "${THREADX_ARCH}_smp_qemu")
+    endif()
     if(NOT example_cpu STREQUAL CMAKE_SYSTEM_PROCESSOR)
         string(REPLACE "-" "_" substitute "${example_cpu}")
         string(APPEND test_name "_on_${substitute}")
@@ -68,11 +87,16 @@ if(TX_ARMV7A_EXAMPLE_TESTS)
     if(TX_ARMV7A_EXAMPLE_MASK_TIMER)
         string(APPEND test_name "_masked_timer")
     endif()
-    add_test(NAME "${test_name}"
-        COMMAND "${CMAKE_COMMAND}"
-            "-DQEMU=${QEMU_ARM}" "-DMACHINE=${example_machine}" "-DCPU=${example_cpu}"
-            "-DIMAGE=$<TARGET_FILE:threadx_qemu.elf>"
-            "-DMASK_TIMER=${TX_ARMV7A_EXAMPLE_MASK_TIMER}" "-DCHECK_FP=${TX_ARMV7A_EXAMPLE_FP}"
-            -P "${CMAKE_CURRENT_SOURCE_DIR}/run.cmake")
+    set(run_example "${CMAKE_COMMAND}"
+        "-DQEMU=${QEMU_ARM}" "-DMACHINE=${example_machine}" "-DCPU=${example_cpu}"
+        "-DIMAGE=$<TARGET_FILE:threadx_qemu.elf>" "-DCORES=${example_cores}"
+        "-DMASK_TIMER=${TX_ARMV7A_EXAMPLE_MASK_TIMER}" "-DCHECK_FP=${TX_ARMV7A_EXAMPLE_FP}")
+    add_test(NAME "${test_name}" COMMAND ${run_example}
+        -P "${CMAKE_CURRENT_SOURCE_DIR}/run.cmake")
     set_tests_properties("${test_name}" PROPERTIES TIMEOUT 15)
+    if(THREADX_SMP)
+        add_test(NAME "${test_name}_no_semihosting" COMMAND ${run_example}
+            -DNO_SEMIHOSTING=ON -P "${CMAKE_CURRENT_SOURCE_DIR}/run.cmake")
+        set_tests_properties("${test_name}_no_semihosting" PROPERTIES TIMEOUT 8)
+    endif()
 endif()

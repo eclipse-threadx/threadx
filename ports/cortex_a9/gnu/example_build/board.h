@@ -52,6 +52,19 @@
 
 #define EXAMPLE_SP804_VALUE    0x04
 
+#if EXAMPLE_CORES > 1
+#define EXAMPLE_STACK_SHIFT    12
+#define EXAMPLE_SGI            0
+#ifdef EXAMPLE_GENERIC_TIMER
+#define EXAMPLE_PSCI_CPU_ON    0x84000003
+#else
+#define EXAMPLE_MPCORE         1
+#define EXAMPLE_SCU_BASE       0x1e000000
+#define EXAMPLE_GLOBAL_TIMER   0x1e000200
+#define EXAMPLE_ACTLR_SMP      0x40
+#endif
+#endif
+
 #ifndef __ASSEMBLER__
 #include <stdint.h>
 
@@ -63,9 +76,25 @@ void example_fault(uint32_t vector, uint32_t pc, uint32_t status,
 void example_uart_init(void);
 void example_uart_write(const char *message);
 void example_uart_hex(uint32_t value);
+void example_mmu_build(void);
 void example_mmu_enable(void);
 void example_gic_init(void);
+#if EXAMPLE_CORES > 1
+unsigned int example_gic_sgi_count(unsigned int core);
+void sendSGI(unsigned int id, unsigned int targets, unsigned int filter);
+extern volatile uint32_t example_boot_modes[EXAMPLE_CORES];
+extern volatile uint32_t example_boot_ready;
+#ifdef EXAMPLE_PSCI_CPU_ON
+int32_t example_psci_cpu_on(unsigned int core);
+#else
+void example_scu_enable(void);
+void example_global_timer_start(void);
+#endif
+void example_secondary_main(void) __attribute__((noreturn));
+void example_resume_on_tick(void);
+#endif
 void example_irq_dispatch(void);
+void example_unexpected_irq(uint32_t interrupt) __attribute__((noreturn));
 void example_timer_start(void);
 void example_timer_acknowledge(void);
 unsigned int example_check_registers(void);
