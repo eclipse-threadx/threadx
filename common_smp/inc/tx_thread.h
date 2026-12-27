@@ -104,17 +104,29 @@ ULONG      *_tx_thread_stack_analyze_range(ULONG *stack_lowest, ULONG *stack_lim
 #endif
 
 
-/* Define default post thread delete macro to whitespace, if it hasn't been defined previously (typically in tx_port.h).  */
+/* Define default post thread delete and reset macros, if they haven't been defined previously (typically in tx_port.h).
+   A terminated thread stays on its core until that core takes the inter-core interrupt, and the core then saves the
+   thread's context in its stack and control block. Wait for that before the memory is reused. The ready bit in
+   tx_thread_smp_core_control is clear for as long as a core holds the thread. An ISR that interrupted the thread
+   cannot wait, since the thread cannot leave this core until the ISR returns.  */
 
-#ifndef TX_THREAD_DELETE_PORT_COMPLETION
-#define TX_THREAD_DELETE_PORT_COMPLETION(t)
+#if !defined(TX_THREAD_DELETE_PORT_COMPLETION) || !defined(TX_THREAD_RESET_PORT_COMPLETION)
+#define TX_THREAD_SMP_RELEASE_WAIT_ENABLE
+#define TX_THREAD_SMP_RELEASE_WAIT(t)                                                                                           \
+    if (((t) -> tx_thread_smp_core_control == ((ULONG) 0)) && (_tx_thread_smp_current_thread_get() != (t)))                     \
+    {                                                                                                                           \
+        TX_RESTORE                                                                                                              \
+        _tx_thread_smp_release_wait((t));                                                                                       \
+        TX_DISABLE                                                                                                              \
+    }
 #endif
 
-
-/* Define default post thread reset macro to whitespace, if it hasn't been defined previously (typically in tx_port.h).  */
+#ifndef TX_THREAD_DELETE_PORT_COMPLETION
+#define TX_THREAD_DELETE_PORT_COMPLETION(t)     TX_THREAD_SMP_RELEASE_WAIT(t)
+#endif
 
 #ifndef TX_THREAD_RESET_PORT_COMPLETION
-#define TX_THREAD_RESET_PORT_COMPLETION(t)
+#define TX_THREAD_RESET_PORT_COMPLETION(t)      TX_THREAD_SMP_RELEASE_WAIT(t)
 #endif
 
 
@@ -150,6 +162,9 @@ void        _tx_thread_smp_current_state_set(ULONG new_state);
 UINT        _tx_thread_smp_find_next_priority(UINT priority);
 void        _tx_thread_smp_high_level_initialize(void);
 void        _tx_thread_smp_rebalance_execute_list(UINT core_index);
+#ifdef TX_THREAD_SMP_RELEASE_WAIT_ENABLE
+VOID        _tx_thread_smp_release_wait(TX_THREAD *thread_ptr);
+#endif
 
 
 /* Define all internal ThreadX SMP low-level assembly routines.   */

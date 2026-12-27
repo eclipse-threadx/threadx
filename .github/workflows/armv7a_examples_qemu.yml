@@ -18,6 +18,7 @@ on:
       - "ports_smp/cortex_a[579]_smp/gnu/**"
       - "ports_arch/ARMv7-A/**"
       - "scripts/tx_ci_common.sh"
+      - "test/smp/cmake/thread_release_qemu/**"
   pull_request:
     branches: [master, dev]
     paths:
@@ -31,6 +32,7 @@ on:
       - "ports_smp/cortex_a[579]_smp/gnu/**"
       - "ports_arch/ARMv7-A/**"
       - "scripts/tx_ci_common.sh"
+      - "test/smp/cmake/thread_release_qemu/**"
 
 permissions:
   contents: read
@@ -105,3 +107,13 @@ jobs:
           check_example build/armv7a
           check_example build/armv7a-fp -DTX_ARMV7A_EXAMPLE_FP=ON
           check_example build/armv7a-masked-timer -DTX_ARMV7A_EXAMPLE_MASK_TIMER=ON
+
+      - name: Build and run the SMP thread release test
+        if: matrix.core == 'a7_smp'
+        run: |
+          set -eu
+          export PATH="$GITHUB_WORKSPACE/toolchain/arm-gnu-toolchain-$GCC_VERSION-x86_64-arm-none-eabi/bin:$PATH"
+          cmake -S test/smp/cmake/thread_release_qemu -B build/smp_thread_release_qemu -G Ninja \
+              -DCMAKE_TOOLCHAIN_FILE="$PWD/cmake/cortex_a7.cmake"
+          cmake --build build/smp_thread_release_qemu -j 4
+          ctest --test-dir build/smp_thread_release_qemu --verbose --no-tests=error
