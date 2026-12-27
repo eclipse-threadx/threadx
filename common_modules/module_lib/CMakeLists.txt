@@ -1,9 +1,14 @@
 # Copyright (c) 2026 Eclipse ThreadX contributors
 # SPDX-License-Identifier: MIT
 
-if(NOT (THREADX_TOOLCHAIN STREQUAL "gnu" AND CMAKE_C_COMPILER_ID STREQUAL "GNU"))
+if(NOT THREADX_TOOLCHAIN STREQUAL "gnu" OR
+   NOT (CMAKE_C_COMPILER_ID STREQUAL "GNU" OR
+        (CMAKE_C_COMPILER_ID STREQUAL "Clang" AND
+         THREADX_ARCH MATCHES "^cortex_a35(_smp)?$" AND
+         CMAKE_C_COMPILER_TARGET STREQUAL "aarch64-none-elf")))
     message(FATAL_ERROR
-        "ThreadX module library requires Arm GNU GCC (architecture '${THREADX_ARCH}', "
+        "ThreadX module library requires Arm GNU GCC or Clang for AArch64 Cortex-A35 "
+        "(architecture '${THREADX_ARCH}', "
         "toolchain '${THREADX_TOOLCHAIN}', compiler '${CMAKE_C_COMPILER_ID}').")
 endif()
 

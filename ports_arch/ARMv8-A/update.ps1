@@ -111,6 +111,33 @@ Function Copy-FilesVerbose {
 }
 
 ForEach ($PortSet in $PortSets) {
+    If ($PortSet -in @("txm", "txm_smp")) {
+        # The module ports have their own kernel and module library sources.
+        If ($CopyExample) {
+            $moduleSuffix = ""
+            $moduleSmp = "OFF"
+            $moduleCores = "1"
+            If ($PortSet -eq "txm_smp") {
+                $moduleSuffix = "_smp"
+                $moduleSmp = "ON"
+                $moduleCores = "4"
+            }
+            $moduleExample = "..\..\ports_module\cortex_a35${moduleSuffix}\gnu\example_build"
+            New-Item -Path $moduleExample -ItemType Directory -Force | Out-Null
+            ForEach ($file in @("board.h", "boot.S", "vectors.S", "mmu.c", "gic.c", "timer.c", "uart.c", "registers.S")) {
+                Copy-FilesVerbose -source "threadx\example\gnu\$file" -destination_directory $moduleExample
+            }
+            If ($PortSet -eq "txm_smp") {
+                Copy-FilesVerbose -source "threadx_smp\example\gnu\smp_boot.S" -destination_directory $moduleExample
+            }
+            Copy-FilesVerbose -source "threadx_modules\example\gnu\*" -destination_directory $moduleExample
+            $readme = (Resolve-Path -LiteralPath (Join-Path $moduleExample "readme.md")).ProviderPath
+            $content = [IO.File]::ReadAllText($readme)
+            $content = $content.Replace("@PORT_SUFFIX@", $moduleSuffix).Replace("@SMP@", $moduleSmp)
+            [IO.File]::WriteAllText($readme, $content.Replace("@CORES@", $moduleCores))
+        }
+        continue
+    }
     If ($PortSet -eq "tx_smp") {
         $PortSetCores = $cores + $cores_smp_only
     } Else {
@@ -121,8 +148,6 @@ ForEach ($PortSet in $PortSets) {
         Switch ($PortSet) {
             "tx" { $core_directory = "..\..\ports\" + $core }
             "tx_smp" { $core_directory = "..\..\ports_smp\" + $core + "_smp" }
-            "txm" { $core_directory = "..\..\ports_module\" + $core }
-            "txm_smp" { $core_directory = "..\..\ports_module_smp\" + $core + "_smp" }
             Default {}
         }
         ForEach ($compiler in $compilers) {
@@ -147,12 +172,6 @@ ForEach ($PortSet in $PortSets) {
                 If ($CopyPortFiles) {
                     Copy-FilesVerbose -source "threadx_smp\ports\$compiler\*" -destination_directory $destination_directory
                 }
-            }
-
-            If ($PortSet -eq 'txm') {
-            }
-
-            If ($PortSet -eq 'txm_smp') {
             }
 
             If ($PortSet -in @("tx", "tx_smp") -and $compiler -eq "gnu" -and $CopyExample) {

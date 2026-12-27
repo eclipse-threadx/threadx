@@ -13,9 +13,11 @@ on:
       - "cmake/aarch64-none-elf.cmake"
       - "cmake/cortex_a*.cmake"
       - "common/**"
+      - "common_modules/**"
       - "common_smp/**"
       - "ports/cortex_a*/gnu/**"
       - "ports_smp/cortex_a*_smp/gnu/**"
+      - "ports_module/cortex_a35*/gnu/**"
       - "ports_arch/ARMv8-A/**"
       - "scripts/tx_ci_common.sh"
   pull_request:
@@ -26,9 +28,11 @@ on:
       - "cmake/aarch64-none-elf.cmake"
       - "cmake/cortex_a*.cmake"
       - "common/**"
+      - "common_modules/**"
       - "common_smp/**"
       - "ports/cortex_a*/gnu/**"
       - "ports_smp/cortex_a*_smp/gnu/**"
+      - "ports_module/cortex_a35*/gnu/**"
       - "ports_arch/ARMv8-A/**"
       - "scripts/tx_ci_common.sh"
 
@@ -97,13 +101,21 @@ jobs:
             shift
             cmake -S . -B "$build_dir" -G Ninja \
                 -DCMAKE_TOOLCHAIN_FILE="cmake/cortex_$CORE.cmake" \
-                -DCMAKE_BUILD_TYPE=Release -DTHREADX_SMP="$SMP" -DTX_ARMV8A_BUILD_QEMU_EXAMPLE=ON "$@"
+                -DCMAKE_BUILD_TYPE=Release -DTHREADX_SMP="$SMP" "$@"
             cmake --build "$build_dir" -j 4
             ctest --test-dir "$build_dir" -j 4 --output-on-failure --no-tests=error
           }
 
-          check_example build/armv8a
-          check_example build/armv8a-fp -DTX_ARMV8A_EXAMPLE_FP=ON
+          check_example build/armv8a -DTX_ARMV8A_BUILD_QEMU_EXAMPLE=ON
+          check_example build/armv8a-fp -DTX_ARMV8A_BUILD_QEMU_EXAMPLE=ON -DTX_ARMV8A_EXAMPLE_FP=ON
           if [[ "$CORE" == a53 ]]; then
-            check_example build/armv8a-masked-timer -DTX_ARMV8A_EXAMPLE_MASK_TIMER=ON
+            check_example build/armv8a-masked-timer \
+                -DTX_ARMV8A_BUILD_QEMU_EXAMPLE=ON -DTX_ARMV8A_EXAMPLE_MASK_TIMER=ON
+          fi
+          if [[ "$CORE" == a35 ]]; then
+            check_example build/a35-module -DTX_A35_BUILD_MODULE_QEMU_EXAMPLE=ON
+            for fault in mask_timer corrupt_preamble skip_start; do
+              check_example "build/a35-module-$fault" -DTX_A35_BUILD_MODULE_QEMU_EXAMPLE=ON \
+                  -DTX_A35_MODULE_EXAMPLE_FAULT="$fault"
+            done
           fi

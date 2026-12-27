@@ -16,7 +16,7 @@ on:
       - 'common_modules/**'
       - 'common_smp/**'
       - 'ports/**'
-      - 'ports_modules/**'
+      - 'ports_module/**'
       - 'ports_smp/**'
       - 'ports_arch/**'
 
@@ -72,7 +72,7 @@ jobs:
       run: |
         (cd ports_arch/ARMv7-A && ./update.sh --port-sets tx,tx_smp \
             --copy-common-files --copy-port-files --copy-example --patch-files)
-        (cd ports_arch/ARMv8-A && ./update.sh --port-sets tx,tx_smp \
+        (cd ports_arch/ARMv8-A && ./update.sh --port-sets tx,tx_smp,txm,txm_smp \
             --copy-common-files --copy-port-files --copy-example --patch-files)
         if [[ -n $(git status --porcelain -uno) ]]; then
           echo "The Cortex-A ports are not reproducible from ports_arch:"
@@ -105,9 +105,10 @@ jobs:
           mkdir -p "$scratch/$generator/ports_arch"
           cp -R ports_arch/ARMv8-A "$scratch/$generator/ports_arch/"
         done
-        (cd "$scratch/bash/ports_arch/ARMv8-A" && ./update.sh --port-sets tx,tx_smp \
+        (cd "$scratch/bash/ports_arch/ARMv8-A" && ./update.sh --port-sets tx,tx_smp,txm,txm_smp \
             --copy-common-files --copy-port-files --copy-example --patch-files)
         (cd "$scratch/powershell/ports_arch/ARMv8-A" && pwsh -NoProfile -Command \
-            './update.ps1 -PortSets tx,tx_smp -CopyCommonFiles -CopyPortFiles -CopyExample -PatchFiles')
+            './update.ps1 -PortSets tx,tx_smp,txm,txm_smp -CopyCommonFiles -CopyPortFiles -CopyExample -PatchFiles')
         diff -r "$scratch/bash/ports" "$scratch/powershell/ports"
         diff -r "$scratch/bash/ports_smp" "$scratch/powershell/ports_smp"
+        diff -r "$scratch/bash/ports_module" "$scratch/powershell/ports_module"
