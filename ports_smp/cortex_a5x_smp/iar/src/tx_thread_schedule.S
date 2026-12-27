@@ -8,6 +8,7 @@
  *
  * SPDX-License-Identifier: MIT
  **************************************************************************/
+// Portions of this file were generated with AI assistance.
 
 
 /**************************************************************************/
@@ -172,7 +173,7 @@ _tx_thread_ready_for_execution:
 
     LDR     x2, =_tx_thread_current_ptr         // Pickup address of current thread
     STR     x0, [x2, x20, LSL #3]               // Setup current thread pointer
-
+    DMB     ISH                                 // Ensure the write completes before the reload
     LDR     x1, [x1, x20, LSL #3]               // Reload the execute pointer
     CMP     w0, w1                              // Did it change?
     B.EQ    _execute_pointer_did_not_change     // If not, skip handling
