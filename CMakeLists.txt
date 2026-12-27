@@ -25,6 +25,15 @@ endif()
 option(THREADX_SMP "Build ThreadX SMP version" OFF)
 option(THREADX_MODULE_MANAGER "Build ThreadX kernel with module manager support" OFF)
 option(THREADX_MODULE_LIB "Build ThreadX module shim library (module_lib)" OFF)
+option(TX_A35_BUILD_MODULE_QEMU_EXAMPLE "Build the Cortex-A35 QEMU module example" OFF)
+
+if(TX_A35_BUILD_MODULE_QEMU_EXAMPLE)
+    if(NOT THREADX_ARCH MATCHES "^cortex_a35(_smp)?$" OR NOT THREADX_TOOLCHAIN STREQUAL "gnu")
+        message(FATAL_ERROR "The QEMU module example requires a GNU Cortex-A35 port")
+    endif()
+    set(THREADX_MODULE_MANAGER ON)
+    set(THREADX_MODULE_LIB ON)
+endif()
 
 # Enable testing at the top level so that tests registered by ports and
 # example builds further down the tree are discoverable with ctest from the
@@ -200,6 +209,10 @@ if(THREADX_SMP)
 endif()
 if(THREADX_MODULE_MANAGER OR THREADX_MODULE_LIB)
     target_compile_definitions(${PROJECT_NAME} PUBLIC "TXM_MODULE_MANAGER" )
+endif()
+
+if(TX_A35_BUILD_MODULE_QEMU_EXAMPLE)
+    add_subdirectory("${TX_PORT_PATH}/example_build")
 endif()
 
 # Optional: build for S-mode (Supervisor mode) instead of M-mode (Machine mode).

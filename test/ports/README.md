@@ -101,6 +101,16 @@ See each port's example README for build and run instructions.
 | [Cortex-A77 SMP](../../ports_smp/cortex_a77_smp/gnu/example_build/readme.md) | Cortex-A76 stand-in |
 | [Cortex-A78 SMP](../../ports_smp/cortex_a78_smp/gnu/example_build/readme.md) | Cortex-A76 stand-in |
 
+## Armv8-A GNU module examples
+
+CTest runs the resident manager and separately linked module on QEMU
+`virt` with GICv3 and the Cortex-A35 model.
+
+| Build target | QEMU cores |
+| --- | --- |
+| [Cortex-A35 Modules](../../ports_module/cortex_a35/gnu/example_build/readme.md) | 1 |
+| [Cortex-A35 SMP Modules](../../ports_module/cortex_a35_smp/gnu/example_build/readme.md) | 4 |
+
 ## azrtos_cicd.ps1
 This is the main entry point for Azure RTOS ThreadX CI/CD operations.
 To get detailed usage information use the PowerShell Get-Help command passing this script as a parameter.

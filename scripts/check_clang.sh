@@ -196,7 +196,8 @@ CMAKE_EXAMPLE_CORES=(cortex_r52 cortex_a5 cortex_a7 cortex_a8 cortex_a9 cortex_a
     cortex_a65 cortex_a65ae cortex_a72 cortex_a73 cortex_a75 cortex_a76 cortex_a76ae cortex_a77
     cortex_a34_smp cortex_a35_smp cortex_a53_smp cortex_a55_smp cortex_a57_smp
     cortex_a65_smp cortex_a65ae_smp cortex_a72_smp cortex_a73_smp cortex_a75_smp
-    cortex_a76_smp cortex_a76ae_smp cortex_a77_smp cortex_a78_smp)
+    cortex_a76_smp cortex_a76ae_smp cortex_a77_smp cortex_a78_smp
+    cortex_a35_module cortex_a35_smp_module)
 
 # Example builds that are not expected to link, with the reason. Named by
 # their port directory, which covers both ports/ and ports_smp/. Listed
@@ -520,10 +521,16 @@ if [ "$no_examples" -eq 0 ]; then
     if ! command -v cmake >/dev/null 2>&1 || ! command -v ninja >/dev/null 2>&1; then
         say "  skipped: cmake and ninja are both required"
     else
-        for core in "${CMAKE_EXAMPLE_CORES[@]}"; do
+        for example in "${CMAKE_EXAMPLE_CORES[@]}"; do
+            core="${example%_module}"
             build_dir="$(mktemp -d)"
             compiler_dir="$(dirname "$CC")"
-            if [ "$core" = cortex_r52 ]; then
+            if [[ "$example" == *_module ]]; then
+                toolchain="cmake/armv8a-clang.cmake"
+                options=(-DTHREADX_ARCH="${core%_smp}" -DCMAKE_C_COMPILER="$CC"
+                         -DATFE_TOOLCHAIN_PATH="$compiler_dir"
+                         -DTX_A35_BUILD_MODULE_QEMU_EXAMPLE=ON -DTX_A35_MODULE_EXAMPLE_TESTS=OFF)
+            elif [ "$core" = cortex_r52 ]; then
                 toolchain="cmake/cortex_r52_clang.cmake"
                 options=(-DATFE_TOOLCHAIN_PATH="$compiler_dir"
                          -DTX_R52_BUILD_FVP_EXAMPLE=ON -DTX_R52_ENABLE_MPU=ON)
@@ -557,7 +564,7 @@ if [ "$no_examples" -eq 0 ]; then
                           | grep -oE '^[A-Za-z0-9_]+\.elf' \
                           | grep -v '^cmake_' | sort -u)"
                 if [ -z "$images" ]; then
-                    fail "$core: no .elf targets found in the CMake graph"
+                    fail "$example: no .elf targets found in the CMake graph"
                     failures=$((failures + 1))
                 else
                     built=0; total=0
@@ -567,15 +574,15 @@ if [ "$no_examples" -eq 0 ]; then
                                 >"$build_dir/$image.log" 2>&1; then
                             built=$((built + 1))
                         else
-                            fail "$core: $image did not build"
+                            fail "$example: $image did not build"
                             tail -6 "$build_dir/$image.log" | sed 's/^/        /'
                             failures=$((failures + 1))
                         fi
                     done
-                    say "  $core: $built of $total images linked"
+                    say "  $example: $built of $total images linked"
                 fi
             else
-                fail "$core: CMake configure failed"
+                fail "$example: CMake configure failed"
                 tail -6 "$build_dir/configure.log" | sed 's/^/        /'
                 failures=$((failures + 1))
             fi

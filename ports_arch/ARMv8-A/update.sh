@@ -115,6 +115,32 @@ patch_file() {
 }
 
 for port_set in ${port_sets}; do
+    if [ "${port_set}" = "txm" ] || [ "${port_set}" = "txm_smp" ]; then
+        # The module ports have their own kernel and module library sources.
+        if [ "${copy_example}" -eq 1 ]; then
+            module_suffix=""
+            module_smp=OFF
+            module_cores=1
+            if [ "${port_set}" = "txm_smp" ]; then
+                module_suffix=_smp
+                module_smp=ON
+                module_cores=4
+            fi
+            module_example="../../ports_module/cortex_a35${module_suffix}/gnu/example_build"
+            mkdir -p "${module_example}"
+            for file in board.h boot.S vectors.S mmu.c gic.c timer.c uart.c registers.S; do
+                cp "threadx/example/gnu/${file}" "${module_example}/"
+            done
+            if [ "${port_set}" = "txm_smp" ]; then
+                cp "threadx_smp/example/gnu/smp_boot.S" "${module_example}/"
+            fi
+            copy_files "threadx_modules/example/gnu" "${module_example}"
+            patch_file "${module_example}/readme.md" "@PORT_SUFFIX@" "${module_suffix}"
+            patch_file "${module_example}/readme.md" "@SMP@" "${module_smp}"
+            patch_file "${module_example}/readme.md" "@CORES@" "${module_cores}"
+        fi
+        continue
+    fi
     case "${port_set}" in
         tx_smp) port_set_cores="${cores} ${cores_smp_only}" ;;
         *)      port_set_cores="${cores}" ;;
@@ -124,8 +150,6 @@ for port_set in ${port_sets}; do
         case "${port_set}" in
             tx)      core_directory="../../ports/${core}" ;;
             tx_smp)  core_directory="../../ports_smp/${core}_smp" ;;
-            txm)     core_directory="../../ports_module/${core}" ;;
-            txm_smp) core_directory="../../ports_module_smp/${core}_smp" ;;
         esac
 
         core_short="${core#cortex_}"
