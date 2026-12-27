@@ -12,6 +12,7 @@ on:
       - "ports_smp/cortex_a53_smp/gnu/**"
       - "scripts/tx_ci_common.sh"
       - "test/smp/cmake/startup_qemu/**"
+      - "test/smp/cmake/thread_release_qemu/**"
   pull_request:
     branches: [ master, dev ]
     paths:
@@ -23,6 +24,7 @@ on:
       - "ports_smp/cortex_a53_smp/gnu/**"
       - "scripts/tx_ci_common.sh"
       - "test/smp/cmake/startup_qemu/**"
+      - "test/smp/cmake/thread_release_qemu/**"
 
 permissions:
   contents: read
@@ -79,3 +81,12 @@ jobs:
           -DCMAKE_TOOLCHAIN_FILE="$PWD/cmake/cortex_a53.cmake"
         cmake --build build/smp_startup_qemu
         ctest --test-dir build/smp_startup_qemu --verbose --no-tests=error
+
+    - name: Build and run the SMP thread release test
+      run: |
+        set -eu
+        export PATH="$GITHUB_WORKSPACE/toolchain64/arm-gnu-toolchain-$GCC_VERSION-x86_64-aarch64-none-elf/bin:$PATH"
+        cmake -S test/smp/cmake/thread_release_qemu -B build/smp_thread_release_qemu -G Ninja \
+          -DCMAKE_TOOLCHAIN_FILE="$PWD/cmake/cortex_a53.cmake"
+        cmake --build build/smp_thread_release_qemu -j 4
+        ctest --test-dir build/smp_thread_release_qemu --verbose --no-tests=error
