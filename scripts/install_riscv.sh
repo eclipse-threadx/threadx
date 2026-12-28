@@ -15,8 +15,8 @@
 # Install RISC-V bare-metal cross-compiler toolchain and QEMU for CI.
 set -e
 
-# retry, TIMEOUT, TIMEOUT_LONG, APT_OPTIONS and fetch. Shared with install.sh,
-# which is where they were written and where the reasons for their shape are
+# retry, TIMEOUT, TIMEOUT_LONG, fetch and the apt functions. Shared with
+# install.sh, which is where they were written and where the reasons for their shape are
 # recorded.
 . "$(dirname "$(realpath "$0")")/tx_ci_common.sh"
 
@@ -36,26 +36,14 @@ RV64_SHA256="4a66a329653c9cfb869b826cae6d70c603bedcc1e13d419d3e3e92b99e0816b1"
 
 echo "=== Installing QEMU and build tools ==="
 
-# The update warns rather than gates, for the reason install.sh sets out at
-# length: apt-get update fails if ANY configured repository serves a bad index,
-# including the third-party ones the runner image carries and this project does
-# not use. The install below is the gate, and it still fails hard on a package
-# it cannot get. Under set -e a bare update would have ended the job -- and with
-# the RISC-V suite running on every pull request, ended it for everybody.
-if ! retry sudo "${TIMEOUT[@]}" apt-get "${APT_OPTIONS[@]}" update; then
-    echo ""
-    echo "install_riscv.sh: apt-get update did not fully succeed."
-    echo "install_riscv.sh: continuing, because a repository this project does"
-    echo "install_riscv.sh: not use can fail an update.  The install below is"
-    echo "install_riscv.sh: the real gate."
-    echo ""
-fi
+# A failed update warns rather than gates, for the reason install.sh sets out.
+# The install below is the gate, and it still fails hard on a package it cannot
+# get.
+ci_apt_update
 # --no-install-recommends, because qemu-system-misc recommends a desktop media
 # stack it does not need here. With recommends the install fetches 67 packages
 # and 87 MB, 26 of them gstreamer, pulseaudio, v4l and codec libraries, for a
-# job that runs qemu-system-riscv64 headless. That download is what pushes the
-# install past its two-minute budget on a slow mirror, and a larger budget is
-# not available: TIMEOUT_LONG is already sized so three attempts fit the step cap.
+# job that runs qemu-system-riscv64 headless.
 #
 # CMake is installed only when none is on PATH. The runner image carries a newer
 # one in /usr/local/bin, which shadows the apt package, so on a runner that
@@ -64,9 +52,7 @@ packages=(qemu-system-misc ninja-build)
 if ! command -v cmake > /dev/null; then
     packages+=(cmake)
 fi
-retry sudo "${TIMEOUT[@]}" apt-get "${APT_OPTIONS[@]}" install -y \
-    --no-install-recommends \
-    "${packages[@]}" || exit 1
+ci_apt_install --no-install-recommends "${packages[@]}" || exit 1
 
 echo "=== Downloading RISC-V GCC toolchain (${RELEASE_TAG}) ==="
 

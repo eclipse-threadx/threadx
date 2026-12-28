@@ -21,15 +21,15 @@ on:
         default: './test/cmake'
         required: false
         type: string
-      # Minutes for the install step. Ten suits a consumer that only installs
-      # packages, which is all of them bar GUIX: measured install steps run 0.2
-      # to 0.5 minutes, and NetX Duo's secure interoperability job, which builds
-      # OpenSSL and wolfSSL from source, takes 2.1 to 2.8. GUIX also builds a
-      # configuration here, because its regression suite is staged across the
-      # install, build and test steps to fit their limits, so it needs longer.
-      # The default keeps every other consumer exactly where it was.
+      # Minutes for the install step. Fifteen suits a consumer that only installs
+      # packages, which is all of them bar GUIX: it leaves room for every retry
+      # in scripts/ci_apt.sh. Measured install steps run 0.2 to 0.5 minutes, and
+      # NetX Duo's secure interoperability job, which builds OpenSSL and wolfSSL
+      # from source, takes 2.1 to 2.8. GUIX also builds a configuration here,
+      # because its regression suite is staged across the install, build and test
+      # steps to fit their limits, so it needs longer.
       install_timeout_minutes:
-        default: 10
+        default: 15
         required: false
         type: number
       # Minutes for the build step, on the same reasoning as the install step
@@ -151,19 +151,29 @@ jobs:
     # installed, because apt checks every .deb against the hash in the signed
     # index before using it, and fetches it again if the two differ.
     #
-    # The key carries the runner image, whose package versions the cache
-    # matches, and the install script, whose package list it holds. A miss on
-    # either still restores the closest older cache, so a new image or one
-    # added package costs only the packages that changed.
+    # The key carries the runner image, the install script, whose package list
+    # the cache holds, and a hash of the package files, so the cache is replaced
+    # as soon as Ubuntu publishes a new version of any of them. No cache has the
+    # bare prefix as its key: the first restore key selects the newest cache made
+    # with the same image and script. A miss still restores the closest older
+    # cache, so a new image or one added package costs only the packages that
+    # changed.
+    #
+    # The logic is inline because a caller's checkout does not contain this
+    # repository's scripts.
     - name: Prepare the apt cache key
       id: apt_key
       if: ${{ inputs.apt_cache }}
       env:
         INSTALL_SCRIPT: ${{ inputs.install_script }}
       run: |
-        echo "dir=${RUNNER_TEMP}/apt-archives" >> "$GITHUB_OUTPUT"
-        echo "image=${ImageOS}-${ImageVersion}" >> "$GITHUB_OUTPUT"
-        echo "script=$( (sha256sum "$INSTALL_SCRIPT" 2> /dev/null || echo none) | cut -c1-16)" >> "$GITHUB_OUTPUT"
+        image="apt-${ImageOS}-${ImageVersion}-"
+        script="$( (sha256sum "$INSTALL_SCRIPT" 2> /dev/null || echo none) | cut -c1-16)"
+        {
+          echo "dir=${RUNNER_TEMP}/apt-archives"
+          echo "image=${image}"
+          echo "prefix=${image}${script}-"
+        } >> "$GITHUB_OUTPUT"
 
     - name: Restore the apt cache
       id: apt_restore
@@ -171,9 +181,10 @@ jobs:
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ${{ steps.apt_key.outputs.dir }}
-        key: apt-${{ steps.apt_key.outputs.image }}-${{ steps.apt_key.outputs.script }}
+        key: ${{ steps.apt_key.outputs.prefix }}
         restore-keys: |
-          apt-${{ steps.apt_key.outputs.image }}-
+          ${{ steps.apt_key.outputs.prefix }}
+          ${{ steps.apt_key.outputs.image }}
           apt-
 
     # apt downloads as the unprivileged _apt user, which must own partial/.
@@ -196,31 +207,45 @@ jobs:
     # stall ran until the six hour job limit and cost a whole run rather than
     # failing and being retried.
     - name: Install softwares
+      id: install
       timeout-minutes: ${{ inputs.install_timeout_minutes }}
       run: ${{ inputs.install_script }}
 
     # Saved straight after the install rather than at the end of the job, so a
-    # run whose tests fail still leaves the packages for the next one. autoclean
-    # drops .deb files the indexes no longer list, so the cache does not grow
-    # with every superseded version. apt's lock file and partial/ are root-only
-    # and are removed so the cache action, which runs unprivileged, can read the
-    # rest.
-    - name: Save the apt cache
-      if: ${{ inputs.apt_cache && steps.apt_restore.outputs.cache-hit != 'true' }}
+    # run whose tests fail still leaves the packages for the next one. A failed
+    # install is saved too, so that a rerun resumes from it. autoclean drops
+    # .deb files the indexes no longer list, so the cache does not grow with
+    # every superseded version; it is skipped after a failure, when the indexes
+    # may be incomplete. apt's lock file and partial/ are root-only and are
+    # removed so the cache action, which runs unprivileged, can read the rest.
+    # No key is set when the restored cache is current.
+    - name: Prepare the apt cache for saving
+      id: apt_close
+      if: ${{ !cancelled() && inputs.apt_cache && steps.install.outcome != 'skipped' }}
       env:
         APT_DIR: ${{ steps.apt_key.outputs.dir }}
+        PREFIX: ${{ steps.apt_key.outputs.prefix }}
+        RESTORED: ${{ steps.apt_restore.outputs.cache-matched-key }}
+        OUTCOME: ${{ steps.install.outcome }}
       run: |
-        sudo apt-get autoclean -qq
+        if [ "$OUTCOME" = success ]; then
+          sudo apt-get autoclean -qq
+        fi
         sudo rm -rf "$APT_DIR/partial" "$APT_DIR/lock"
         sudo chmod -R a+rX "$APT_DIR"
-        echo "apt cache: $(find "$APT_DIR" -maxdepth 1 -name '*.deb' | wc -l) packages, $(du -sh "$APT_DIR" | cut -f1)"
+        packages="$(find "$APT_DIR" -maxdepth 1 -name '*.deb' -printf '%f\n' | LC_ALL=C sort)"
+        echo "apt cache: $(grep -c . <<< "$packages" || true) packages, $(du -sh "$APT_DIR" | cut -f1)"
+        key="${PREFIX}$(sha256sum <<< "$packages" | cut -c1-16)"
+        if [ -n "$packages" ] && [ "$key" != "$RESTORED" ]; then
+          echo "key=${key}" >> "$GITHUB_OUTPUT"
+        fi
 
-    - name: Upload the apt cache
-      if: ${{ inputs.apt_cache && steps.apt_restore.outputs.cache-hit != 'true' }}
+    - name: Save the apt cache
+      if: ${{ !cancelled() && steps.apt_close.outputs.key != '' }}
       uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ${{ steps.apt_key.outputs.dir }}
-        key: apt-${{ steps.apt_key.outputs.image }}-${{ steps.apt_key.outputs.script }}
+        key: ${{ steps.apt_close.outputs.key }}
 
     # TX_COVERAGE instruments every build configuration rather than only the one
     # whose name ends in _coverage. It has to be set for the build as well as the

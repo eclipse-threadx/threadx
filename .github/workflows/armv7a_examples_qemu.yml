@@ -17,6 +17,7 @@ on:
       - "ports/cortex_a*/gnu/**"
       - "ports_smp/cortex_a[579]_smp/gnu/**"
       - "ports_arch/ARMv7-A/**"
+      - "scripts/ci_apt.sh"
       - "scripts/tx_ci_common.sh"
       - "test/smp/cmake/thread_release_qemu/**"
   pull_request:
@@ -31,6 +32,7 @@ on:
       - "ports/cortex_a*/gnu/**"
       - "ports_smp/cortex_a[579]_smp/gnu/**"
       - "ports_arch/ARMv7-A/**"
+      - "scripts/ci_apt.sh"
       - "scripts/tx_ci_common.sh"
       - "test/smp/cmake/thread_release_qemu/**"
 
@@ -80,8 +82,8 @@ jobs:
           command -v qemu-system-arm >/dev/null 2>&1 || packages+=(qemu-system-arm)
           command -v ninja >/dev/null 2>&1 || packages+=(ninja-build)
           if ((${#packages[@]})); then
-            retry sudo "${TIMEOUT[@]}" apt-get "${APT_OPTIONS[@]}" update || true
-            retry sudo "${TIMEOUT[@]}" apt-get "${APT_OPTIONS[@]}" install -y --no-install-recommends "${packages[@]}"
+            ci_apt_update
+            ci_apt_install --no-install-recommends "${packages[@]}"
           fi
 
       - name: Build and run the examples

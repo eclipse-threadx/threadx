@@ -10,6 +10,7 @@ on:
       - "cmake/cortex_a53.cmake"
       - "common_smp/**"
       - "ports_smp/cortex_a53_smp/gnu/**"
+      - "scripts/ci_apt.sh"
       - "scripts/tx_ci_common.sh"
       - "test/smp/cmake/startup_qemu/**"
       - "test/smp/cmake/thread_release_qemu/**"
@@ -22,6 +23,7 @@ on:
       - "cmake/cortex_a53.cmake"
       - "common_smp/**"
       - "ports_smp/cortex_a53_smp/gnu/**"
+      - "scripts/ci_apt.sh"
       - "scripts/tx_ci_common.sh"
       - "test/smp/cmake/startup_qemu/**"
       - "test/smp/cmake/thread_release_qemu/**"
@@ -69,9 +71,9 @@ jobs:
         . scripts/tx_ci_common.sh
         packages="qemu-system-arm"
         command -v ninja >/dev/null 2>&1 || packages="$packages ninja-build"
-        retry sudo "${TIMEOUT[@]}" apt-get "${APT_OPTIONS[@]}" update || true
+        ci_apt_update
         # shellcheck disable=SC2086
-        retry sudo "${TIMEOUT[@]}" apt-get "${APT_OPTIONS[@]}" install -y --no-install-recommends $packages
+        ci_apt_install --no-install-recommends $packages
 
     - name: Build and run the SMP startup test
       run: |

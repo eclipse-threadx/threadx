@@ -56,10 +56,7 @@ NEWLIB_SHA256="38a72e66c9ccfaf10db37a4c0c2585f349a98029c6efe3437a8b61a7b446fd97"
 
 echo "=== Installing QEMU and build tools ==="
 
-# A failing update warns rather than gates; install_riscv.sh records why.
-if ! retry sudo "${TIMEOUT[@]}" apt-get "${APT_OPTIONS[@]}" update; then
-    echo "install_rx.sh: apt-get update did not fully succeed; continuing."
-fi
+ci_apt_update
 # bison and flex, because the GNURX binutils tarball is a snapshot of the
 # source tree rather than a release, and lacks the generated RX assembler parser.
 packages=(qemu-system-misc ninja-build libgmp-dev libmpfr-dev libmpc-dev
@@ -67,9 +64,7 @@ packages=(qemu-system-misc ninja-build libgmp-dev libmpfr-dev libmpc-dev
 if ! command -v cmake > /dev/null; then
     packages+=(cmake)
 fi
-retry sudo "${TIMEOUT[@]}" apt-get "${APT_OPTIONS[@]}" install -y \
-    --no-install-recommends \
-    "${packages[@]}" || exit 1
+ci_apt_install --no-install-recommends "${packages[@]}" || exit 1
 
 if [ -x "${PREFIX}/bin/rx-elf-gcc" ]; then
     echo "=== rx-elf toolchain already present in ${PREFIX} ==="

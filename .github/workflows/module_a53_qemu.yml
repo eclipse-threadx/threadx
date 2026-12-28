@@ -15,6 +15,7 @@ on:
       - "common_modules/**"
       - "ports/cortex_a53/gnu/**"
       - "ports_module/cortex_a53/**"
+      - "scripts/ci_apt.sh"
       - "scripts/tx_ci_common.sh"
       - "test/tx/cmake/module_a53_qemu/**"
       - "test/tx/cmake/module_qemu/run_qemu_test.py"
@@ -28,6 +29,7 @@ on:
       - "common_modules/**"
       - "ports/cortex_a53/gnu/**"
       - "ports_module/cortex_a53/**"
+      - "scripts/ci_apt.sh"
       - "scripts/tx_ci_common.sh"
       - "test/tx/cmake/module_a53_qemu/**"
       - "test/tx/cmake/module_qemu/run_qemu_test.py"
@@ -72,8 +74,8 @@ jobs:
           command -v qemu-system-aarch64 >/dev/null 2>&1 || packages+=(qemu-system-arm)
           command -v ninja >/dev/null 2>&1 || packages+=(ninja-build)
           if ((${#packages[@]})); then
-            retry sudo "${TIMEOUT[@]}" apt-get "${APT_OPTIONS[@]}" update || true
-            retry sudo "${TIMEOUT[@]}" apt-get "${APT_OPTIONS[@]}" install -y --no-install-recommends "${packages[@]}"
+            ci_apt_update
+            ci_apt_install --no-install-recommends "${packages[@]}"
           fi
 
       - name: Verify Cortex-A53 EL0 mappings and module lifecycle
