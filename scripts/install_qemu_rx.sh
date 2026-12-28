@@ -53,11 +53,8 @@ if [ -x "${PREFIX}/bin/qemu-system-rx" ]; then
 else
     echo "=== Building QEMU ${QEMU_COMMIT} from ${QEMU_REPO} into ${PREFIX} ==="
 
-    if ! retry sudo "${TIMEOUT[@]}" apt-get "${APT_OPTIONS[@]}" update; then
-        echo "install_qemu_rx.sh: apt-get update did not fully succeed; continuing."
-    fi
-    retry sudo "${TIMEOUT[@]}" apt-get "${APT_OPTIONS[@]}" install -y \
-        --no-install-recommends \
+    ci_apt_update
+    ci_apt_install --no-install-recommends \
         build-essential git ninja-build pkg-config python3-venv \
         libglib2.0-dev libpixman-1-dev
 

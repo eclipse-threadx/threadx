@@ -53,6 +53,7 @@ on:
       - "ports_module/cortex_m4/**"
       - "ports_module/cortex_m55/**"
       - "test/tx/cmake/module_qemu/**"
+      - "scripts/ci_apt.sh"
       - "scripts/tx_ci_common.sh"
       - "CMakeLists.txt"
   pull_request:
@@ -68,6 +69,7 @@ on:
       - "ports_module/cortex_m4/**"
       - "ports_module/cortex_m55/**"
       - "test/tx/cmake/module_qemu/**"
+      - "scripts/ci_apt.sh"
       - "scripts/tx_ci_common.sh"
       - "CMakeLists.txt"
 
@@ -120,9 +122,9 @@ jobs:
         . scripts/tx_ci_common.sh
         packages="qemu-system-arm"
         command -v ninja >/dev/null 2>&1 || packages="$packages ninja-build"
-        retry sudo "${TIMEOUT[@]}" apt-get "${APT_OPTIONS[@]}" update || true
+        ci_apt_update
         # shellcheck disable=SC2086
-        retry sudo "${TIMEOUT[@]}" apt-get "${APT_OPTIONS[@]}" install -y --no-install-recommends $packages
+        ci_apt_install --no-install-recommends $packages
         qemu-system-arm --version | head -1
 
     - name: Build and run the module harness

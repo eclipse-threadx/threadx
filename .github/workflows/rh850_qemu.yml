@@ -11,6 +11,7 @@ on:
       - "test/tx/cmake/rh850/**"
       - "common/**"
       - "test/tx/regression/**"
+      - "scripts/ci_apt.sh"
       - "scripts/tx_ci_common.sh"
   pull_request:
     branches: [ master, dev ]
@@ -22,6 +23,7 @@ on:
       - "test/tx/cmake/rh850/**"
       - "common/**"
       - "test/tx/regression/**"
+      - "scripts/ci_apt.sh"
       - "scripts/tx_ci_common.sh"
 
 permissions:
@@ -50,9 +52,9 @@ jobs:
         command -v ninja >/dev/null 2>&1 || packages="$packages ninja-build"
         dpkg -s libglib2.0-0t64 >/dev/null 2>&1 || packages="$packages libglib2.0-0t64"
         if [ -n "$packages" ]; then
-          retry sudo "${TIMEOUT[@]}" apt-get "${APT_OPTIONS[@]}" update || true
+          ci_apt_update
           # shellcheck disable=SC2086
-          retry sudo "${TIMEOUT[@]}" apt-get "${APT_OPTIONS[@]}" install -y --no-install-recommends $packages
+          ci_apt_install --no-install-recommends $packages
         fi
         mkdir -p tools/v850-elf tools/qemu-rh850
         cd tools

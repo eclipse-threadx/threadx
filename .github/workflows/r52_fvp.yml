@@ -129,18 +129,19 @@ jobs:
         rm -f "$archive"
 
     # Only reaches apt if the runner image has stopped shipping ninja. This
-    # repository has already paid for unguarded apt calls -- scripts/install.sh
-    # carries a long comment about apt-get update stalling for over two hours
-    # and taking whole regression runs with it. Do not make this
-    # unconditional.
+    # repository has already paid for unguarded apt calls --
+    # scripts/tx_ci_common.sh carries a long comment about apt-get update
+    # stalling for over two hours and taking whole regression runs with it. Do
+    # not make this unconditional.
     - name: Ensure ninja is available
       run: |
         set -eu
         if command -v ninja >/dev/null 2>&1; then
           ninja --version
         else
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends ninja-build
+          . scripts/ci_apt.sh
+          ci_apt_update
+          ci_apt_install --no-install-recommends ninja-build
         fi
 
     # Keyed on the archive's checksum, which changes exactly when the model
@@ -176,8 +177,9 @@ jobs:
         if ldconfig -p | grep -q 'libatomic\.so\.1'; then
           echo "libatomic1 present"
         else
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libatomic1
+          . scripts/ci_apt.sh
+          ci_apt_update
+          ci_apt_install --no-install-recommends libatomic1
         fi
 
     # Resolve the model once and hand its absolute path to CMake below.
