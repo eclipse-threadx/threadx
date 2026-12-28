@@ -260,6 +260,11 @@ extern TEST_FLAG        test_forced_mutex_timeout;
    priorities nest, but the dispatch interrupt waits until the hook returns.  */
 VOID    tx_port_tricore_syscall_hook(UINT id);
 
+/* Receives the class and the TIN of every trap except the system call and
+   must not return. The weak default in tx_initialize_low_level.c stops the
+   CPU.  */
+VOID    tx_trap_error_hook(UINT trap_class, UINT tin);
+
 
 /* Interrupt handlers of CPU0.
 
@@ -301,8 +306,7 @@ VOID    tx_port_tricore_syscall_hook(UINT id);
 
 
 /* The dispatch interrupt switches threads on behalf of interrupt handlers.
-   Its priority shall be below every interrupt that calls ThreadX services,
-   including the timer interrupt.  */
+   Its priority must be below every other interrupt including the timer interrupt.  */
 #ifndef TX_PORT_TRICORE_DISPATCH_PRIORITY
 #define TX_PORT_TRICORE_DISPATCH_PRIORITY                1
 #endif
@@ -326,6 +330,16 @@ VOID    tx_port_tricore_syscall_hook(UINT id);
 
 #ifndef TX_PORT_TRICORE_TIMER_INTERRUPT_PRIORITY
 #define TX_PORT_TRICORE_TIMER_INTERRUPT_PRIORITY         2
+#endif
+
+/* The CPU does not take interrupts of priority 0. The highest priority is
+   255.  */
+#if (TX_PORT_TRICORE_DISPATCH_PRIORITY < 1)
+#error "TX_PORT_TRICORE_DISPATCH_PRIORITY shall be greater than 0"
+#endif
+
+#if (TX_PORT_TRICORE_TIMER_INTERRUPT_PRIORITY > 255)
+#error "TX_PORT_TRICORE_TIMER_INTERRUPT_PRIORITY shall not exceed 255"
 #endif
 
 #if (TX_PORT_TRICORE_DISPATCH_PRIORITY >= TX_PORT_TRICORE_TIMER_INTERRUPT_PRIORITY)
@@ -401,8 +415,14 @@ VOID    tx_port_tricore_syscall_hook(UINT id);
 #define TX_PORT_CCPN                            31
 #endif
 
-#if defined(TX_PORT_USE_CCPN) && (TX_PORT_CCPN < TX_PORT_TRICORE_TIMER_INTERRUPT_PRIORITY)
+#ifdef TX_PORT_USE_CCPN
+#if (TX_PORT_CCPN < TX_PORT_TRICORE_TIMER_INTERRUPT_PRIORITY)
 #error "TX_PORT_CCPN shall not be below TX_PORT_TRICORE_TIMER_INTERRUPT_PRIORITY"
+#endif
+
+#if (TX_PORT_CCPN > 255)
+#error "TX_PORT_CCPN shall not exceed 255"
+#endif
 #endif
 
 /* Define various constants for the ThreadX  port.  */

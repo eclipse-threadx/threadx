@@ -94,7 +94,8 @@ thread that the hook makes ready runs once the hook returns.
 An interrupt or trap handler that makes another thread ready requests the
 dispatch interrupt _tx_thread_dispatch_isr, a software request on the SRC at
 TX_PORT_TRICORE_DISPATCH_SRC_ADDRESS (SRC_GPSR00 of the TC3xx, 0xF0038990, by
-default) at TX_PORT_TRICORE_DISPATCH_PRIORITY (1 by default).
+default) at TX_PORT_TRICORE_DISPATCH_PRIORITY (1 by default). This priority
+must be below every other interrupt including the timer interrupt.
 
 
 6.  Thread Context
