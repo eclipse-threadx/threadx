@@ -139,7 +139,7 @@ slots with DEBUG and a jump back to it, so an interrupt without a handler
 stops the CPU in its slot; ICR.CCPN is then the priority of the interrupt.
 
 Interrupts and traps taken from a thread switch to the CPU0 interrupt stack
-(__ISTACK_SIZE, 1 KiB, in sample_threadx.ld). It holds the local
+(__ISTACK_SIZE, 2 KiB, in sample_threadx.ld). It holds the local
 data of all nested handlers, including the scheduler's idle wait, so thread
 stacks need no interrupt reserve.
 

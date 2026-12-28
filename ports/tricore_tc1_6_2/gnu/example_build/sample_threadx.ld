@@ -18,7 +18,7 @@
    for the TC375 Lite Kit and AP32381 (AURIX TC3xx startup and initialisation). */
 
 __USTACK_SIZE = 2K;
-__ISTACK_SIZE = 1K;
+__ISTACK_SIZE = 2K;
 __HEAP_SIZE = 4K;
 __CSA_SIZE = 16K;
 

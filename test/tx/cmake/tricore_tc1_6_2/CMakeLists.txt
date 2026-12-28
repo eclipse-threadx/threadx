@@ -98,7 +98,7 @@ add_compile_options(
 # written from it on the host. See README.md.
 option(TX_TRICORE_COVERAGE "Instrument the ThreadX library for gcov coverage" OFF)
 if(TX_TRICORE_COVERAGE)
-    # The instrumented functions have larger stack frames. With the default of
+    # The instrumented functions have larger stack frames. With
     # 1024 bytes, the system timer thread overflows its stack into its own
     # control block.
     add_compile_options(-DTX_TIMER_THREAD_STACK_SIZE=4096)
