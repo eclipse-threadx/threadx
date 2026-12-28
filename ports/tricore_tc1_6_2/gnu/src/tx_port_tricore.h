@@ -29,6 +29,7 @@
 #define TX_PORT_TRICORE_PSW_CDE_OFF                      7             /* Call depth count enable */
 #define TX_PORT_TRICORE_PSW_IO_OFF                       10            /* I/O privilege level */
 #define TX_PORT_TRICORE_PCXI_UL_OFF                      20            /* 1: link to an upper context */
+#define TX_PORT_TRICORE_PCXI_UL_MSK                      (1UL << TX_PORT_TRICORE_PCXI_UL_OFF)
 #define TX_PORT_TRICORE_PCXI_PIE_OFF                     21            /* Previous interrupt enable */
 
 
@@ -70,13 +71,6 @@
 #define TX_PORT_TRICORE_STACK_ALIGNMENT                  8U
 
 #define TX_PORT_TRICORE_CSA_LINK_WORD_END_OF_CHAIN       0U
-
-
-/* CSA links from _tx_thread_csa_save and _tx_thread_csa_restore back to the
-   lower context of the interrupted thread.  */
-
-#define TX_PORT_TRICORE_SYSCALL_CALL_DEPTH               3
-#define TX_PORT_TRICORE_DISPATCH_CALL_DEPTH              2
 
 
 #ifndef __ASSEMBLER__

@@ -108,24 +108,32 @@ VOID   _tx_thread_schedule(VOID)
 }
 
 
-/* Each of the following functions shall be a call of its own: call_depth counts
-   the CSA frames that the calls create.  */
+/* Returns the CSA that links to the lower context saved at system call or
+   interrupt entry. */
+__attribute__( ( always_inline ) ) static inline UINT * _tx_thread_csa_find_link(VOID)
+{
+    UINT * csa_ptr;
 
-static VOID __attribute__( ( noinline ) ) _tx_thread_csa_save(UINT call_depth)
+    _dsync();
+    csa_ptr = _tx_thread_decode_link_word(__mfcr(TX_PORT_TRICORE_CSFR_PCXI));
+
+    while ((csa_ptr[TX_PORT_TRICORE_CSA_PCXI_LINK_WORD] & TX_PORT_TRICORE_PCXI_UL_MSK) != 0U)
+    {
+        csa_ptr = _tx_thread_decode_link_word(csa_ptr[TX_PORT_TRICORE_CSA_PCXI_LINK_WORD]);
+    }
+
+    return csa_ptr;
+}
+
+
+static VOID _tx_thread_csa_save(VOID)
 {
     UINT * csa_ptr;
     UINT * lower_csa_ptr;
     UINT * upper_csa_ptr;
     UINT lower_csa;
 
-    _dsync();
-    csa_ptr = _tx_thread_decode_link_word(__mfcr(TX_PORT_TRICORE_CSFR_PCXI));
-
-    for (UINT i = 0U; i < (call_depth - 1U); i++)
-    {
-        csa_ptr = _tx_thread_decode_link_word(csa_ptr[TX_PORT_TRICORE_CSA_PCXI_LINK_WORD]);
-    }
-
+    csa_ptr = _tx_thread_csa_find_link();
     lower_csa = csa_ptr[TX_PORT_TRICORE_CSA_PCXI_LINK_WORD];
     lower_csa_ptr = _tx_thread_decode_link_word(lower_csa);
     upper_csa_ptr = _tx_thread_decode_link_word(lower_csa_ptr[TX_PORT_TRICORE_CSA_PCXI_LINK_WORD]);
@@ -135,23 +143,17 @@ static VOID __attribute__( ( noinline ) ) _tx_thread_csa_save(UINT call_depth)
 }
 
 
-static VOID __attribute__( ( noinline ) ) _tx_thread_csa_restore(UINT call_depth)
+static VOID _tx_thread_csa_restore(VOID)
 {
     UINT * csa_ptr;
 
-    _dsync();
-    csa_ptr = _tx_thread_decode_link_word(__mfcr(TX_PORT_TRICORE_CSFR_PCXI));
-
-    for (UINT i = 0U; i < (call_depth - 1U); i++)
-    {
-        csa_ptr = _tx_thread_decode_link_word(csa_ptr[TX_PORT_TRICORE_CSA_PCXI_LINK_WORD]);
-    }
-
+    csa_ptr = _tx_thread_csa_find_link();
     csa_ptr[TX_PORT_TRICORE_CSA_PCXI_LINK_WORD] = _tx_thread_current_ptr->tx_thread_csa;
 }
 
 
-static VOID __attribute__( ( noinline ) ) _tx_ts_handler(UINT call_depth)
+/* noinline: _tx_thread_csa_find_link requires a CALL after the entry.  */
+static VOID __attribute__( ( noinline ) ) _tx_ts_handler(VOID)
 {
 
     TX_THREAD *current_thread = _tx_thread_current_ptr;
@@ -169,7 +171,7 @@ static VOID __attribute__( ( noinline ) ) _tx_ts_handler(UINT call_depth)
         _tx_execution_thread_exit();
 #endif
 
-        _tx_thread_csa_save(call_depth);
+        _tx_thread_csa_save();
         _tx_thread_current_ptr = TX_NULL;
     }
 
@@ -209,7 +211,7 @@ static VOID __attribute__( ( noinline ) ) _tx_ts_handler(UINT call_depth)
     /* The CSA chain of the interrupted thread is still linked.  */
     if (current_thread != next_thread)
     {
-        _tx_thread_csa_restore(call_depth);
+        _tx_thread_csa_restore();
     }
 
     return;
@@ -239,7 +241,7 @@ VOID _tx_thread_syscall_handler(UCHAR id )
                restores the CCPN of the thread that the trap returns to.  */
             __set_ccpn_value(TX_PORT_TRICORE_DISPATCH_PRIORITY);
 
-            _tx_ts_handler(TX_PORT_TRICORE_SYSCALL_CALL_DEPTH);
+            _tx_ts_handler();
             break;
 
         default:
@@ -267,6 +269,6 @@ TX_PORT_TRICORE_INTERRUPT(_tx_thread_dispatch_isr, TX_PORT_TRICORE_DISPATCH_PRIO
        scheduler through the system call once it enables preemption again.  */
     if (_tx_thread_preempt_disable == 0U)
     {
-        _tx_ts_handler(TX_PORT_TRICORE_DISPATCH_CALL_DEPTH);
+        _tx_ts_handler();
     }
 }

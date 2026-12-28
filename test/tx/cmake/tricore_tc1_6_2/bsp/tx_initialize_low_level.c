@@ -250,8 +250,8 @@ __asm__ (".pushsection .traptab, \"ax\", @progbits\n"
          "    j       tx_trap_error_hook\n"
          "    .align  5\n"
 
-         /* Class 6: system call. The handler shall be called directly
-            (TX_PORT_TRICORE_SYSCALL_CALL_DEPTH).  */
+         /* Class 6: system call. The SVLCX saves the lower context that the
+            scheduler searches for.  */
          "    svlcx\n"
          "    mov     %d4, %d15\n"
          "    call    _tx_thread_syscall_handler\n"
