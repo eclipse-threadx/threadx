@@ -15,8 +15,12 @@
 
 /* Checks that simulated time keeps pace with the host clock. Each simulated timer
    interrupt is TX_TIMER_PERIODIC host milliseconds and TX_WIN32_TICKS_PER_INTERRUPT
-   ticks, so a sleep of two seconds' worth of ticks must take two host seconds.
-   Interrupt latency that accumulates into the period makes it take longer.  */
+   ticks, so a sleep of half a second's worth of ticks must take half a host second.
+   Interrupt latency that accumulates into the period makes every such sleep take
+   longer. A host that stalls the simulator slows only the sleeps it interrupts, so
+   the test passes as soon as one sleep is within tolerance. The tolerance has to stay
+   small: accumulated latency slows the SMP port by 2.5% on average, and by as little
+   as 1.4% in a single sleep.  */
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -30,8 +34,9 @@
 #endif
 
 #define TEST_TICKS_PER_SECOND       ((TX_WIN32_TICKS_PER_INTERRUPT * 1000UL) / TX_TIMER_PERIODIC)
-#define TEST_SLEEP_TICKS            (2UL * TEST_TICKS_PER_SECOND)
-#define TEST_TOLERANCE_PERCENT      2U
+#define TEST_SLEEP_TICKS            (TEST_TICKS_PER_SECOND / 2UL)
+#define TEST_MAX_SLEEPS             20U
+#define TEST_TOLERANCE_PER_MILLE    5U
 
 
 static TX_THREAD        test_thread;
@@ -47,33 +52,41 @@ ULONG           start_ticks;
 ULONG           ticks;
 double          ticks_per_second;
 double          expected;
+UINT            i;
 
     (VOID) input;
 
-    /* Start on an interrupt boundary.  */
-    tx_thread_sleep(1);
-
     (VOID) QueryPerformanceFrequency(&frequency);
-    start_ticks =  tx_time_get();
-    (VOID) QueryPerformanceCounter(&start);
-    tx_thread_sleep(TEST_SLEEP_TICKS);
-    (VOID) QueryPerformanceCounter(&end);
-    ticks =  tx_time_get() - start_ticks;
+    expected =  (double) TEST_TICKS_PER_SECOND;
 
-    ticks_per_second =  ((double) ticks * (double) frequency.QuadPart) / (double) (end.QuadPart - start.QuadPart);
-    expected =          (double) TEST_TICKS_PER_SECOND;
-
-    if ((ticks_per_second < ((expected * (100U - TEST_TOLERANCE_PERCENT)) / 100.0)) ||
-        (ticks_per_second > ((expected * (100U + TEST_TOLERANCE_PERCENT)) / 100.0)))
+    for (i = 0U; i < TEST_MAX_SLEEPS; i++)
     {
-        printf("Running Windows simulator tick rate test............................ ERROR!\n");
-        printf("  %.1f ticks/s, expected %.1f\n", ticks_per_second, expected);
-        exit(1);
+
+        /* Start on an interrupt boundary.  */
+        tx_thread_sleep(1);
+
+        start_ticks =  tx_time_get();
+        (VOID) QueryPerformanceCounter(&start);
+        tx_thread_sleep(TEST_SLEEP_TICKS);
+        (VOID) QueryPerformanceCounter(&end);
+        ticks =  tx_time_get() - start_ticks;
+
+        ticks_per_second =  ((double) ticks * (double) frequency.QuadPart) / (double) (end.QuadPart - start.QuadPart);
+
+        if ((ticks_per_second >= ((expected * (1000U - TEST_TOLERANCE_PER_MILLE)) / 1000.0)) &&
+            (ticks_per_second <= ((expected * (1000U + TEST_TOLERANCE_PER_MILLE)) / 1000.0)))
+        {
+            printf("Running Windows simulator tick rate test............................ SUCCESS!\n");
+            printf("  %.1f ticks/s, expected %.1f\n", ticks_per_second, expected);
+            exit(0);
+        }
+
+        /* Report every rejected sleep, to tell a slow clock from a busy host.  */
+        printf("  sleep %u: %.1f ticks/s, expected %.1f\n", i + 1U, ticks_per_second, expected);
     }
 
-    printf("Running Windows simulator tick rate test............................ SUCCESS!\n");
-    printf("  %.1f ticks/s, expected %.1f\n", ticks_per_second, expected);
-    exit(0);
+    printf("Running Windows simulator tick rate test............................ ERROR!\n");
+    exit(1);
 }
 
 
