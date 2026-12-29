@@ -676,10 +676,16 @@ unsigned int interrupt_save;
         __schedule_barrier();
         __isb(0xF);
         __schedule_barrier();
+        __schedule_barrier();
+        __isb(0xF);
+        __schedule_barrier();
         __set_basepri_value(interrupt_save);
 #else
         interrupt_save = __disable_irq();
         __enable_irq();
+        __schedule_barrier();
+        __isb(0xF);
+        __schedule_barrier();
         __schedule_barrier();
         __isb(0xF);
         __schedule_barrier();

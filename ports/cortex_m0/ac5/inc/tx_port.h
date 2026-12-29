@@ -308,6 +308,9 @@ unsigned int          was_masked;
         __schedule_barrier();
         __isb(0xF);
         __schedule_barrier();
+        __schedule_barrier();
+        __isb(0xF);
+        __schedule_barrier();
         if (was_masked != 0)
             __disable_irq();
     }

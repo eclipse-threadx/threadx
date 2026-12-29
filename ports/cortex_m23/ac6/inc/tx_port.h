@@ -383,6 +383,7 @@ unsigned int          was_masked;
     {
         was_masked = __disable_irq();
         __enable_irq();
+        __asm__ volatile ("isb sy " : : : "memory");
         if (was_masked != 0)
             __disable_irq();
     }

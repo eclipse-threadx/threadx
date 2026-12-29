@@ -591,8 +591,8 @@ UINT interrupt_save;
 #else
         __enable_interrupts();
 #endif
-        __restore_interrupt(interrupt_save);
         __asm__ volatile ("isb sy " : : : "memory");
+        __restore_interrupt(interrupt_save);
     }
 }
 

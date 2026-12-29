@@ -80,10 +80,12 @@ _tx_thread_system_return
     MOV     r0, #0
     MSR     BASEPRI, r0                             // Enable interrupts
     ISB                                             // Take the pending PendSV before restoring
+    ISB                                             // Take the pending PendSV before restoring
     MSR     BASEPRI, r1                             // Restore original interrupt posture
 #else
     MRS     r1, PRIMASK                             // Thread context returning, pickup PRIMASK
     CPSIE   i                                       // Enable interrupts
+    ISB                                             // Take the pending PendSV before restoring
     ISB                                             // Take the pending PendSV before restoring
     MSR     PRIMASK, r1                             // Restore original interrupt posture
 #endif
