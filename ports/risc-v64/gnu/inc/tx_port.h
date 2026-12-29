@@ -357,7 +357,7 @@ UINT                                            _tx_thread_interrupt_control(UIN
 #define TX_INTERRUPT_SAVE_AREA                  register UINT interrupt_save;
 
 #define TX_DISABLE                              interrupt_save =  _tx_thread_interrupt_control(TX_INT_DISABLE);
-#define TX_RESTORE                              _tx_thread_interrupt_control(interrupt_save);
+#define TX_RESTORE                              (VOID) _tx_thread_interrupt_control(interrupt_save);
 
 #endif /* TX_DISABLE_INLINE */
 
