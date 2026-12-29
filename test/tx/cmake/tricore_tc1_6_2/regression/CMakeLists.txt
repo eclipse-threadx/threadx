@@ -78,6 +78,10 @@ function(tricore_test_image name bsp)
         -Wl,-Map=${CMAKE_CURRENT_BINARY_DIR}/${name}.map)
     set_target_properties(${name} PROPERTIES SUFFIX ".elf"
         LINK_DEPENDS "${LINKER_SCRIPT}")
+    # The linker may then use FCALL instead of CALL in the system call trap entry.
+    if(CMAKE_BUILD_TYPE STREQUAL "release_no_gc_build")
+        target_link_options(${name} PRIVATE -Wl,--no-gc-sections)
+    endif()
     if(TX_TRICORE_COVERAGE)
         target_link_options(${name} PRIVATE --coverage)
     endif()

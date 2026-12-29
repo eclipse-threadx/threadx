@@ -628,10 +628,12 @@ __attribute__( ( always_inline ) ) static inline void __set_ccpn_value(unsigned 
     _isync();
 }
 
+#ifndef TX_PORT_USE_CCPN
 __attribute__( ( always_inline ) ) static inline void __enable_interrupts(void)
 {
     _enable();
 }
+#endif
 
 __attribute__( ( always_inline ) ) static inline void __restore_interrupt(unsigned int posture)
 {

@@ -68,6 +68,16 @@ other configurations compile with `-O0`. With `-O3`, the compiler inlines
 `_tx_thread_csa_release` into `_tx_thread_stack_build`, so only this
 configuration tests the check of the first free CSA against `LCX`.
 
+`release_no_gc_build` is `release_build` linked without `--gc-sections`. The
+linker may then use `FCALL`, which saves no upper context, instead of `CALL`
+in the system call trap entry. The configuration tests this case only if the
+following command shows `fcall`:
+
+```bash
+tricore-elf-objdump -d build/release_no_gc_build/regression/regression.elf \
+    | grep 'call.*<_tx_thread_syscall_handler>'
+```
+
 In `execution_profile_build`, the scheduler calls
 `_tx_execution_thread_enter()` and `_tx_execution_thread_exit()`, and the
 timer interrupt calls `_tx_execution_isr_enter()` and
