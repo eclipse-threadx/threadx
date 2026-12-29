@@ -29,12 +29,17 @@ set(separate_test_cases
 # Defines main() and the variables of testcontrol.c.
 set(standalone_test_case ${SOURCE_DIR}/threadx_initialize_kernel_setup_test.c)
 
+# Defines main() and requires TX_ENABLE_POINTER_CONTEXT, which no configuration
+# sets.
+set(excluded_test_case ${SOURCE_DIR}/threadx_pointer_callback_test.c)
+
 # testcontrol.c runs every test of its table test_control_tests[] in one
 # image, so all other test files are linked.
 file(GLOB regression_test_cases ${SOURCE_DIR}/threadx_*.c)
 list(REMOVE_ITEM regression_test_cases
     ${separate_test_cases}
-    ${standalone_test_case})
+    ${standalone_test_case}
+    ${excluded_test_case})
 
 # The default test memories do not fit the RAM of the TC375.
 set(TESTCONTROL_SOURCE ${SOURCE_DIR}/testcontrol.c)
