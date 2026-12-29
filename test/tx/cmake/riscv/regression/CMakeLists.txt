@@ -185,3 +185,25 @@ foreach(test_case ${standalone_test_cases})
     target_compile_options(${test_name} PRIVATE -include stdlib.h)
     register_riscv_test(${test_name})
 endforeach()
+
+# S-mode test. TX_RISCV_SMODE selects different CSRs at build time, so this test
+# needs its own kernel library. It also has its own startup code, because the
+# BSP uses M-mode CSRs. The RV32 port has no S-mode support.
+if(THREADX_ARCH STREQUAL "risc-v64")
+    get_target_property(threadx_sources threadx SOURCES)
+    add_library(threadx_smode STATIC ${threadx_sources})
+    target_include_directories(threadx_smode SYSTEM PUBLIC
+        $<TARGET_PROPERTY:threadx,INTERFACE_INCLUDE_DIRECTORIES>)
+    target_compile_definitions(threadx_smode PUBLIC
+        $<TARGET_PROPERTY:threadx,INTERFACE_COMPILE_DEFINITIONS>
+        TX_RISCV_SMODE)
+    # The regression hooks need testcontrol, which this test does not use.
+    target_compile_options(threadx_smode PRIVATE
+        $<TARGET_PROPERTY:threadx,COMPILE_OPTIONS> -UTX_REGRESSION_TEST)
+
+    add_executable(threadx_riscv_smode_context_save_test
+        ${CMAKE_CURRENT_LIST_DIR}/threadx_riscv_smode_context_save_test.c
+        ${CMAKE_CURRENT_LIST_DIR}/threadx_riscv_smode_startup.S)
+    target_link_libraries(threadx_riscv_smode_context_save_test PRIVATE threadx_smode)
+    register_riscv_test(threadx_riscv_smode_context_save_test)
+endif()
