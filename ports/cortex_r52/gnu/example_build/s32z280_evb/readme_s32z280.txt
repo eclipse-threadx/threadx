@@ -24,8 +24,8 @@ model and not an R52 at all.
 2.  Run
 
         S32Z280_ELF=build_s32z/ports/cortex_r52/gnu/example_build/s32z280_evb/s32z280_boot.elf \
-        S32DS_DIR=<S32 Design Studio installation, the folder holding S32DS/> \
-        S32DBG_PROBE_IP=<IP address of the S32 Debug Probe> \
+        S32DS_ROOT=<S32 Design Studio installation, the folder holding S32DS/> \
+        S32Z280_PROBE=s32dbg:<IP address of the S32 Debug Probe> \
             arm-none-eabi-gdb-py -batch -x tools/read_identity.gdb
 
     The host side is not optional and not obvious.  In short: a CCS must be

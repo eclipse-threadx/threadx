@@ -8,6 +8,7 @@
 # Usage, normally through run_module_demo.sh which computes the addresses:
 #   S32Z280_ELF=<path to s32z280_module.elf> \
 #   S32Z280_MODULE_ELF=<path to s32z280_demo_module.elf> \
+#   S32Z280_PROBE=s32dbg:<IP address of the S32 Debug Probe> \
 #       arm-none-eabi-gdb-py -batch -x tools/run_module_demo.gdb
 #
 # Requires, and does not do for you:
@@ -100,15 +101,18 @@
 # the wrong branch.  So this script breaks on pass_done once per pass and reads
 # that pass's word there, before anything is unloaded.
 
-# The probe and the S32DS installation, from the environment when
-# run_module_demo.sh set them and from the same defaults it uses when this
-# script is run by hand.  Mirrored in run_module_demo.gdb and
-# diagnose_module.gdb rather than shared, because gdb resolves a relative
-# "source" against the working directory and these are run from anywhere.
+# The probe and the S32DS installation, from the environment.  The probe has no
+# default; the installation has the same ones as in run_module_demo.sh.  Mirrored
+# in run_module_demo.gdb and diagnose_module.gdb rather than shared, because gdb
+# resolves a relative "source" against the working directory and these are run
+# from anywhere.
 python
 import os
 
-_PROBE_IP = os.environ.get("S32Z280_PROBE", "s32dbg:192.168.50.238")
+_PROBE_IP = os.environ.get("S32Z280_PROBE")
+if not _PROBE_IP:
+    raise gdb.GdbError(
+        "Set S32Z280_PROBE to your debug probe, for example s32dbg:192.0.2.10")
 
 _S32DS_ROOT = os.environ.get("S32DS_ROOT")
 if not _S32DS_ROOT:
