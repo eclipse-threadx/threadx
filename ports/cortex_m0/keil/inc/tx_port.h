@@ -8,6 +8,7 @@
  *
  * SPDX-License-Identifier: MIT
  **************************************************************************/
+// Portions of this file were generated with AI assistance.
 
 
 /**************************************************************************/
@@ -296,10 +297,17 @@ unsigned int          was_masked;
 
     /* Set PendSV to invoke ThreadX scheduler.  */
     *((volatile ULONG *) 0xE000ED04) = ((ULONG) 0x10000000);
+    __schedule_barrier();
+    __dsb(0xF);
+    __isb(0xF);
+    __schedule_barrier();
     if (_ipsr == 0)
     {
         was_masked = __disable_irq();
         __enable_irq();
+        __schedule_barrier();
+        __isb(0xF);
+        __schedule_barrier();
         if (was_masked != 0)
             __disable_irq();
     }

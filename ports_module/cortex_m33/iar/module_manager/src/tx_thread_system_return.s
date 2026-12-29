@@ -8,6 +8,7 @@
  *
  * SPDX-License-Identifier: MIT
  **************************************************************************/
+// Portions of this file were generated with AI assistance.
 
 
 /**************************************************************************/
@@ -65,6 +66,8 @@ _tx_thread_system_return:
     MOV     r0, #0x10000000                         // Load PENDSVSET bit
     MOV     r1, #0xE000E000                         // Load NVIC base
     STR     r0, [r1, #0xD04]                        // Set PENDSVBIT in ICSR
+    DSB     SY                                      // Ensure memory access is complete
+    ISB     SY                                      // Flush pipeline
     MRS     r0, IPSR                                // Pickup IPSR
     CMP     r0, #0                                  // Is it a thread returning?
     BNE     _isr_context                            // If ISR, skip interrupt enable
@@ -72,10 +75,12 @@ _tx_thread_system_return:
     MRS     r1, BASEPRI                             // Thread context returning, pickup BASEPRI
     MOV     r0, #0
     MSR     BASEPRI, r0                             // Enable interrupts
+    ISB     SY                                      // Take the pending PendSV before restoring
     MSR     BASEPRI, r1                             // Restore original interrupt posture
 #else
     MRS     r1, PRIMASK                             // Thread context returning, pickup PRIMASK
     CPSIE   i                                       // Enable interrupts
+    ISB     SY                                      // Take the pending PendSV before restoring
     MSR     PRIMASK, r1                             // Restore original interrupt posture
 #endif
 _isr_context:
