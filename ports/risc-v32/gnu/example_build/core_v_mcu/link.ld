@@ -49,7 +49,6 @@ SECTIONS
         _end = .;
     } > L2
 
-    PROVIDE(__tx_free_memory_start = __bss_end);
     PROVIDE(__global_pointer$ = MIN(__sdata_begin + 0x800,
                                     MAX(__data_begin + 0x800, __bss_end - 0x800)));
 
