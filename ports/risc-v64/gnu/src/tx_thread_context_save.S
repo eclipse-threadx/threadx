@@ -105,9 +105,14 @@ _tx_thread_context_save:
 #endif
     sd      t0, 30*8(sp)                                // Save it on the stack
 
-    /* Save mstatus and skip FP state if FS is Off.  */
+    /* Save the status register and skip FP state if FS is Off.  S-mode cannot
+       access mstatus, and sstatus holds FS in the same position.  */
+#ifdef TX_RISCV_SMODE
+    csrr    t0, sstatus
+#else
     csrr    t0, mstatus
-    sd      t0, 29*8(sp)                                // Save mstatus
+#endif
+    sd      t0, 29*8(sp)                                // Save mstatus or sstatus
 #if defined(__riscv_float_abi_single) || defined(__riscv_float_abi_double)
     srli    t1, t0, 13
     andi    t1, t1, 0x3
@@ -257,9 +262,14 @@ _tx_thread_not_nested_save:
 #endif
     sd      t1, 30*8(sp)                                // Save it on the stack
 
-    /* Save mstatus and skip FP state if FS is Off.  */
+    /* Save the status register and skip FP state if FS is Off.  S-mode cannot
+       access mstatus, and sstatus holds FS in the same position.  */
+#ifdef TX_RISCV_SMODE
+    csrr    t1, sstatus
+#else
     csrr    t1, mstatus
-    sd      t1, 29*8(sp)                                // Save mstatus
+#endif
+    sd      t1, 29*8(sp)                                // Save mstatus or sstatus
 #if defined(__riscv_float_abi_single) || defined(__riscv_float_abi_double)
     srli    t2, t1, 13
     andi    t2, t2, 0x3
