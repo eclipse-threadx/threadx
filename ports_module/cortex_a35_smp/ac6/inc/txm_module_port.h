@@ -241,6 +241,11 @@ typedef struct TXM_MODULE_MANAGER_MEMORY_FAULT_INFO_STRUCT
     thread_entry_info -> txm_module_thread_entry_info_kernel_call_dispatcher =   _txm_module_manager_kernel_dispatch;
 
 
+/* Define the macro to wait until no core holds the thread before its stack is rebuilt.  */
+
+#define TXM_MODULE_MANAGER_THREAD_RESET_PORT_COMPLETION(thread_ptr, module_instance)    TX_THREAD_RESET_PORT_COMPLETION(thread_ptr)
+
+
 /* Define the macro to populate the module control block with module port-specific information.
 */
 #define TXM_MODULE_MANAGER_MODULE_SETUP(module_instance)

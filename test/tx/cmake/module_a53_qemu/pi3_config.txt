@@ -1,0 +1,10 @@
+# Copyright (c) 2026 Eclipse ThreadX contributors
+# SPDX-License-Identifier: MIT
+# Portions of this file were generated with AI assistance.
+
+[all]
+arm_64bit=1
+kernel=threadx-a53.img
+kernel_address=0x80000
+enable_uart=1
+init_uart_clock=48000000

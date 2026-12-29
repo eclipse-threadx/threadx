@@ -51,7 +51,6 @@ __thread int        _tx_linux_threadx_thread = 0;
 #define RESUME_SIG  SIGUSR2
 
 static sigset_t     _tx_linux_thread_wait_mask;
-static __thread int _tx_linux_thread_suspended;
 static sem_t        _tx_linux_thread_timer_wait;
 static sem_t        _tx_linux_thread_other_wait;
 
@@ -385,6 +384,10 @@ void    _tx_linux_thread_resume_handler(int sig)
 
 void    _tx_linux_thread_suspend_handler(int sig)
 {
+/* The handler runs on the preempted thread, and sigsuspend() always sets errno
+   to EINTR. Restore the thread's errno, as POSIX requires of signal handlers.  */
+int saved_errno = errno;
+
     (VOID)sig;
 
     if(pthread_equal(pthread_self(), _tx_linux_timer_id))
@@ -392,12 +395,9 @@ void    _tx_linux_thread_suspend_handler(int sig)
     else
         tx_linux_sem_post_nolock(&_tx_linux_thread_other_wait);
 
-    if(_tx_linux_thread_suspended)
-        return;
-
-    _tx_linux_thread_suspended = 1;
+    /* The wait mask permits RESUME_SIG but still blocks SUSPEND_SIG.  */
     sigsuspend(&_tx_linux_thread_wait_mask);
-    _tx_linux_thread_suspended = 0;
+    errno = saved_errno;
 }
 
 void    _tx_linux_thread_suspend(pthread_t thread_id)

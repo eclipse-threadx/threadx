@@ -1,5 +1,6 @@
 ;/***************************************************************************
 ; * Copyright (c) 2024 Microsoft Corporation
+; * Copyright (c) 2026 Eclipse ThreadX contributors
 ; *
 ; * This program and the accompanying materials are made available under the
 ; * terms of the MIT License which is available at
@@ -7,6 +8,8 @@
 ; *
 ; * SPDX-License-Identifier: MIT
 ; **************************************************************************/
+
+; Portions of this file were generated with AI assistance.
 ;
 ;
 ;/**************************************************************************/
@@ -92,6 +95,9 @@ __tx_thread_context_save:
     POP R1                                       ; Recuperate return address from stack
     PUSHM   R3-R5
     PUSHM   R14-R15
+#ifdef __RX_FPU_INSNS__
+    PUSHC   FPSW                                 ; (top) FPSW, R14, R15, R3, R4, R5, R1, R2, PC, PSW (bottom)
+#endif
     JMP     R1                                   ; Return address was preserved in R1
 
 ;
@@ -127,6 +133,10 @@ __tx_thread_not_nested_save:
     MOV.L   R3, [-R1]                            ; Save R3 on thread stack
     MOV.L   R15, [-R1]                           ; Save R15 on thread stack
     MOV.L   R14, [-R1]                           ; Save R14 on thread stack
+#ifdef __RX_FPU_INSNS__
+    MVFC    FPSW, R3
+    MOV.L   R3, [-R1]                            ; Save FPSW on thread stack
+#endif
 
     POP     R2                                   ; Pick up return address from interrupt stack
     ADD     #16, R0, R0                          ; Correct interrupt stack pointer back to the bottom

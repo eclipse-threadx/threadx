@@ -8,6 +8,7 @@
  *
  * SPDX-License-Identifier: MIT
  **************************************************************************/
+// Portions of this file were generated with AI assistance.
 
 
 /**************************************************************************/
@@ -37,7 +38,7 @@
 TX_PORT_SPECIFIC_DATA
 
 
-#ifdef TX_SAFETY_CRITICAL
+#if defined(TX_SAFETY_CRITICAL) || defined(TX_SAFETY_CRITICAL_EXCEPTION_ENABLE)
 TX_SAFETY_CRITICAL_EXCEPTION_HANDLER
 #endif
 

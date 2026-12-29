@@ -7,7 +7,7 @@
 
 .EXAMPLE
     To update the ThreadX ports for the source tree run:
-    pwsh -Command .\update.ps1 -PortSets tx -CopyCommonFiles -CopyPortFiles -CopyExample -PatchFiles
+    pwsh -Command .\update.ps1 -PortSets tx,tx_smp -CopyCommonFiles -CopyPortFiles -CopyExample -PatchFiles
 
     To update the ThreadX ports for the test tree run:
     pwsh -Command .\update.ps1 -PortSets tx -CopyCommonFiles -CopyPortFiles -CopyExample -CopyValidationTest -CopyRegressionTest -PatchFiles
@@ -80,20 +80,10 @@ Write-Verbose ("LogDir: $LogDir")
 $cores = @("cortex_a5", "cortex_a7", "cortex_a8", "cortex_a9", "cortex_a12", "cortex_a15", "cortex_a17")
 $compilers = @("ac6", "gnu")
 #$compilers = @("ac5", "ac6", "gnu", "iar")
-$patches = (
-    ('example_build\sample_threadx\.cproject', (
-        ('value=`"cortex-a7`"', 'value=`"cortex-$($core_short_lower)`"'),
+$patches = @(
+    ,('example_build\tx\.cproject', (
+        ('value="cortex-a7"', 'value="cortex-$($core_short_lower)"'),
         ('Cortex-A7.NoFPU', 'Cortex-$($core_short_upper).NoFPU')
-    )),
-    ('example_build\tx\.cproject', (
-        ('value=`"cortex-a7`"', 'value=`"cortex-$($core_short_lower)`"'),
-        ('Cortex-A7.NoFPU', 'Cortex-$($core_short_upper).NoFPU')
-    )),
-    ('example_build\sample_threadx\sample_threadx.launch', (
-        ('Debug Cortex-A7', 'Debug Cortex-$($core_short_upper)'),
-        ('VE_Cortex_A7x1', 'VE_Cortex_$($core_short_upper)x1'),
-        ('ve_cortex_a7x1', 've_cortex_$($core_short_lower)x1'),
-		('FVP_VE_Cortex-A7x1', 'FVP_VE_Cortex-$($core_short_upper)x1')
     ))
 )
 
@@ -115,6 +105,10 @@ Function Copy-FilesVerbose {
 
 ForEach ($PortSet in $PortSets) {
     ForEach ($core in $cores) {
+        # SMP libraries are maintained in their port directories.
+        If ($PortSet -eq "tx_smp" -and (-not $CopyExample -or $core -notin @("cortex_a5", "cortex_a7", "cortex_a9"))) {
+            Continue
+        }
         Switch ($PortSet) {
             "tx" { $core_directory = "..\..\ports\" + $core }
             "tx_smp" { $core_directory = "..\..\ports_smp\" + $core + "_smp" }
@@ -123,27 +117,26 @@ ForEach ($PortSet in $PortSets) {
             Default {}
         }
         ForEach ($compiler in $compilers) {
+            If ($PortSet -eq "tx_smp" -and $compiler -ne "gnu") {
+                Continue
+            }
             $compiler_directory = $core_directory + "\" + $compiler
             Write-Verbose ("Compiler directory: $compiler_directory")
             $compiler_directory_object = New-Item -Path $compiler_directory -ItemType "directory" -Force
 
             $destination_directory = $compiler_directory
 
-            If ($CopyCommonFiles) {
-                Copy-FilesVerbose -source "threadx\common\*" -destination_directory $destination_directory
+            If ($PortSet -ne "tx_smp" -and $CopyCommonFiles) {
+                If ($PortSet -eq "tx" -and $compiler -eq "gnu") {
+                    Copy-FilesVerbose -source "threadx\common\inc" -destination_directory $destination_directory
+                    Copy-FilesVerbose -source "threadx\common\src" -destination_directory $destination_directory
+                } Else {
+                    Copy-FilesVerbose -source "threadx\common\*" -destination_directory $destination_directory
+                }
             }
 
-            If ($CopyPortFiles) {
+            If ($PortSet -ne "tx_smp" -and $CopyPortFiles) {
                 Copy-FilesVerbose -source "threadx\ports\$compiler\*" -destination_directory $destination_directory
-            }
-
-            If ($PortSet -eq 'tx_smp') {
-                If ($CopyCommonFiles) {
-                    Copy-FilesVerbose -source "threadx_smp\common\*" -destination_directory $destination_directory
-                }
-                If ($CopyPortFiles) {
-                    Copy-FilesVerbose -source "threadx_smp\ports\$compiler\*" -destination_directory $destination_directory
-                }
             }
 
             If ($PortSet -eq 'txm') {
@@ -152,7 +145,47 @@ ForEach ($PortSet in $PortSets) {
             If ($PortSet -eq 'txm_smp') {
             }
 
-            If ($PatchFiles) {
+            If ($PortSet -in @("tx", "tx_smp") -and $compiler -eq "gnu" -and $CopyExample) {
+                $targetCore = $core.Substring("cortex_".Length)
+                $targetName = $targetCore.ToUpperInvariant()
+                $qemuCore = $targetCore
+                $machine = "virt"
+                Switch -Regex ($targetCore) {
+                    "^a(5|9)$" { $qemuCore = "a9"; $machine = "vexpress-a9" }
+                    "^a8$" { $machine = "realview-pb-a8" }
+                    "^a(12|17)$" { $qemuCore = "a15" }
+                }
+                If ($qemuCore -eq $targetCore) {
+                    $modelNote = "QEMU emulates Cortex-$targetName directly."
+                } Else {
+                    $modelNote = "QEMU uses Cortex-$($qemuCore.ToUpperInvariant()) as a stand-in for Cortex-$targetName."
+                }
+                $exampleDir = Join-Path $destination_directory "example_build"
+                New-Item -Path $exampleDir -ItemType Directory -Force | Out-Null
+                If ($PortSet -eq "tx_smp") {
+                    Get-ChildItem -Path "threadx\example\gnu\*" -File -Exclude "boot.S", "readme.md" |
+                        ForEach-Object { Copy-FilesVerbose -source $_.FullName -destination_directory $exampleDir }
+                    Copy-FilesVerbose -source "threadx_smp\example\gnu\*" -destination_directory $exampleDir
+                    If ($machine -eq "virt") {
+                        $startupNote = "Core 0 starts the other cores through PSCI on GICv2 virt with virtualization disabled."
+                    } Else {
+                        $startupNote = "All four cores start at the ELF entry point, and core 0 releases them after initializing shared memory."
+                    }
+                } Else {
+                    Copy-FilesVerbose -source "threadx\example\gnu\*" -destination_directory $exampleDir
+                }
+
+                $readme = (Resolve-Path (Join-Path $exampleDir "readme.md")).Path
+                $content = [IO.File]::ReadAllText($readme)
+                $content = $content.Replace("@TARGET@", $targetName).Replace("@CORE@", $targetCore)
+                $content = $content.Replace("@MACHINE@", $machine).Replace("@MODEL_NOTE@", $modelNote)
+                If ($PortSet -eq "tx_smp") {
+                    $content = $content.Replace("@STARTUP_NOTE@", $startupNote)
+                }
+                [IO.File]::WriteAllText($readme, $content.Replace("`r`n", "`n"))
+            }
+
+            If ($PortSet -ne "tx_smp" -and $PatchFiles) {
                 ForEach ($patch in $patches) {
                     $core_short = $core -Replace "cortex_",""
                     $core_short_upper = $core_short.ToUpper()

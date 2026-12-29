@@ -1,5 +1,6 @@
 ;/***************************************************************************
 ; * Copyright (c) 2024 Microsoft Corporation
+; * Copyright (c) 2026 Eclipse ThreadX contributors
 ; *
 ; * This program and the accompanying materials are made available under the
 ; * terms of the MIT License which is available at
@@ -7,6 +8,8 @@
 ; *
 ; * SPDX-License-Identifier: MIT
 ; **************************************************************************/
+
+; Portions of this file were generated with AI assistance.
 ;
 ;
 ;/**************************************************************************/
@@ -104,6 +107,11 @@ __tx_thread_stack_build:
     MOV.L R4,[-R3]                               ; Initial R3 ...
     MOV.L R4,[-R3]                               ; Initial R15 ...
     MOV.L R4,[-R3]                               ; Initial R14 ...
+#if (__FPU__ == 1)
+    MVFC  FPSW, r4
+    MOV.L R4, [-R3]                              ; Initial FPSW
+    MOV.L #0, R4
+#endif
     MOV.L R4,[-R3]                               ; Initial R13 ...
     MOV.L R4,[-R3]                               ; Initial R12 ...
     MOV.L R4,[-R3]                               ; Initial R11 ...

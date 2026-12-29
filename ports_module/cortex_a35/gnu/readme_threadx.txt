@@ -1,58 +1,29 @@
-                     Microsoft's Azure RTOS ThreadX Modules for Cortex-A35
+                          Eclipse ThreadX Modules for Cortex-A35
 
-                           Using the ARM GNU Compiler & DS
+                            Using the GNU Toolchain
 
-1. Import the ThreadX Modules Projects
+1.  Building the ThreadX Libraries
 
-In order to build the ThreadX library and the ThreadX demonstration, first import
-the 'tx', 'txm', 'sample_threadx', 'sample_threadx_module' and
-'sample_thread_module_manager' projects (located in the "example_build" directory)
-into your DS workspace.
+The root CMake project builds the kernel with module manager support when
+THREADX_MODULE_MANAGER is ON, and the module library when THREADX_MODULE_LIB
+is ON. Use cmake/cortex_a35.cmake as the GNU toolchain file.
 
+2.  Demonstration System
 
-2.  Building the ThreadX run-time Library
+The CMake example in example_build builds a manager image and a separately
+linked module. See example_build/readme.md for build and QEMU instructions.
+The manager and module execute at EL1 with no isolation between them.
 
-Building the ThreadX library is easy; simply select the Eclipse project file
-"tx" and then select the build button. You should now observe the compilation
-and assembly of the ThreadX library. This project build produces the ThreadX
-library file tx.a. To bild the ThreadX Module library select the project "txm"
-and select the build button to produce the file txm.a.
+3.  Board Startup
 
-
-3.  Demonstration System
-
-The ThreadX demonstration is designed to execute under the DS debugger on the
-Base_A35x1 Bare Metal simulator.
-
-Building the basic ThreadX demonstration is easy; simply select the sample_threadx project, and
-select the build button. Next, in the sample_threadx project, right-click on the
-sample_threadx.launch file and select 'Debug As -> sample_threadx'.  The debugger is
-setup for the Cortex-A35 FVP, so selecting "Debug" will launch the FVP, load
-the sample_threadx.axf ELF file and run to the entry point. You are now ready to execute
-the ThreadX demonstration.
-
-The ThreadX Modules demonstration is composed of a module and a module manager.
-First build the ThreadX sample module project sample_thread_module by selecting it and
-clicking the build button. Next built the ThreadX Module Manager sample by selecting
-sample_threadx_module_manager and clicking the build button.
-
-To run the ThreadX Module Manager demo in the sample_threadx_module_manager project,
-right-click on the sample_threadx_module_manager.launch file and select 'Debug As -> sample_threadx'.
-The debugger is setup for the Cortex-A35 FVP, so selecting "Debug" will launch the FVP, load
-the sample_threadx.axf ELF file and run to the entry point. You are now ready to execute
-the ThreadX demonstration.
-
+The example manager has a board entry point at example_reset and provides the
+vector table, interrupt controller driver and periodic timer for QEMU virt.
 
 4.  System Initialization
 
-The entry point in ThreadX for the Cortex-A35 using GCC tools is at label
-"start64". This is defined within the GCC compiler's startup code. In addition,
-this is where all static and global pre-set C variable initialization processing
-takes place.
-
-The ThreadX tx_initialize_low_level.s file is responsible for determining the
-first available RAM address for use by the application, which is supplied as the
-sole input parameter to your application definition function, tx_application_define.
+The manager's _tx_initialize_low_level routine determines the first available
+RAM address and passes it to tx_application_define. The module thread shell
+calls _gcc_setup to initialize writable module data on each start.
 
 
 5.  Register Usage and Stack Frames
@@ -194,10 +165,8 @@ FP enabled and TX_THREAD.tx_thread_fp_enable == 1:
 
 6.  Improving Performance
 
-The distribution version of ThreadX is built without any compiler optimizations.
-This makes it easy to debug because you can trace or set breakpoints inside of
-ThreadX itself. Of course, this costs some performance. To make it run faster,
-you can change the project settings to the desired compiler optimization level.
+Use CMAKE_BUILD_TYPE=Debug to trace or set breakpoints inside ThreadX.
+Use CMAKE_BUILD_TYPE=Release for an optimized build.
 
 In addition, you can eliminate the ThreadX basic API error checking by
 compiling your application code with the symbol TX_DISABLE_ERROR_CHECKING

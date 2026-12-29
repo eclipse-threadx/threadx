@@ -11,7 +11,6 @@
 
 /* This is the test control routine of the ThreadX kernel.  All tests are dispatched from this routine.  */
 // Portions of this file were generated with AI assistance.
-
 #include "tx_api.h"
 #include <stdio.h>
 #include "tx_initialize.h"
@@ -178,8 +177,11 @@ void    threadx_event_flag_isr_wait_abort_application_define(void *);
 void    threadx_event_flag_information_application_define(void *);
 
 void    threadx_interrupt_control_application_define(void *);
+void    threadx_interrupt_posture_preserved_application_define(void *);
 
 void    threadx_mutex_basic_application_define(void *);
+void    threadx_mutex_inherit_chain_application_define(void *);
+void    threadx_mutex_inherit_waiter_priority_change_application_define(void *);
 void    threadx_mutex_delete_application_define(void *);
 void    threadx_mutex_preemption_application_define(void *);
 void    threadx_mutext_no_preemption_application_define(void *);
@@ -188,6 +190,7 @@ void    threadx_mutex_thread_terminate_application_define(void *);
 void    threadx_mutex_priority_inheritance_application_define(void *);
 void    threadx_mutex_nested_priority_inheritance_application_define(void *);
 void    threadx_mutex_prioritize_application_define(void *);
+void    threadx_mutex_inherit_wait_exit_application_define(void *);
 void    threadx_mutex_information_application_define(void *);
 
 void    threadx_queue_basic_application_define(void *);
@@ -205,6 +208,7 @@ void    threadx_queue_flush_no_suspension_application_define(void *);
 void    threadx_queue_front_send_application_define(void *);
 void    threadx_queue_prioritize_application_define(void *);
 void    threadx_queue_information_application_define(void *);
+void    threadx_queue_peek_application_define(void *);
 
 void    threadx_semaphore_basic_application_define(void *);
 void    threadx_semaphore_delete_application_define(void *);
@@ -297,8 +301,11 @@ TEST_ENTRY  test_control_tests[] =
     threadx_event_flag_information_application_define,
 
     threadx_interrupt_control_application_define,
+    threadx_interrupt_posture_preserved_application_define,
 
     threadx_mutex_basic_application_define,
+    threadx_mutex_inherit_chain_application_define,
+    threadx_mutex_inherit_waiter_priority_change_application_define,
     threadx_mutex_delete_application_define,
     threadx_mutex_preemption_application_define,
     threadx_mutext_no_preemption_application_define,
@@ -307,6 +314,7 @@ TEST_ENTRY  test_control_tests[] =
     threadx_mutex_priority_inheritance_application_define,
     threadx_mutex_prioritize_application_define,
     threadx_mutex_nested_priority_inheritance_application_define,
+    threadx_mutex_inherit_wait_exit_application_define,
     threadx_mutex_information_application_define,
 
     threadx_queue_basic_application_define,
@@ -324,6 +332,7 @@ TEST_ENTRY  test_control_tests[] =
     threadx_queue_front_send_application_define,
     threadx_queue_prioritize_application_define,
     threadx_queue_information_application_define,
+    threadx_queue_peek_application_define,
 
     threadx_semaphore_basic_application_define,
     threadx_semaphore_delete_application_define,
@@ -500,7 +509,9 @@ void    tx_application_define(void *first_unused_memory)
 {
 
 UCHAR       *pointer;
+#if !defined(TX_DISABLE_NOTIFY_CALLBACKS) && !defined(TX_SAFETY_CRITICAL)
 VOID        (*temp_mutex_release)(TX_THREAD *thread_ptr);
+#endif
 TX_THREAD   *temp_thread;
 UINT        old_preemption;
 UINT        status;
@@ -619,7 +630,7 @@ TX_THREAD   *thread_ptr;
     init_test_thread.tx_thread_ready_previous =                     &init_test_thread;
     _tx_thread_time_slice();
     _tx_thread_current_ptr =  TX_NULL;
-#ifndef TX_DISABLE_NOTIFY_CALLBACKS
+#if !defined(TX_DISABLE_NOTIFY_CALLBACKS) && !defined(TX_SAFETY_CRITICAL)
     /* Test to make sure _tx_thread_shell_entry can handle a NULL mutex release function pointer.  */
     temp_mutex_release =  _tx_thread_mutex_release;
     temp_thread =         _tx_thread_execute_ptr;

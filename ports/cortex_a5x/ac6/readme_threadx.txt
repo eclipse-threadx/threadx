@@ -4,7 +4,7 @@
 
 1. Open the Azure RTOS Workspace
 
-In order to build the ThreadX library and the ThreadX demonstration first load
+In order to build the ThreadX library, first load
 the Azure RTOS Workspace, which is located inside your ThreadX installation
 directory.
 
@@ -21,15 +21,12 @@ library file tx.a.
 
 3.  Demonstration System
 
-The ThreadX demonstration is designed to execute under the DS debugger on the
-VE-AEMv8x1 Bare Metal simulator.
+This port does not include a demonstration project.
 
-Building the demonstration is easy; simply open the workspace file, select the
-sample_threadx project, and select the build button. Next, right-click on the
-project and select "Debug As -> Debug Configurations". The debugger is setup
-for VE_AEMv8x1 Bare Metal Debug, so selecting "Debug" will launch the simulator,
-load the sample_threadx.axf ELF file and run to main. You are now ready to
-execute the ThreadX demonstration.
+Running ThreadX on a board or a simulator takes startup code, a vector table, an
+interrupt controller driver, a periodic timer and a linker control file. These
+files are specific to the target and are not part of ThreadX. Add them to your own
+project and link it with the ThreadX library.
 
 
 4.  System Initialization

@@ -1,39 +1,43 @@
-# AArch64 GNU example build
+# ThreadX Cortex-A55 SMP QEMU example
 
-Builds the ThreadX library and a sample image for the AArch64 port this
-directory belongs to.
+This four-core example uses QEMU's `virt` machine, GICv3 and the architectural
+physical timer. QEMU emulates the target Cortex-A55 directly.
+The image is compiled for `cortex-a55`. Not run on hardware.
 
-```sh
-./build_threadx.sh          # the ThreadX library, tx.a
-./build_threadx_sample.sh   # the sample image, sample_threadx.out
-```
+## Build and run
 
-Set `TOOLCHAIN=atfe` to build with Arm Toolchain for Embedded, which is LLVM
-based, instead of the GNU toolchain:
+Use CMake 3.18 or later, Ninja, QEMU 8.2.2 or later and the AArch64 Arm GNU Toolchain
+14.3.Rel1. Put `aarch64-none-elf-gcc` on PATH and run from the repository root.
 
 ```sh
-TOOLCHAIN=atfe ATFE_CLANG=/path/to/clang ./build_threadx.sh
-TOOLCHAIN=atfe ATFE_CLANG=/path/to/clang ./build_threadx_sample.sh
+cmake -S . -B build/cortex_a55_smp -G Ninja \
+    -DCMAKE_TOOLCHAIN_FILE=cmake/cortex_a55.cmake \
+    -DCMAKE_BUILD_TYPE=Release -DTHREADX_SMP=ON -DTX_ARMV8A_BUILD_QEMU_EXAMPLE=ON
+cmake --build build/cortex_a55_smp
+ctest --test-dir build/cortex_a55_smp --output-on-failure --no-tests=error
 ```
 
-Both scripts derive the `-mcpu` value and the kernel source directory from the
-port directory they sit in, so one pair of scripts serves every AArch64 port,
-SMP included. Before they existed these examples could only be built through the
-Arm Development Studio project files beside them, which is why the `.cproject`
-and `.launch` files remain.
+For Arm Toolchain for Embedded 22.1, put `clang` on PATH. In a separate build
+directory use `-DCMAKE_TOOLCHAIN_FILE=cmake/armv8a-clang.cmake` and
+`-DTHREADX_ARCH=cortex_a55`, keeping `-DTHREADX_SMP=ON`.
 
-## What the sample targets
+CTest launches `threadx_qemu.elf` on four QEMU `cortex-a55` CPUs.
+CPU 0 starts the secondary CPUs through PSCI. All four run at EL1. The
+Cortex-A53 SMP configuration tests entry at EL1 and at EL2, using the HVC and
+SMC conduits respectively. The example uses Aff0 for the core ID as provided
+by QEMU `virt`.
 
-A fixed virtual platform: a GICv3 interrupt controller and an SP804 timer at the
-Base platform addresses, as set up by `startup.S`, `vectors.S` and the GICv3
-sources here. It will not run on a model or board that places those peripherals
-elsewhere without changing the addresses.
+The guest exits through semihosting after checking that all four cores execute
+threads and receive at least one ThreadX preemption interrupt between them.
+It also checks the timer tick, progress from eight threads, queue order,
+semaphore and mutex contention, event flags, and register preservation across
+timer preemption on CPU 0.
 
-## Semihosting
+Without semihosting one CPU prints the final PASS or FAIL line and halts.
+The guest stays quiescent on the console until QEMU is stopped. The Cortex-A53
+SMP default build also tests this behavior.
 
-`startup.S` calls `initialise_monitor_handles` to open the standard file handles
-over a debugger connection. The GNU toolchain provides it in libgloss, pulled in
-by `--specs=rdimon.specs`. picolibc, which Arm Toolchain for Embedded ships, has
-no equivalent and neither does its semihosting library, so `semihost_stub.S`
-supplies a weak no-op for that toolchain only. A real definition always wins
-over it.
+Configure with `-DTX_ARMV8A_EXAMPLE_FP=ON` to also verify SIMD registers.
+Use `-DTX_ARMV8A_EXAMPLE_MASK_TIMER=ON` in a separate build to verify that a
+masked timer makes the guest exit with failure. Set
+`-DTX_ARMV8A_EXAMPLE_TESTS=OFF` to build without an installed emulator.

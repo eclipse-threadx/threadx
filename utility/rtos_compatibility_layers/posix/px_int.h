@@ -8,6 +8,7 @@
  *
  * SPDX-License-Identifier: MIT
  **************************************************************************/
+// Portions of this file were generated with AI assistance.
 
 /**************************************************************************/
 /**************************************************************************/
@@ -160,9 +161,10 @@ sem_t                *posix_find_sem(const CHAR * name);
 
 VOID                  posix_set_sem_name(sem_t * sem, CHAR *name);
 
-TX_SEMAPHORE         *posix_get_new_sem(VOID);
+sem_t                *posix_get_new_sem(VOID);
 
 VOID                  posix_sem_reset(sem_t *sem);
+UINT                  posix_sem_delete(sem_t *sem);
 
 ULONG                 posix_in_thread_context(VOID);
 

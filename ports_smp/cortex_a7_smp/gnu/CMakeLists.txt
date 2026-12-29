@@ -23,6 +23,7 @@ target_sources(${PROJECT_NAME}
     ${CMAKE_CURRENT_LIST_DIR}/src/tx_thread_smp_low_level_initialize.S
     ${CMAKE_CURRENT_LIST_DIR}/src/tx_thread_smp_protect.S
     ${CMAKE_CURRENT_LIST_DIR}/src/tx_thread_smp_time_get.S
+    ${CMAKE_CURRENT_LIST_DIR}/src/tx_thread_smp_unprotect.S
     ${CMAKE_CURRENT_LIST_DIR}/src/tx_thread_stack_build.S
     ${CMAKE_CURRENT_LIST_DIR}/src/tx_thread_system_return.S
     ${CMAKE_CURRENT_LIST_DIR}/src/tx_thread_vectored_context_save.S
@@ -35,3 +36,8 @@ target_include_directories(${PROJECT_NAME}
     PUBLIC
     ${CMAKE_CURRENT_LIST_DIR}/inc
 )
+
+option(TX_ARMV7A_BUILD_QEMU_EXAMPLE "Build the Armv7-A QEMU example" OFF)
+if(TX_ARMV7A_BUILD_QEMU_EXAMPLE)
+    add_subdirectory(example_build)
+endif()

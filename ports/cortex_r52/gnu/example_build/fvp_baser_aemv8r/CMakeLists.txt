@@ -175,9 +175,16 @@ if(TX_R52_ENABLE_VFP)
         ${FVP_DIR}/irq_dispatch.c
         ${FVP_DIR}/tx_initialize_low_level.S
         ${FVP_DIR}/demo_vfp.c
+        ${FVP_DIR}/test/tx_execution_thread_enter.S
+        ${FVP_DIR}/../../src/tx_thread_schedule.S
     )
 
-    target_compile_definitions(demo_vfp.elf PRIVATE TX_R52_USE_THREADX_IRQ)
+    # Link the scheduler with execution notifications enabled into this image
+    # so the callback runs on both VFP restore paths.
+    target_compile_definitions(demo_vfp.elf PRIVATE
+        TX_R52_USE_THREADX_IRQ
+        TX_ENABLE_EXECUTION_CHANGE_NOTIFY
+    )
 
     target_link_libraries(demo_vfp.elf PRIVATE threadx)
 
@@ -295,6 +302,33 @@ if(TX_R52_ENABLE_FIQ_NESTING)
     )
 endif()
 
+# FIQ preemption with lazy VFP context handling and either FIQ handler.
+if(TX_R52_ENABLE_FIQ AND TX_R52_ENABLE_VFP)
+    add_executable(demo_fiq_vfp.elf EXCLUDE_FROM_ALL
+        ${FVP_DIR}/entry.S
+        ${R52_CONSOLE_SOURCES}
+        ${FVP_DIR}/gicv3.c
+        ${FVP_DIR}/timer.c
+        ${FVP_DIR}/irq_dispatch.c
+        ${FVP_DIR}/tx_initialize_low_level.S
+        ${FVP_DIR}/test/demo_fiq_vfp.c
+        ${FVP_DIR}/test/fiq_vfp_registers.S
+    )
+    target_compile_definitions(demo_fiq_vfp.elf PRIVATE
+        TX_R52_USE_THREADX_IRQ
+        TX_R52_FIQ_PREEMPT_TEST
+    )
+    target_link_libraries(demo_fiq_vfp.elf PRIVATE threadx)
+    target_include_directories(demo_fiq_vfp.elf PRIVATE ${FVP_DIR})
+    target_link_options(demo_fiq_vfp.elf PRIVATE
+        -T${FVP_DIR}/link.lds
+        -nostartfiles
+        -Wl,-Map=demo_fiq_vfp.map
+        ${R52_LINK_QUIET_RWX}
+    )
+    set_target_properties(demo_fiq_vfp.elf PROPERTIES LINK_DEPENDS ${FVP_DIR}/link.lds)
+endif()
+
 # Every image built here, in the order they should be exercised.
 set(R52_IMAGES boot_check.elf demo_coop.elf demo_tick.elf demo_threadx.elf demo_mpu.elf
                demo_clz.elf)
@@ -313,6 +347,9 @@ if(TX_R52_ENABLE_IRQ_NESTING)
 endif()
 if(TX_R52_ENABLE_FIQ_NESTING)
     list(APPEND R52_IMAGES demo_fiq.elf)
+endif()
+if(TARGET demo_fiq_vfp.elf)
+    list(APPEND R52_IMAGES demo_fiq_vfp.elf)
 endif()
 
 # Console backend.  Semihosting is the default because it needs no peripheral
@@ -640,6 +677,20 @@ if(TX_R52_BUILD_FVP_MODULE_EXAMPLE)
     threadx_r52_add_module_image(fvp_module_properties.elf
         ${MOD_FVP}/sample_threadx_module_properties.c)
 
+    # The VFP demo on the module manager port, with execution notifications
+    # enabled so the callback runs before both VFP restore paths.
+    if(TX_R52_ENABLE_VFP)
+        threadx_r52_add_module_image(fvp_module_vfp.elf ${FVP_DIR}/demo_vfp.c)
+        target_sources(fvp_module_vfp.elf PRIVATE
+            ${FVP_DIR}/test/tx_execution_thread_enter.S
+            ${FVP_DIR}/test/tx_execution_isr_hooks.S
+        )
+        target_compile_definitions(fvp_module_vfp.elf PRIVATE
+            TX_ENABLE_VFP_SUPPORT
+            TX_ENABLE_EXECUTION_CHANGE_NOTIFY
+        )
+    endif()
+
 endif()
 
 # Run a target on the FVP.  Each image exits by itself through the
@@ -698,6 +749,9 @@ if(FVP_BASER_AEMV8R)
         # runner whichever console the rest of the suite was built with.
         if(TX_R52_BUILD_FVP_MODULE_EXAMPLE)
             list(APPEND R52_TEST_IMAGES fvp_module.elf fvp_module_properties.elf)
+            if(TX_R52_ENABLE_VFP)
+                list(APPEND R52_TEST_IMAGES fvp_module_vfp.elf)
+            endif()
         endif()
 
         enable_testing()

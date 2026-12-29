@@ -1,5 +1,6 @@
 @/***************************************************************************
 @ * Copyright (c) 2024 Microsoft Corporation
+@ * Copyright (c) 2026 Eclipse ThreadX contributors
 @ *
 @ * This program and the accompanying materials are made available under the
 @ * terms of the MIT License which is available at
@@ -7,6 +8,7 @@
 @ *
 @ * SPDX-License-Identifier: MIT
 @ **************************************************************************/
+@ Portions of this file were generated with AI assistance.
 @
 @
 @/**************************************************************************/
@@ -149,7 +151,13 @@ __tx_thread_schedule_loop:
 @
 @    /* Call the thread entry function to indicate the thread is executing.  */
 @
+#ifdef TX_ENABLE_VFP_SUPPORT
+    MOV     r5, r0                              @ Preserve thread pointer for VFP restore
+#endif
     BL      _tx_execution_thread_enter          @ Call the thread execution enter function
+#ifdef TX_ENABLE_VFP_SUPPORT
+    MOV     r0, r5                              @ Recover thread pointer before restoring r5
+#endif
 #endif
 @
 @    /* Determine if an interrupt frame or a synchronous task suspension frame

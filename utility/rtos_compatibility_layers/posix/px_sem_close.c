@@ -8,6 +8,7 @@
  *
  * SPDX-License-Identifier: MIT
  **************************************************************************/
+// Portions of this file were generated with AI assistance.
 
 
 /**************************************************************************/
@@ -23,6 +24,7 @@
 /* Include necessary system files.  */
 
 #include "tx_api.h"    /* Threadx API */
+#include "tx_thread.h"
 #include "pthread.h"  /* Posix API */
 #include "px_int.h"    /* Posix helper functions */
 
@@ -54,7 +56,7 @@
 /*  CALLS                                                                 */
 /*                                                                        */
 /*    posix_internal_error          Generic error handler                 */
-/*    posix_sem_reset               Resets the semaphore structure        */
+/*    posix_sem_delete              Deletes a named semaphore             */
 /*    tx_thread_identify            Returns currently running thread      */
 /*                                                                        */
 /*  CALLED BY                                                             */
@@ -62,11 +64,13 @@
 /*    Application Code                                                    */
 /*                                                                        */
 /**************************************************************************/
-INT  sem_close(sem_t  * sem)
+INT sem_close(sem_t *sem)
 {
 
-TX_SEMAPHORE    * TheSem;
-TX_THREAD       * Thethread;
+TX_INTERRUPT_SAVE_AREA
+
+TX_THREAD *Thethread;
+UINT       error = 0U;
 
     /* Make sure we're calling this routine from a thread context.  */
     Thethread = tx_thread_identify();
@@ -80,31 +84,29 @@ TX_THREAD       * Thethread;
         return(ERROR);
     }
 
-    /* Get ThreadX semaphore.  */
-    TheSem = (TX_SEMAPHORE * )sem;
-
-    /* Check for an invalid semaphore pointer.  */
-    if ((!TheSem) || (TheSem -> tx_semaphore_id != TX_SEMAPHORE_ID))
+    /* Preserve the final reference until kernel deletion succeeds.  */
+    TX_DISABLE
+    if ((sem == TX_NULL) || (sem->sem.tx_semaphore_id != TX_SEMAPHORE_ID) ||
+        (sem->count == 0UL))
     {
-
-        /* Return appropriate error.  */
-        posix_errno = EINVAL;
-	    posix_set_pthread_errno(EINVAL);
-
-        /* return error.  */
-        return(ERROR);
+        error = EINVAL;
     }
-    if(sem)
-        sem->count -= 1;
-
-    if(! (sem->count) )
+    else if ((sem->count == 1UL) && (sem->unlink_flag == TX_TRUE))
     {
+        error = posix_sem_delete(sem);
+    }
+    else
+    {
+        sem->count--;
+    }
+    TX_RESTORE
+    _tx_thread_system_preempt_check();
 
-        if(sem->unlink_flag == TX_TRUE)
-        {
-            posix_sem_reset(sem );
-            sem = NULL;
-        }
+    if (error != 0U)
+    {
+        posix_errno = error;
+        posix_set_pthread_errno(error);
+        return(ERROR);
     }
     return(OK);
 }
