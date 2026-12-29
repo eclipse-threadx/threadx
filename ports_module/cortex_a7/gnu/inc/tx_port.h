@@ -275,14 +275,14 @@ typedef unsigned short                          USHORT;
 #define TX_DISABLE \
     { \
       __asm__ volatile (" MRS %0,CPSR": "=r" (interrupt_save)); \
-      __asm__ volatile (" CPSID if"); \
+      __asm__ volatile (" CPSID if" : : : "memory"); \
     }
 #define TX_RESTORE \
   { \
     if ((interrupt_save & 0x40) == 0) \
-      __asm__ volatile (" CPSIE f"); \
+      __asm__ volatile (" CPSIE f" : : : "memory"); \
     if ((interrupt_save & 0x80) == 0) \
-      __asm__ volatile (" CPSIE i"); \
+      __asm__ volatile (" CPSIE i" : : : "memory"); \
   }
 
 
@@ -291,12 +291,12 @@ typedef unsigned short                          USHORT;
 #define TX_DISABLE \
   { \
     __asm__ volatile (" MRS %0,CPSR": "=r" (interrupt_save)); \
-    __asm__ volatile (" CPSID i"); \
+    __asm__ volatile (" CPSID i" : : : "memory"); \
   }
 #define TX_RESTORE \
   { \
     if ((interrupt_save & 0x80) == 0) \
-      __asm__ volatile (" CPSIE i"); \
+      __asm__ volatile (" CPSIE i" : : : "memory"); \
   }
 
 #endif
