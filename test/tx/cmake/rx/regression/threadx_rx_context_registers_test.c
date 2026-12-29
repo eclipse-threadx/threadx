@@ -20,10 +20,21 @@
 
    Two threads each load their own pattern into the accumulators (A0 on RXv1,
    A0 and A1 on RXv2 and RXv3) and into the FPSW rounding mode and DN bits, and
-   check it is still there after a switch. The low-priority thread checks once
-   after being preempted from the timer interrupt and once after sleeping; the
-   high-priority thread checks after each of its sleeps, having been switched
-   out through tx_thread_sleep and back in after the low-priority thread ran.
+   check it is still there after a switch. The low-priority thread checks both
+   after being preempted from the timer interrupt while it spins, and FPSW
+   after sleeping; the high-priority thread checks FPSW after each of its
+   sleeps, having been switched out through tx_thread_sleep and back in after
+   the low-priority thread ran.
+
+   The accumulator is checked only across preemption, because that is all the
+   ports can guarantee (#909). MUL, EMUL, EMULU, FMUL and RMPA modify it, and
+   compilers generate them in ordinary C code, so it does not survive a
+   function call, a ThreadX service such as tx_thread_sleep included. The
+   preemption check therefore makes no function call between loading the
+   registers and reading them back: the spin loop is bounded by a count rather
+   than by tx_time_get, and REGS_LOAD and REGS_READ are macros. The rounding
+   mode and DN bits are checked after sleeping too, as ThreadX's code does not
+   change them, although compilers do not guarantee FPSW across calls either.
 
    RXv1 cannot read accumulator bits 15:0 (it has no MVFACLO), so no port can
    preserve them there; the RXv1 patterns keep them zero and the check reads
@@ -50,6 +61,10 @@
 
 /* FPSW.RM (bits 1:0) and FPSW.DN (bit 8).  */
 #define FPSW_MASK               0x00000103UL
+
+/* Iterations of the spin loop to wait for preemption: dozens of timer ticks at
+   100 Hz, both under QEMU and on the fastest RX parts.  */
+#define SPIN_LIMIT              10000000UL
 
 static TX_THREAD           low_thread;
 static TX_THREAD           high_thread;
@@ -96,71 +111,91 @@ static void pattern_make(CONTEXT_REGS *regs, ULONG seed, ULONG rounding)
 }
 
 
-static void regs_load(const CONTEXT_REGS *regs)
-{
-
+/* Load and read the registers. Macros rather than functions, so that the
+   preemption check has no function call between the two (see above).  */
 #if defined(__CCRX__)
-    set_fpsw(regs -> fpsw);
-    set_acc((signed long long) (((unsigned long long) regs -> acc0_hi << 32) | regs -> acc0_lo));
+
+#define REGS_LOAD(regs)                                                         \
+    do                                                                          \
+    {                                                                           \
+        set_fpsw((regs) -> fpsw);                                               \
+        set_acc((signed long long) (((unsigned long long) (regs) -> acc0_hi << 32) \
+                                    | (regs) -> acc0_lo));                      \
+    } while (0)
+
+/* get_acc() returns bits 63:16, with bits 15:0 zero.  */
+#define REGS_READ(regs)                                                         \
+    do                                                                          \
+    {                                                                           \
+        ULONG               fpsw_value =  get_fpsw();                           \
+        unsigned long long  acc_value =  (unsigned long long) get_acc();        \
+        (regs) -> fpsw =     fpsw_value & FPSW_MASK;                            \
+        (regs) -> acc0_hi =  (ULONG) (acc_value >> 32);                         \
+        (regs) -> acc0_lo =  ((regs) -> acc0_hi << 16) | ((ULONG) acc_value >> 16); \
+    } while (0)
+
+#elif defined(RX_CONTEXT_RXV1)
+
+#define REGS_LOAD(regs)                                                         \
+    do                                                                          \
+    {                                                                           \
+        __asm__ volatile ("mvtc %0, fpsw" : : "r" ((regs) -> fpsw));            \
+        __asm__ volatile ("mvtaclo %0" : : "r" ((regs) -> acc0_lo));            \
+        __asm__ volatile ("mvtachi %0" : : "r" ((regs) -> acc0_hi));            \
+    } while (0)
+
+#define REGS_READ(regs)                                                         \
+    do                                                                          \
+    {                                                                           \
+        ULONG   fpsw_value;                                                     \
+        __asm__ volatile ("mvfc fpsw, %0" : "=r" (fpsw_value));                 \
+        __asm__ volatile ("mvfachi %0" : "=r" ((regs) -> acc0_hi));             \
+        __asm__ volatile ("mvfacmi %0" : "=r" ((regs) -> acc0_lo));             \
+        (regs) -> fpsw =  fpsw_value & FPSW_MASK;                               \
+    } while (0)
+
 #else
-    __asm__ volatile ("mvtc %0, fpsw" : : "r" (regs -> fpsw));
-#if defined(RX_CONTEXT_RXV1)
-    __asm__ volatile ("mvtaclo %0" : : "r" (regs -> acc0_lo));
-    __asm__ volatile ("mvtachi %0" : : "r" (regs -> acc0_hi));
-#else
-    __asm__ volatile ("mvtaclo %0, a0" : : "r" (regs -> acc0_lo));
-    __asm__ volatile ("mvtachi %0, a0" : : "r" (regs -> acc0_hi));
-    __asm__ volatile ("mvtacgu %0, a0" : : "r" (regs -> acc0_gu));
-    __asm__ volatile ("mvtaclo %0, a1" : : "r" (regs -> acc1_lo));
-    __asm__ volatile ("mvtachi %0, a1" : : "r" (regs -> acc1_hi));
-    __asm__ volatile ("mvtacgu %0, a1" : : "r" (regs -> acc1_gu));
+
+#define REGS_LOAD(regs)                                                         \
+    do                                                                          \
+    {                                                                           \
+        __asm__ volatile ("mvtc %0, fpsw" : : "r" ((regs) -> fpsw));            \
+        __asm__ volatile ("mvtaclo %0, a0" : : "r" ((regs) -> acc0_lo));        \
+        __asm__ volatile ("mvtachi %0, a0" : : "r" ((regs) -> acc0_hi));        \
+        __asm__ volatile ("mvtacgu %0, a0" : : "r" ((regs) -> acc0_gu));        \
+        __asm__ volatile ("mvtaclo %0, a1" : : "r" ((regs) -> acc1_lo));        \
+        __asm__ volatile ("mvtachi %0, a1" : : "r" ((regs) -> acc1_hi));        \
+        __asm__ volatile ("mvtacgu %0, a1" : : "r" ((regs) -> acc1_gu));        \
+    } while (0)
+
+#define REGS_READ(regs)                                                         \
+    do                                                                          \
+    {                                                                           \
+        ULONG   fpsw_value;                                                     \
+        __asm__ volatile ("mvfc fpsw, %0" : "=r" (fpsw_value));                 \
+        __asm__ volatile ("mvfachi #0, a0, %0" : "=r" ((regs) -> acc0_hi));     \
+        __asm__ volatile ("mvfaclo #0, a0, %0" : "=r" ((regs) -> acc0_lo));     \
+        __asm__ volatile ("mvfacgu #0, a0, %0" : "=r" ((regs) -> acc0_gu));     \
+        __asm__ volatile ("mvfachi #0, a1, %0" : "=r" ((regs) -> acc1_hi));     \
+        __asm__ volatile ("mvfaclo #0, a1, %0" : "=r" ((regs) -> acc1_lo));     \
+        __asm__ volatile ("mvfacgu #0, a1, %0" : "=r" ((regs) -> acc1_gu));     \
+        (regs) -> fpsw =  fpsw_value & FPSW_MASK;                               \
+    } while (0)
+
 #endif
-#endif
-}
 
 
-static void regs_read(CONTEXT_REGS *regs)
-{
-
-#if defined(__CCRX__)
-unsigned long long  acc;
-
-
-    regs -> fpsw =  get_fpsw() & FPSW_MASK;
-    /* get_acc() returns bits 63:16, with bits 15:0 zero.  */
-    acc =  (unsigned long long) get_acc();
-    regs -> acc0_hi =  (ULONG) (acc >> 32);
-    regs -> acc0_lo =  (regs -> acc0_hi << 16) | ((ULONG) acc >> 16);
-#else
-ULONG   value;
-
-
-    __asm__ volatile ("mvfc fpsw, %0" : "=r" (value));
-    regs -> fpsw =  value & FPSW_MASK;
-#if defined(RX_CONTEXT_RXV1)
-    __asm__ volatile ("mvfachi %0" : "=r" (regs -> acc0_hi));
-    __asm__ volatile ("mvfacmi %0" : "=r" (regs -> acc0_lo));
-#else
-    __asm__ volatile ("mvfachi #0, a0, %0" : "=r" (regs -> acc0_hi));
-    __asm__ volatile ("mvfaclo #0, a0, %0" : "=r" (regs -> acc0_lo));
-    __asm__ volatile ("mvfacgu #0, a0, %0" : "=r" (regs -> acc0_gu));
-    __asm__ volatile ("mvfachi #0, a1, %0" : "=r" (regs -> acc1_hi));
-    __asm__ volatile ("mvfaclo #0, a1, %0" : "=r" (regs -> acc1_lo));
-    __asm__ volatile ("mvfacgu #0, a1, %0" : "=r" (regs -> acc1_gu));
-#endif
-#endif
-}
-
-
-/* Returns nonzero if the registers no longer hold the pattern.  */
-static UINT regs_check(const CHAR *where, const CONTEXT_REGS *expected)
+/* Returns nonzero if the registers read do not hold the pattern. The
+   accumulator is compared only if check_acc is set.  */
+static UINT regs_check(const CHAR *where, const CONTEXT_REGS *expected,
+                       const CONTEXT_REGS *read, UINT check_acc)
 {
 
 CONTEXT_REGS    actual;
 CONTEXT_REGS    want;
 
 
-    regs_read(&actual);
+    actual =  *read;
     want =  *expected;
     want.fpsw &=  FPSW_MASK;
 #if defined(RX_CONTEXT_RXV1)
@@ -172,6 +207,10 @@ CONTEXT_REGS    want;
     {
         printf("%s: FPSW 0x%08lx, expected 0x%08lx\n", where, actual.fpsw, want.fpsw);
         return(1);
+    }
+    if (!check_acc)
+    {
+        return(0);
     }
     if ((actual.acc0_hi != want.acc0_hi) || (actual.acc0_lo != want.acc0_lo))
     {
@@ -201,15 +240,19 @@ static void high_thread_entry(ULONG thread_input)
 {
 
 CONTEXT_REGS    regs;
+CONTEXT_REGS    read;
 ULONG           seed;
 
 
     for (seed =  1; !high_done; seed++)
     {
+        /* The accumulator pattern is what the low-priority thread must not
+           see after its preemption.  */
         pattern_make(&regs, seed + 0x80UL, 3UL);
-        regs_load(&regs);
+        REGS_LOAD(&regs);
         tx_thread_sleep(1);
-        if (regs_check("after sleep (high-priority thread)", &regs))
+        REGS_READ(&read);
+        if (regs_check("after sleep (high-priority thread)", &regs, &read, 0))
         {
             failure =  1;
             break;
@@ -223,23 +266,25 @@ static void low_thread_entry(ULONG thread_input)
 {
 
 CONTEXT_REGS    regs;
+CONTEXT_REGS    read;
 ULONG           round;
 ULONG           checks;
-ULONG           start;
+ULONG           spins;
 
 
     printf("Running RX Context Register Test........................................ ");
 
     for (round =  0; (round < ROUNDS) && !failure; round++)
     {
-        /* Preempted from the timer interrupt while spinning.  */
+        /* Preempted from the timer interrupt while spinning. No function call
+           between REGS_LOAD and REGS_READ.  */
         pattern_make(&regs, round, 1UL);
-        regs_load(&regs);
         checks =  high_checks;
-        start =  tx_time_get();
-        while ((high_checks == checks) && !failure && ((tx_time_get() - start) < 10))
+        REGS_LOAD(&regs);
+        for (spins =  0; (high_checks == checks) && !failure && (spins < SPIN_LIMIT); spins++)
         {
         }
+        REGS_READ(&read);
         if (high_checks == checks)
         {
             if (!failure)
@@ -247,7 +292,7 @@ ULONG           start;
             failure =  1;
             break;
         }
-        if (regs_check("after preemption", &regs))
+        if (regs_check("after preemption", &regs, &read, 1))
         {
             failure =  1;
             break;
@@ -255,9 +300,10 @@ ULONG           start;
 
         /* Switched out by its own sleep.  */
         pattern_make(&regs, round + 0x40UL, 2UL);
-        regs_load(&regs);
+        REGS_LOAD(&regs);
         checks =  high_checks;
         tx_thread_sleep(2);
+        REGS_READ(&read);
         if (high_checks == checks)
         {
             if (!failure)
@@ -265,7 +311,7 @@ ULONG           start;
             failure =  1;
             break;
         }
-        if (regs_check("after sleep (low-priority thread)", &regs))
+        if (regs_check("after sleep (low-priority thread)", &regs, &read, 0))
         {
             failure =  1;
             break;
