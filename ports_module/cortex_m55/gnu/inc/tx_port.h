@@ -673,6 +673,7 @@ UINT interrupt_save;
 
     /* Set PendSV to invoke ThreadX scheduler.  */
     *((volatile ULONG *) 0xE000ED04) = ((ULONG) 0x10000000);
+    __asm__ volatile ("dsb sy \n isb sy " : : : "memory");
     if (_tx_ipsr_get() == 0)
     {
         interrupt_save = __get_interrupt_posture();
@@ -681,6 +682,7 @@ UINT interrupt_save;
 #else
         __enable_interrupts();
 #endif
+        __asm__ volatile ("isb sy " : : : "memory");
         __restore_interrupt(interrupt_save);
     }
 }
