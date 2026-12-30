@@ -9,6 +9,8 @@
  * SPDX-License-Identifier: MIT
  **************************************************************************/
 
+// Portions of this file were generated with AI assistance.
+
 
 /**************************************************************************/
 /**************************************************************************/
@@ -19,11 +21,6 @@
 /**                                                                       */
 /**************************************************************************/
 /**************************************************************************/
-
-    .section .data
-    .global  __tx_free_memory_start
-__tx_free_memory_start:
-
 
     .section .text
 /**************************************************************************/
@@ -65,6 +62,7 @@ __tx_free_memory_start:
 {  */
     .global  _tx_initialize_low_level
     .weak    _tx_initialize_low_level
+    .weak    _end
 _tx_initialize_low_level:
     /* Save the system stack pointer.  */
     /* _tx_thread_system_stack_ptr = sp;  */
@@ -72,8 +70,10 @@ _tx_initialize_low_level:
     sd      sp, 0(t0)                                   // Save system stack pointer
 
     /* Pickup first free address.  */
-    /* _tx_initialize_unused_memory(__tx_free_memory_start);  */
-    la      t0, __tx_free_memory_start                  // Pickup first free address
+    /* _tx_initialize_unused_memory = _end;  */
+    /* The linker script must define _end after all the memory the program uses.
+       The reference is weak: without _end, the address is TX_NULL.  */
+    la      t0, _end                                    // Pickup first free address
     la      t1, _tx_initialize_unused_memory
     sd      t0, 0(t1)                                   // Save unused memory address
 

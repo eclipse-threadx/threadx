@@ -152,9 +152,14 @@ target_compile_definitions(riscv_test_utility PUBLIC
 target_compile_options(riscv_test_utility PUBLIC -include stdlib.h)
 
 # Helper function to register a test executable with QEMU + CTest.
+# An optional second argument replaces the linker script of the BSP.
 function(register_riscv_test test_name)
+    set(linker_script ${BSP_DIR}/link.lds)
+    if(ARGC GREATER 1)
+        set(linker_script ${ARGV1})
+    endif()
     target_link_options(${test_name} PRIVATE
-        -T ${BSP_DIR}/link.lds -nostartfiles
+        -T ${linker_script} -nostartfiles
         -Wl,--gc-sections)
     add_test(
         NAME ${CMAKE_BUILD_TYPE}::${XLEN_TAG}::${test_name}
@@ -207,3 +212,25 @@ if(THREADX_ARCH STREQUAL "risc-v64")
     target_link_libraries(threadx_riscv_smode_context_save_test PRIVATE threadx_smode)
     register_riscv_test(threadx_riscv_smode_context_save_test)
 endif()
+
+# Tests of the port's default _tx_initialize_low_level, which the BSP overrides
+# in every other test. They take only the startup code and the system calls from
+# the BSP. The second one uses a copy of the linker script without _end.
+file(READ ${BSP_DIR}/link.lds link_script)
+string(REPLACE "PROVIDE(_end = .);" "" link_script_no_end "${link_script}")
+if(link_script_no_end STREQUAL link_script)
+    message(FATAL_ERROR "link.lds no longer defines _end as expected")
+endif()
+file(WRITE ${CMAKE_CURRENT_BINARY_DIR}/link_no_end.lds "${link_script_no_end}")
+
+foreach(test_name threadx_riscv_free_memory_test threadx_riscv_free_memory_no_end_test)
+    add_executable(${test_name}
+        ${CMAKE_CURRENT_LIST_DIR}/threadx_riscv_free_memory_test.c
+        ${BSP_DIR}/entry.S
+        ${BSP_DIR}/syscalls.c)
+    target_link_libraries(${test_name} PRIVATE azrtos::threadx)
+endforeach()
+target_compile_definitions(threadx_riscv_free_memory_no_end_test PRIVATE TEST_NO_END_SYMBOL)
+register_riscv_test(threadx_riscv_free_memory_test)
+register_riscv_test(threadx_riscv_free_memory_no_end_test
+    ${CMAKE_CURRENT_BINARY_DIR}/link_no_end.lds)
