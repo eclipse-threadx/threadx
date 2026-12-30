@@ -9,6 +9,8 @@
  * SPDX-License-Identifier: MIT
  **************************************************************************/
 
+// Portions of this file were generated with AI assistance.
+
 /**************************************************************************/
 /**************************************************************************/
 /**                                                                       */
@@ -163,6 +165,7 @@ struct txfr_task {
     TX_THREAD thread;
     TaskFunction_t p_task_func;
     void *p_task_arg;
+    void *p_stack;          // Stack to free with the task, NULL for a static task.
     uint32_t task_notify_val;
     uint32_t task_notify_val_pend;
     uint32_t *p_notify_val_ret;

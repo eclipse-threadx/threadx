@@ -28,10 +28,8 @@
 #                 --copy-example --copy-validation-test --copy-regression-test \
 #                 --patch-files
 #
-# --copy-example, --copy-validation-test and --copy-regression-test are
-# accepted and ignored, exactly as in update.ps1, where they are declared as
-# parameters but never consulted. They are kept so that both scripts take the
-# same command line.
+# --copy-validation-test and --copy-regression-test are accepted without
+# generating tests, matching the PowerShell command line.
 
 set -eu
 
@@ -50,6 +48,7 @@ compilers="ac6 gnu"
 port_sets=""
 copy_common_files=0
 copy_port_files=0
+copy_example=0
 patch_files=0
 
 usage() {
@@ -67,8 +66,8 @@ while [ "$#" -gt 0 ]; do
         --copy-common-files)    copy_common_files=1; shift ;;
         --copy-port-files)      copy_port_files=1;   shift ;;
         --patch-files)          patch_files=1;       shift ;;
-        # Accepted and ignored, as in update.ps1.
-        --copy-example|--copy-validation-test|--copy-regression-test) shift ;;
+        --copy-example)        copy_example=1;      shift ;;
+        --copy-validation-test|--copy-regression-test) shift ;;
         -h|--help)              usage 0 ;;
         *) echo "Error: unknown option '$1'" >&2; usage ;;
     esac
@@ -116,6 +115,32 @@ patch_file() {
 }
 
 for port_set in ${port_sets}; do
+    if [ "${port_set}" = "txm" ] || [ "${port_set}" = "txm_smp" ]; then
+        # The module ports have their own kernel and module library sources.
+        if [ "${copy_example}" -eq 1 ]; then
+            module_suffix=""
+            module_smp=OFF
+            module_cores=1
+            if [ "${port_set}" = "txm_smp" ]; then
+                module_suffix=_smp
+                module_smp=ON
+                module_cores=4
+            fi
+            module_example="../../ports_module/cortex_a35${module_suffix}/gnu/example_build"
+            mkdir -p "${module_example}"
+            for file in board.h boot.S vectors.S mmu.c gic.c timer.c uart.c registers.S; do
+                cp "threadx/example/gnu/${file}" "${module_example}/"
+            done
+            if [ "${port_set}" = "txm_smp" ]; then
+                cp "threadx_smp/example/gnu/smp_boot.S" "${module_example}/"
+            fi
+            copy_files "threadx_modules/example/gnu" "${module_example}"
+            patch_file "${module_example}/readme.md" "@PORT_SUFFIX@" "${module_suffix}"
+            patch_file "${module_example}/readme.md" "@SMP@" "${module_smp}"
+            patch_file "${module_example}/readme.md" "@CORES@" "${module_cores}"
+        fi
+        continue
+    fi
     case "${port_set}" in
         tx_smp) port_set_cores="${cores} ${cores_smp_only}" ;;
         *)      port_set_cores="${cores}" ;;
@@ -125,8 +150,6 @@ for port_set in ${port_sets}; do
         case "${port_set}" in
             tx)      core_directory="../../ports/${core}" ;;
             tx_smp)  core_directory="../../ports_smp/${core}_smp" ;;
-            txm)     core_directory="../../ports_module/${core}" ;;
-            txm_smp) core_directory="../../ports_module_smp/${core}_smp" ;;
         esac
 
         core_short="${core#cortex_}"
@@ -154,35 +177,38 @@ for port_set in ${port_sets}; do
                 fi
             fi
 
+            if { [ "${port_set}" = "tx" ] || [ "${port_set}" = "tx_smp" ]; } &&
+               [ "${compiler}" = "gnu" ] &&
+               [ "${copy_example}" -eq 1 ]; then
+                case "${core}" in
+                    cortex_a34) qemu_core=a35 ;;
+                    cortex_a73) qemu_core=a72 ;;
+                    cortex_a65|cortex_a65ae|cortex_a75|cortex_a76ae|cortex_a77|cortex_a78) qemu_core=a76 ;;
+                    *) qemu_core="${core_short_lower}" ;;
+                esac
+                example_directory="${destination_directory}/example_build"
+                mkdir -p "${example_directory}"
+                copy_files "threadx/example/gnu" "${example_directory}"
+                if [ "${port_set}" = "tx_smp" ]; then
+                    copy_files "threadx_smp/example/gnu" "${example_directory}"
+                fi
+                patch_file "${example_directory}/readme.md" "@TARGET@" "${core_short_upper}"
+                patch_file "${example_directory}/readme.md" "@CORE@" "${core_short_lower}"
+                patch_file "${example_directory}/readme.md" "@QEMU_CORE@" "${qemu_core}"
+                if [ "${qemu_core}" != "${core_short_lower}" ]; then
+                    model_note="QEMU uses Cortex-${qemu_core^^} as a stand-in for Cortex-${core_short_upper}."
+                else
+                    model_note="QEMU emulates the target Cortex-${core_short_upper} directly."
+                fi
+                patch_file "${example_directory}/readme.md" "@MODEL_NOTE@" "${model_note}"
+            fi
+
             if [ "${patch_files}" -eq 1 ]; then
                 neon='Cortex-A35.AArch64.ARMv8.Neon.Crypto'
-
-                sample_cproject="${destination_directory}/example_build/sample_threadx/.cproject"
-                patch_file "${sample_cproject}" 'value="cortex-a35"' "value=\"cortex-${core_short_lower}\""
-                patch_file "${sample_cproject}" "${neon}" "Cortex-${core_short_upper}.AArch64.ARMv8.Neon.Crypto"
 
                 tx_cproject="${destination_directory}/example_build/tx/.cproject"
                 patch_file "${tx_cproject}" 'value="cortex-a35"' "value=\"cortex-${core_short_lower}\""
                 patch_file "${tx_cproject}" "${neon}" "Cortex-${core_short_upper}.AArch64.ARMv8.Neon.Crypto"
-
-                launch="${destination_directory}/example_build/sample_threadx/sample_threadx.launch"
-                patch_file "${launch}" 'Debug Cortex-A35' "Debug Cortex-${core_short_upper}"
-                for count in 1 2 4; do
-                    patch_file "${launch}" "Base_A35x${count}"             "Base_${core_short_upper}x${count}"
-                    # The config database taxonomy id is spelt in lower case in
-                    # the launch files, so the search string must be too. It
-                    # used to read base_A35x, which matched nothing and left
-                    # every port pointing at the A35 platform. The ARMv7-A
-                    # generator gets this right, which is why its ports carry a
-                    # per-core ve_cortex_a<n>x1 id.
-                    patch_file "${launch}" "base_a35x${count}"             "base_${core_short_lower}x${count}"
-                    patch_file "${launch}" "FVP_Base_Cortex-A35x${count}"  "FVP_Base_Cortex-${core_short_upper}x${count}"
-                    # The SMP launch files name the activity "Cortex-A35x4 SMP"
-                    # rather than "Debug Cortex-A35", so the rule above does not
-                    # reach them. Match the " SMP" suffix so this cannot also
-                    # rewrite the FVP model name handled on the line above.
-                    patch_file "${launch}" "Cortex-A35x${count} SMP"       "Cortex-${core_short_upper}x${count} SMP"
-                done
             fi
         done
     done

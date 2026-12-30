@@ -315,6 +315,7 @@ typedef struct pthread_control_block
     struct sched_param   sched_attr;
     VOID                *stack_address;
     ULONG                stack_size;
+    UINT                 stack_owned;
     INT                  cancel_state;
     INT                  cancel_type;
     /* Identifier of the target thread to which this pthread is joined */

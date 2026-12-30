@@ -28,3 +28,12 @@ target_include_directories(${PROJECT_NAME}
     PUBLIC
     ${CMAKE_CURRENT_LIST_DIR}/inc
 )
+
+option(TX_ARMV8A_BUILD_QEMU_EXAMPLE "Build the Armv8-A QEMU virt example" OFF)
+if(TX_ARMV8A_BUILD_QEMU_EXAMPLE)
+    # The example runs the existing port at EL1, including after EL2 entry.
+    target_compile_definitions(${PROJECT_NAME} PRIVATE EL1)
+    target_compile_options(${PROJECT_NAME} PRIVATE
+        $<$<COMPILE_LANGUAGE:C>:-mgeneral-regs-only>)
+    add_subdirectory(example_build)
+endif()

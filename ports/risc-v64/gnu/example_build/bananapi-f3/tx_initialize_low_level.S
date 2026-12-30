@@ -1,5 +1,6 @@
 /***************************************************************************
  * Copyright (c) 2025 10xEngineers
+ * Copyright (c) 2026 Eclipse ThreadX contributors
  *
  * This program and the accompanying materials are made available under the
  * terms of the MIT License which is available at
@@ -8,7 +9,10 @@
  * SPDX-License-Identifier: MIT
  **************************************************************************/
 
+/* Portions of this file were generated with AI assistance. */
+
 #include "csr.h"
+#include "tx_port.h"
 
     .section .text
     .align 4
@@ -52,11 +56,7 @@
     .extern  _tx_thread_context_restore
 
 trap_entry:
-#if defined(__riscv_float_abi_single) || defined(__riscv_float_abi_double)
-    addi    sp, sp, -520                       /* 65 * 8: integer + FP */
-#else
-    addi    sp, sp, -256                       /* 32 * 8: integer only */
-#endif
+    addi    sp, sp, -TX_RISCV_TRAP_FRAME_SIZE
 
     sd      x1, 224(sp)                        /* Save RA at offset 28*8 */
 
@@ -65,11 +65,11 @@ trap_entry:
     csrr    a0, scause
     csrr    a1, sepc
     csrr    a2, stval
-    addi    sp, sp, -8
+    addi    sp, sp, -16
     sd      ra, 0(sp)
     call    trap_handler
     ld      ra, 0(sp)
-    addi    sp, sp, 8
+    addi    sp, sp, 16
 
     call    _tx_thread_context_restore
     /* never returns */
@@ -128,11 +128,11 @@ _tx_initialize_low_level:
     fscsr   x0
 #endif
 
-    addi    sp, sp, -8
+    addi    sp, sp, -16
     sd      ra, 0(sp)
     call    board_init
     ld      ra, 0(sp)
-    addi    sp, sp, 8
+    addi    sp, sp, 16
 
     la      t0, trap_entry
     csrw    stvec, t0

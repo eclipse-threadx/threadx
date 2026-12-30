@@ -599,6 +599,11 @@
               <FilePath>..\..\..\..\..\common_modules\module_lib\src\txm_queue_front_send.c</FilePath>
             </File>
             <File>
+              <FileName>txm_queue_peek.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\..\..\..\..\common_modules\module_lib\src\txm_queue_peek.c</FilePath>
+            </File>
+            <File>
               <FileName>txm_queue_info_get.c</FileName>
               <FileType>1</FileType>
               <FilePath>..\..\..\..\..\common_modules\module_lib\src\txm_queue_info_get.c</FilePath>

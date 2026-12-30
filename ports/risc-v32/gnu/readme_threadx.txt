@@ -63,7 +63,8 @@ Low-Level Port Initialization (tx_initialize_low_level.S)
 
 The _tx_initialize_low_level function:
 - Saves the system stack pointer to _tx_thread_system_stack_ptr
-- Records first free RAM address from __tx_free_memory_start symbol
+- Records the first free RAM address from the linker symbol _end (TX_NULL if the
+  linker script does not define it)
 - Initializes floating-point control/status register (FCSR) if floating point enabled
 
 Board Initialization (board.c)

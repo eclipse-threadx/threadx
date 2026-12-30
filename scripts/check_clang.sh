@@ -15,11 +15,11 @@
 ##############################################################################
 
 # Builds the Arm ports with an LLVM based toolchain, in six stages: assemble
-# every assembly source of every Arm gnu port, assemble again the parts guarded
-# by feature macros, compile the common C sources for one core per architecture
-# profile, compile the module manager C sources once per Arm module port, then
-# link the example builds, both the script-driven ones and those driven by
-# CMake. Only the linking stages need a target C library.
+# every assembly source of every Arm gnu and ac6 port, assemble again the parts
+# guarded by feature macros, compile the common C sources for one core per
+# architecture profile, compile the module manager C sources once per Arm module
+# port, then link the example builds, both the script-driven ones and those driven
+# by CMake. Only the linking stages need a target C library.
 #
 #     scripts/check_clang.sh                       # clang from PATH
 #     scripts/check_clang.sh --clang /path/to/clang
@@ -37,7 +37,7 @@
 # as accepts several non-canonical forms that LLVM's assembler rejects. Those
 # forms accumulated unnoticed. This check also covers Arm Toolchain for
 # Embedded, which is LLVM based and is the successor to Arm Compiler 6, so the
-# ac6 code paths are exercised here as well.
+# ac6 assembly is assembled here as well.
 #
 # Arm Toolchain for Embedded releases:
 #     https://github.com/arm/arm-toolchain/releases
@@ -89,6 +89,9 @@ say "       $("$CC" --version | head -1)"
 # replace this with prefix matching: cortex_a5* also matches cortex_a53 and
 # cortex_a55, which are AArch64, and assembling those as ARM32 produces a flood
 # of misleading errors.
+#
+# cortex_a5x has no entry. Its ac6 sources test C macros with .ifdef, which sees
+# assembler symbols only, so its build options cannot be assembled.
 declare -A PORT_TARGET=(
  [cortex_m0]="arm-none-eabi cortex-m0 -mthumb"
  [cortex_m0+]="arm-none-eabi cortex-m0plus -mthumb"
@@ -97,6 +100,7 @@ declare -A PORT_TARGET=(
  [cortex_m7]="arm-none-eabi cortex-m7 -mthumb"
  [cortex_m23]="arm-none-eabi cortex-m23 -mthumb"
  [cortex_m33]="arm-none-eabi cortex-m33 -mthumb"
+ [cortex_m42]="arm-none-eabi cortex-m52 -mthumb -mfloat-abi=hard"
  [cortex_m52]="arm-none-eabi cortex-m52 -mthumb -mfloat-abi=hard"
  [cortex_m55]="arm-none-eabi cortex-m55 -mthumb -mfloat-abi=hard"
  [cortex_m85]="arm-none-eabi cortex-m85 -mthumb -mfloat-abi=hard"
@@ -140,6 +144,7 @@ declare -A PORT_TARGET=(
  [cortex_a76ae_smp]="aarch64-none-elf cortex-a76ae"
  [cortex_a77_smp]="aarch64-none-elf cortex-a77"
  [cortex_a78_smp]="aarch64-none-elf cortex-a78"
+ [cortex_a5x_smp]="aarch64-none-elf cortex-a53"
 )
 
 # Assembly guarded by a feature macro is invisible to the stage above, which
@@ -152,7 +157,8 @@ declare -A PORT_TARGET=(
 # Baseline, where the 16-bit POP takes r0-r7 and pc only, and rejected by GNU as
 # well as by LLVM. Turning the feature on had never once been tried.
 FEATURE_MACROS="TX_ENABLE_VFP_SUPPORT TX_ENABLE_FIQ_SUPPORT TX_LOW_POWER
-                TX_ENABLE_EXECUTION_CHANGE_NOTIFY TX_EXECUTION_PROFILE_ENABLE"
+                TX_ENABLE_EXECUTION_CHANGE_NOTIFY TX_EXECUTION_PROFILE_ENABLE
+                TX_SINGLE_MODE_SECURE TX_SINGLE_MODE_NON_SECURE"
 
 # TX_ENABLE_IRQ_NESTING and TX_ENABLE_FIQ_NESTING are deliberately not here.
 # They guard no assembly in the trees this script walks: the nesting start and end
@@ -184,7 +190,14 @@ C_CORES="cortex_m0 cortex_m4 cortex_m23 cortex_m33 cortex_m55 cortex_a7 cortex_a
 # Example builds driven by CMake rather than by a build_threadx.sh pair. These
 # are covered by their own stage below, so the script-driven loop passes over
 # them without reporting them as a gap.
-CMAKE_EXAMPLE_CORES="cortex_r52"
+CMAKE_EXAMPLE_CORES=(cortex_r52 cortex_a5 cortex_a7 cortex_a8 cortex_a9 cortex_a12 cortex_a15 cortex_a17
+    cortex_a5_smp cortex_a7_smp cortex_a9_smp
+    cortex_a34 cortex_a35 cortex_a53 cortex_a55 cortex_a57
+    cortex_a65 cortex_a65ae cortex_a72 cortex_a73 cortex_a75 cortex_a76 cortex_a76ae cortex_a77
+    cortex_a34_smp cortex_a35_smp cortex_a53_smp cortex_a55_smp cortex_a57_smp
+    cortex_a65_smp cortex_a65ae_smp cortex_a72_smp cortex_a73_smp cortex_a75_smp
+    cortex_a76_smp cortex_a76ae_smp cortex_a77_smp cortex_a78_smp
+    cortex_a35_module cortex_a35_smp_module)
 
 # Example builds that are not expected to link, with the reason. Named by
 # their port directory, which covers both ports/ and ports_smp/. Listed
@@ -209,7 +222,7 @@ skipped=""
 
 # --------------------------------------------------------------------------
 say ""
-say "== Assembly sources of every Arm gnu port =="
+say "== Assembly sources of every Arm gnu and ac6 port =="
 
 total=0
 # The module ports keep their assembly in module_manager/src, not src. This
@@ -218,7 +231,12 @@ total=0
 # nine Arm module ports were assembled by no check with either compiler. The
 # count went from 724 to 840 when the path was corrected, and three of the new
 # files did not assemble.
-for dir in ports/*/gnu/src ports_smp/*/gnu/src ports_module/*/gnu/module_manager/src; do
+# The ac6 trees are walked in full. Their example_build directories hold the only
+# copy of tx_initialize_low_level.S, which the gnu ports may keep in src.
+ac6_dirs="$(find ports ports_smp ports_module -path '*/ac6/*' -name '*.S' \
+            -printf '%h\n' | sort -u)"
+for dir in ports/*/gnu/src ports_smp/*/gnu/src ports_module/*/gnu/module_manager/src \
+           $ac6_dirs; do
     [ -d "$dir" ] || continue
     core="$(echo "$dir" | cut -d/ -f2)"
     spec="${PORT_TARGET[$core]:-}"
@@ -243,7 +261,7 @@ for dir in ports/*/gnu/src ports_smp/*/gnu/src ports_module/*/gnu/module_manager
 done
 say "  $((total - failures)) of $total assembled"
 if [ -n "$skipped" ]; then
-    say "  not Arm, skipped:$(echo $skipped | tr ' ' '\n' | sort -u | tr '\n' ' ')"
+    say "  no target mapping, skipped:$(echo $skipped | tr ' ' '\n' | sort -u | tr '\n' ' ')"
 fi
 
 # --------------------------------------------------------------------------
@@ -258,8 +276,10 @@ for macro in $FEATURE_MACROS; do
     # covered. Adding them found the Cortex-M23 module manager carrying the
     # very POP {r0, lr} this comment describes, six months after the same fix
     # landed in its non-module sibling.
-    for src in $(grep -rl "$macro" ports/*/gnu/src/*.S ports_smp/*/gnu/src/*.S \
+    for src in $(grep -rl --include='*.S' "$macro" \
+                 ports/*/gnu/src/*.S ports_smp/*/gnu/src/*.S \
                  ports_module/*/gnu/module_manager/src/*.S \
+                 ports/*/ac6 ports_smp/*/ac6 ports_module/*/ac6 \
                  2>/dev/null | sort); do
         core="$(echo "$src" | cut -d/ -f2)"
         spec="${PORT_TARGET[$core]:-}"
@@ -447,7 +467,7 @@ if [ "$no_examples" -eq 0 ]; then
         [ -n "${PORT_TARGET[$core]:-}" ] || continue
 
         # Covered by the CMake stage below rather than here.
-        case " $CMAKE_EXAMPLE_CORES " in
+        case " ${CMAKE_EXAMPLE_CORES[*]} " in
             *" $core "*) continue ;;
         esac
 
@@ -501,15 +521,36 @@ if [ "$no_examples" -eq 0 ]; then
     if ! command -v cmake >/dev/null 2>&1 || ! command -v ninja >/dev/null 2>&1; then
         say "  skipped: cmake and ninja are both required"
     else
-        for core in $CMAKE_EXAMPLE_CORES; do
+        for example in "${CMAKE_EXAMPLE_CORES[@]}"; do
+            core="${example%_module}"
             build_dir="$(mktemp -d)"
-            # ATFE_TOOLCHAIN_PATH follows --clang, so the stage uses the same
-            # compiler as every other stage rather than whatever is on PATH.
+            compiler_dir="$(dirname "$CC")"
+            if [[ "$example" == *_module ]]; then
+                toolchain="cmake/armv8a-clang.cmake"
+                options=(-DTHREADX_ARCH="${core%_smp}" -DCMAKE_C_COMPILER="$CC"
+                         -DATFE_TOOLCHAIN_PATH="$compiler_dir"
+                         -DTX_A35_BUILD_MODULE_QEMU_EXAMPLE=ON -DTX_A35_MODULE_EXAMPLE_TESTS=OFF)
+            elif [ "$core" = cortex_r52 ]; then
+                toolchain="cmake/cortex_r52_clang.cmake"
+                options=(-DATFE_TOOLCHAIN_PATH="$compiler_dir"
+                         -DTX_R52_BUILD_FVP_EXAMPLE=ON -DTX_R52_ENABLE_MPU=ON)
+            elif [[ "${core%_smp}" =~ ^cortex_a(5|7|8|9|12|15|17)$ ]]; then
+                toolchain="cmake/armv7a-clang.cmake"
+                options=(-DTHREADX_ARCH="${core%_smp}" -DCMAKE_C_COMPILER="$CC"
+                         -DATFE_TOOLCHAIN_PATH="$compiler_dir"
+                         -DTX_ARMV7A_BUILD_QEMU_EXAMPLE=ON -DTX_ARMV7A_EXAMPLE_TESTS=OFF)
+            else
+                toolchain="cmake/armv8a-clang.cmake"
+                options=(-DTHREADX_ARCH="${core%_smp}" -DCMAKE_C_COMPILER="$CC"
+                         -DATFE_TOOLCHAIN_PATH="$compiler_dir"
+                         -DTX_ARMV8A_BUILD_QEMU_EXAMPLE=ON -DTX_ARMV8A_EXAMPLE_TESTS=OFF)
+            fi
+            if [[ "$core" == *_smp ]]; then
+                options+=(-DTHREADX_SMP=ON)
+            fi
             if cmake -S . -B "$build_dir" -G Ninja \
-                    -DCMAKE_TOOLCHAIN_FILE="cmake/${core}_clang.cmake" \
-                    -DATFE_TOOLCHAIN_PATH="$(cd "$(dirname "$CC")" && pwd)" \
-                    -DTX_R52_BUILD_FVP_EXAMPLE=ON \
-                    -DTX_R52_ENABLE_MPU=ON >"$build_dir/configure.log" 2>&1; then
+                    -DCMAKE_TOOLCHAIN_FILE="$toolchain" "${options[@]}" \
+                    >"$build_dir/configure.log" 2>&1; then
                 # Read the image list from the generated graph instead of
                 # repeating it here, so adding a target cannot silently escape
                 # this check. The images are EXCLUDE_FROM_ALL, so "ninja" alone
@@ -523,25 +564,25 @@ if [ "$no_examples" -eq 0 ]; then
                           | grep -oE '^[A-Za-z0-9_]+\.elf' \
                           | grep -v '^cmake_' | sort -u)"
                 if [ -z "$images" ]; then
-                    fail "$core: no .elf targets found in the CMake graph"
+                    fail "$example: no .elf targets found in the CMake graph"
                     failures=$((failures + 1))
                 else
                     built=0; total=0
                     for image in $images; do
                         total=$((total + 1))
-                        if ninja -C "$build_dir" "$image" \
+                        if ninja -C "$build_dir" -j 4 "$image" \
                                 >"$build_dir/$image.log" 2>&1; then
                             built=$((built + 1))
                         else
-                            fail "$core: $image did not build"
+                            fail "$example: $image did not build"
                             tail -6 "$build_dir/$image.log" | sed 's/^/        /'
                             failures=$((failures + 1))
                         fi
                     done
-                    say "  $core: $built of $total images linked"
+                    say "  $example: $built of $total images linked"
                 fi
             else
-                fail "$core: CMake configure failed"
+                fail "$example: CMake configure failed"
                 tail -6 "$build_dir/configure.log" | sed 's/^/        /'
                 failures=$((failures + 1))
             fi

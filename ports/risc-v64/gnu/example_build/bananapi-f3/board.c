@@ -7,6 +7,7 @@
  *
  * SPDX-License-Identifier: MIT
  **************************************************************************/
+/* Portions of this file were generated with AI assistance. */
 
 #include "plic.h"
 #include "hwtimer.h"
@@ -19,10 +20,10 @@ void *memset(void *des, int c, size_t n)
     if ((des == NULL) || n == 0)
         return des;
 
-    char *t = (char *)des;
+    volatile unsigned char *t = (volatile unsigned char *)des;
     for (size_t i = 0; i < n; i++)
-        t[i] = c;
-    return t;
+        t[i] = (unsigned char)c;
+    return des;
 }
 
 int board_init(void)

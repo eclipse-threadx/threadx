@@ -8,6 +8,7 @@
  *
  * SPDX-License-Identifier: MIT
  **************************************************************************/
+// Portions of this file were generated with AI assistance.
 
 
 /**************************************************************************/
@@ -554,7 +555,7 @@ UINT posture;
 #ifdef TX_PORT_USE_BASEPRI
 __attribute__( ( always_inline ) ) static inline void __set_basepri_value(UINT basepri_value)
 {
-    __asm__ volatile ("MSR  BASEPRI,%0 ": : "r" (basepri_value));
+    __asm__ volatile ("MSR  BASEPRI,%0 ": : "r" (basepri_value) : "memory");
 }
 #else
 __attribute__( ( always_inline ) ) static inline void __enable_interrupts(void)
@@ -592,6 +593,7 @@ UINT interrupt_save;
 
     /* Set PendSV to invoke ThreadX scheduler.  */
     *((volatile ULONG *) 0xE000ED04) = ((ULONG) 0x10000000);
+    __asm__ volatile ("dsb sy \n isb sy " : : : "memory");
     if (__get_ipsr_value() == 0)
     {
         interrupt_save = __get_interrupt_posture();
@@ -600,6 +602,7 @@ UINT interrupt_save;
 #else
         __enable_interrupts();
 #endif
+        __asm__ volatile ("isb sy " : : : "memory");
         __restore_interrupt(interrupt_save);
     }
 }
@@ -661,15 +664,31 @@ unsigned int interrupt_save;
 
     /* Set PendSV to invoke ThreadX scheduler.  */
     *((volatile ULONG *) 0xE000ED04) = ((ULONG) 0x10000000);
+    __schedule_barrier();
+    __dsb(0xF);
+    __isb(0xF);
+    __schedule_barrier();
     if (_ipsr == 0)
     {
 #ifdef TX_PORT_USE_BASEPRI
         interrupt_save = __get_interrupt_posture();
         __set_basepri_value(0);
+        __schedule_barrier();
+        __isb(0xF);
+        __schedule_barrier();
+        __schedule_barrier();
+        __isb(0xF);
+        __schedule_barrier();
         __set_basepri_value(interrupt_save);
 #else
         interrupt_save = __disable_irq();
         __enable_irq();
+        __schedule_barrier();
+        __isb(0xF);
+        __schedule_barrier();
+        __schedule_barrier();
+        __isb(0xF);
+        __schedule_barrier();
         if (interrupt_save != 0)
             __disable_irq();
 #endif

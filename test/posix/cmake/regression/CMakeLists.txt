@@ -20,6 +20,7 @@ set(posix_test_cases
     ${SOURCE_DIR}/posix_mq_send_abort_test.c
     ${SOURCE_DIR}/posix_pthread_basic_test.c
     ${SOURCE_DIR}/posix_pthread_self_test.c
+    ${SOURCE_DIR}/posix_sem_named_test.c
 )
 
 set(WEAK_DEFAULTS_SOURCE ${CMAKE_CURRENT_LIST_DIR}/../../../shared/regression/testcontrol_weak_defaults.c)
@@ -61,5 +62,12 @@ foreach(test_case ${posix_test_cases})
     target_link_libraries(${test_name} PRIVATE
         -Wl,--whole-archive riscv_bsp -Wl,--no-whole-archive
         posix_test_utility posix-threadx)
+    if(test_name STREQUAL "posix_pthread_basic_test")
+        target_link_options(${test_name} PRIVATE -Wl,--wrap=_tx_byte_release)
+    endif()
     register_posix_test(${test_name})
 endforeach()
+
+target_link_options(posix_sem_named_test PRIVATE
+    -Wl,--wrap=_txe_semaphore_create
+    -Wl,--wrap=_txe_semaphore_delete)

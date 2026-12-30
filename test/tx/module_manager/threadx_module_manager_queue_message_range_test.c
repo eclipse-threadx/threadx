@@ -13,6 +13,8 @@
  * SPDX-License-Identifier: MIT and CC0-1.0
  **************************************************************************/
 
+/* Portions of this file were generated with AI assistance. */
+
 
 /**************************************************************************/
 /**************************************************************************/
@@ -34,11 +36,11 @@
    read message_size * sizeof(ULONG) bytes -- 3 * message_size bytes past the end of
    what the module may reach. Send and receive have always multiplied.
 
-   This test drives the three queue dispatchers directly and measures the extent each
+   This test drives the queue dispatchers directly and measures the extent each
    one validates, rather than checking a handful of cases either side of it. For a
    given message size it walks the number of bytes left between the buffer and the end
    of the module's region and finds the smallest number the dispatcher accepts. That
-   number is the extent, and it must be message_size * sizeof(ULONG) for all three
+   number is the extent, and it must be message_size * sizeof(ULONG) for all four
    services and for every region a queue buffer may legitimately live in.
 
    Two things make a dispatcher testable on the host at all.
@@ -46,7 +48,7 @@
    The dispatch table is a header of static functions, one per kernel service, each
    wrapped in #ifndef TXM_<SERVICE>_CALL_NOT_USED so that an integrator can refuse a
    service to modules. There are 96 of those guards. Defining the 93 this test does not
-   exercise compiles the header down to the three queue services under test, which is
+   exercise compiles the header down to the four queue services under test, which is
    what keeps the link to a handful of stubs instead of the hundred-odd kernel entry
    points the whole table reaches. It also exercises that conditional compilation,
    which nothing else in the tree does.
@@ -85,7 +87,7 @@
 #include "txm_module_manager_util.h"
 
 
-/* Refuse every service in the dispatch table except the three under test. The list is
+/* Refuse every service in the dispatch table except the four under test. The list is
    the header's own guard names; a service added to the table appears here as a link
    error naming the kernel entry point it reaches, which is the right way to find out.  */
 
@@ -185,9 +187,10 @@
 
 #include "txm_module_manager_dispatch.h"
 
-/* The three under test have to have survived that, and the rest have to have gone.  */
+/* The four under test have to have survived that, and the rest have to have gone.  */
 
-#if defined(TXM_QUEUE_FRONT_SEND_CALL_NOT_USED) || defined(TXM_QUEUE_SEND_CALL_NOT_USED) || defined(TXM_QUEUE_RECEIVE_CALL_NOT_USED)
+#if defined(TXM_QUEUE_FRONT_SEND_CALL_NOT_USED) || defined(TXM_QUEUE_SEND_CALL_NOT_USED) || \
+    defined(TXM_QUEUE_RECEIVE_CALL_NOT_USED) || defined(TXM_QUEUE_PEEK_CALL_NOT_USED)
 #error "the queue services under test must be compiled in"
 #endif
 
@@ -335,13 +338,13 @@ static ALIGN_TYPE   test_service_buffer_ptr;
 static ULONG        test_service_wait_option;
 
 
-/* Stand in for the three privileged queue services.
+/* Stand in for the four privileged queue services.
 
    They keep the two checks the real ones make before they touch the caller's buffer: a
    queue pointer that is null or carries the wrong ID is refused with TX_QUEUE_ERROR,
    and a null buffer pointer is refused with TX_PTR_ERROR. The second one matters here.
    The dispatch layer's buffer checks accept a null buffer pointer -- passing one is how
-   a module asks for an optional output it does not want -- and for these three services
+   a module asks for an optional output it does not want -- and for these four services
    nothing is optional, so it is the service's own null check that keeps the extent
    question from arising at all. A case below drives that.  */
 
@@ -395,18 +398,27 @@ UINT  _txe_queue_receive(TX_QUEUE *queue_ptr, VOID *destination_ptr, ULONG wait_
 }
 
 
-/* Name the three services under test.  */
+/* Record the arguments handed to the peek service.  */
+UINT  _txe_queue_peek(TX_QUEUE *queue_ptr, VOID *destination_ptr, ULONG wait_option)
+{
+    return(test_service_record(queue_ptr, destination_ptr, wait_option));
+}
+
+
+/* Name the four services under test.  */
 
 #define TEST_SERVICE_FRONT_SEND ((UINT) 0)
 #define TEST_SERVICE_SEND       ((UINT) 1)
 #define TEST_SERVICE_RECEIVE    ((UINT) 2)
-#define TEST_SERVICE_COUNT      ((UINT) 3)
+#define TEST_SERVICE_PEEK       ((UINT) 3)
+#define TEST_SERVICE_COUNT      ((UINT) 4)
 
 static const char *test_service_names[TEST_SERVICE_COUNT] =
 {
     "front-send",
     "send",
-    "receive"
+    "receive",
+    "peek"
 };
 
 #define TEST_WAIT_OPTION    ((ALIGN_TYPE) 27)
@@ -433,9 +445,13 @@ ALIGN_TYPE  return_value;
     {
         return_value =  _txm_module_manager_tx_queue_send_dispatch(module_instance, queue_ptr, buffer_ptr, TEST_WAIT_OPTION);
     }
-    else
+    else if (service == TEST_SERVICE_RECEIVE)
     {
         return_value =  _txm_module_manager_tx_queue_receive_dispatch(module_instance, queue_ptr, buffer_ptr, TEST_WAIT_OPTION);
+    }
+    else
+    {
+        return_value =  _txm_module_manager_tx_queue_peek_dispatch(module_instance, queue_ptr, buffer_ptr, TEST_WAIT_OPTION);
     }
 
     return(return_value);
@@ -577,7 +593,7 @@ char        description[160];
     /**********************************************************************/
 
     /* A queue's message size is a count of ULONGs and the copy moves that many words,
-       so the extent every one of the three services must validate is the message size
+       so the extent every one of the four services must validate is the message size
        times the width of a word -- in the module's data, in a shared region registered
        to it, and, for the two services that read the buffer, in the module's read-only
        image.  */
@@ -626,6 +642,13 @@ char        description[160];
                  (unsigned long) message_size);
         test_expect(description,
                     test_measure_extent(TEST_SERVICE_RECEIVE, &test_protected_module, message_size, TEST_CODE_START),
+                    TEST_NOT_ACCEPTED);
+
+        snprintf(description, sizeof(description),
+                 "peek refuses a destination in the module's read-only image at any extent (%lu words)",
+                 (unsigned long) message_size);
+        test_expect(description,
+                    test_measure_extent(TEST_SERVICE_PEEK, &test_protected_module, message_size, TEST_CODE_START),
                     TEST_NOT_ACCEPTED);
     }
 

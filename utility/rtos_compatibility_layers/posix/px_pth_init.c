@@ -282,6 +282,7 @@ ULONG           index;
         {
             /* This pTCB is now in use.  */
             ptcb->in_use = TX_TRUE;
+            ptcb->stack_owned = TX_TRUE;
 
             /* Stop searching.  */
             break;
@@ -839,11 +840,10 @@ ULONG        status;
     {
         posix_internal_error(2255);
     }
-    /* Free the memory allocated for pthread's stack allocated from the posix heap  */
-    /* if the memory was not from the posix heap this call has no effect            */
-    /* it will be the user's responsibility to manage such memory                   */
-
-    posix_memory_release(pthread_ptr->stack_address);
+    if (pthread_ptr->stack_owned == TX_TRUE)
+    {
+        posix_memory_release(pthread_ptr->stack_address);
+    }
 
     /* Determine if this thread is NOT a signal handler thread. If this is the case,
        delete the event flag group.  */

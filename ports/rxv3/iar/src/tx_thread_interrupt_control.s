@@ -1,5 +1,6 @@
 ;/***************************************************************************
 ; * Copyright (c) 2024 Microsoft Corporation
+; * Copyright (c) 2026 Eclipse ThreadX contributors
 ; *
 ; * This program and the accompanying materials are made available under the
 ; * terms of the MIT License which is available at
@@ -78,9 +79,10 @@ __tx_thread_interrupt_control:
     BTST    #16, R1                             ; Test I bit of PSW of "new posture"
     BMNE    #16, R2                             ; Conditionally set I bit of intermediate posture
 
+    AND     #0x00010000, R3
     MVTC    R2, PSW                             ; Save intermediate posture to PSW
 
-    MOV.L   R3,R1                               ; Get original SR
+    MOV.L   R3,R1                               ; Return previous interrupt posture
     RTS                                         ; Return to caller
 ;}
     END

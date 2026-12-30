@@ -8,6 +8,7 @@
  *
  * SPDX-License-Identifier: MIT
  **************************************************************************/
+// Portions of this file were generated with AI assistance.
 
 
 /**************************************************************************/
@@ -87,6 +88,13 @@ ULONG                       delta;
 TX_TIMER_INTERNAL           *current_timer;
 VOID                        (*timeout_function)(ULONG id);
 ULONG                       timeout_param =  ((ULONG) 0);
+#ifdef TX_ENABLE_POINTER_CONTEXT
+VOID                        (*timeout_function_ptr)(VOID *id);
+VOID                        *timeout_param_ptr =  TX_NULL;
+TX_TIMER                    *pointer_timer;
+TX_TIMER_POINTER_DISPATCH   timeout_dispatch = TX_NULL;
+VOID                        *timeout_owner = TX_NULL;
+#endif
 #ifdef TX_TIMER_ENABLE_PERFORMANCE_INFO
 TX_TIMER                    *timer_ptr;
 #endif
@@ -257,13 +265,12 @@ TX_TIMER                    *timer_ptr;
                         }
 #endif
 
-                        /* Decrement the remaining ticks of the timer.  */
-                        current_timer -> tx_timer_internal_remaining_ticks =
-                                current_timer -> tx_timer_internal_remaining_ticks - TX_TIMER_ENTRIES;
-
                         /* Set the timeout function to NULL in order to bypass the
                            expiration.  */
-                        timeout_function =  TX_NULL;
+                        timeout_function =      TX_NULL;
+#ifdef TX_ENABLE_POINTER_CONTEXT
+                        timeout_function_ptr =  TX_NULL;
+#endif
 
                         /* Make the timer appear that it is still active while interrupts
                            are enabled.  This will permit proper processing of a timer
@@ -304,8 +311,20 @@ TX_TIMER                    *timer_ptr;
 
                         /* Copy the calling function and ID into local variables before interrupts
                            are re-enabled.  */
-                        timeout_function =  current_timer -> tx_timer_internal_timeout_function;
-                        timeout_param =     current_timer -> tx_timer_internal_timeout_param;
+                        timeout_function =      current_timer -> tx_timer_internal_timeout_function;
+                        timeout_param =         current_timer -> tx_timer_internal_timeout_param;
+#ifdef TX_ENABLE_POINTER_CONTEXT
+                        /* Only application timers have pointer callback storage. */
+                        timeout_function_ptr =  TX_NULL;
+                        if (timeout_function != &_tx_thread_timeout)
+                        {
+                            TX_USER_TIMER_POINTER_GET(current_timer, pointer_timer)
+                            timeout_function_ptr =  pointer_timer -> tx_timer_timeout_function_ptr;
+                            timeout_param_ptr =     pointer_timer -> tx_timer_timeout_param_ptr;
+                            timeout_dispatch =      pointer_timer -> tx_timer_timeout_dispatch;
+                            timeout_owner =         pointer_timer -> tx_timer_timeout_owner;
+                        }
+#endif
 
                         /* Copy the reinitialize ticks into the remaining ticks.  */
                         current_timer -> tx_timer_internal_remaining_ticks =  current_timer -> tx_timer_internal_re_initialize_ticks;
@@ -331,15 +350,30 @@ TX_TIMER                    *timer_ptr;
                                the timer is no longer active.  */
                             current_timer -> tx_timer_internal_list_head =  TX_NULL;
                         }
-                    }
 
-                    /* Set pointer to indicate the expired timer that is currently being processed.  */
-                    _tx_timer_expired_timer_ptr =  current_timer;
+                        /* Set pointer to indicate the expired timer that is currently being processed.  */
+                        _tx_timer_expired_timer_ptr =  current_timer;
+                    }
 
                     /* Restore interrupts for timer expiration call.  */
                     TX_RESTORE
 
                     /* Call the timer-expiration function, if non-NULL.  */
+#ifdef TX_ENABLE_POINTER_CONTEXT
+                    if (timeout_function_ptr != TX_NULL)
+                    {
+
+                        if (timeout_dispatch != TX_NULL)
+                        {
+                            (timeout_dispatch)(timeout_owner, timeout_function_ptr, timeout_param_ptr);
+                        }
+                        else
+                        {
+                            (timeout_function_ptr)(timeout_param_ptr);
+                        }
+                    }
+                    else
+#endif
                     if (timeout_function != TX_NULL)
                     {
 
@@ -349,19 +383,30 @@ TX_TIMER                    *timer_ptr;
                     /* Lockout interrupts again.  */
                     TX_DISABLE
 
-                    /* Clear expired timer pointer.  */
-                    _tx_timer_expired_timer_ptr =  TX_NULL;
-
                     /* Determine if the timer needs to be reactivated.  */
                     if (reactivate_timer == current_timer)
                     {
 
                         /* Reactivate the timer.  */
 
+                        /* Determine if the timer is just being moved on, in which case it has not expired.  */
+                        if (_tx_timer_expired_timer_ptr == TX_NULL)
+                        {
+
+                            /* Decrement the remaining ticks of the timer.  This waits until now so that a
+                               deactivate while interrupts were enabled found the timer as it was.  */
+                            current_timer -> tx_timer_internal_remaining_ticks =
+                                    current_timer -> tx_timer_internal_remaining_ticks - TX_TIMER_ENTRIES;
+                        }
+
 #ifdef TX_TIMER_ENABLE_PERFORMANCE_INFO
 
                         /* Determine if this timer expired.  */
+#ifdef TX_ENABLE_POINTER_CONTEXT
+                        if ((timeout_function != TX_NULL) || (timeout_function_ptr != TX_NULL))
+#else
                         if (timeout_function != TX_NULL)
+#endif
                         {
 
                             /* Increment the total reactivations counter.  */
@@ -456,6 +501,9 @@ TX_TIMER                    *timer_ptr;
                         _tx_timer_system_activate(current_timer);
 #endif
                     }
+
+                    /* Clear expired timer pointer.  */
+                    _tx_timer_expired_timer_ptr =  TX_NULL;
                 }
             } while (_tx_timer_expired != TX_FALSE);
 

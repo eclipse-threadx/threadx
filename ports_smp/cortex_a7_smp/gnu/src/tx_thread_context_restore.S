@@ -270,6 +270,7 @@ __tx_thread_dont_save_ts:
 @
     LDR     r2, [r0, #152]                      @ Pickup the ready bit
     ORR     r2, r2, #0x8000                     @ Set ready bit (bit 15)
+    DMB                                         @ Ensure that accesses to shared resource have completed
     STR     r2, [r0, #152]                      @ Make this thread ready for executing again
     DMB                                         @ Ensure that accesses to shared resource have completed
 @

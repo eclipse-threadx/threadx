@@ -36,3 +36,8 @@ target_include_directories(${PROJECT_NAME}
     PUBLIC
     ${CMAKE_CURRENT_LIST_DIR}/inc
 )
+
+option(TX_ARMV7A_BUILD_QEMU_EXAMPLE "Build the Armv7-A QEMU example" OFF)
+if(TX_ARMV7A_BUILD_QEMU_EXAMPLE)
+    add_subdirectory(example_build)
+endif()

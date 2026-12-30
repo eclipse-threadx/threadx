@@ -1,39 +1,38 @@
-# AArch64 GNU example build
+# ThreadX Cortex-A34 QEMU example
 
-Builds the ThreadX library and a sample image for the AArch64 port this
-directory belongs to.
+This single-core example uses QEMU's `virt` machine, GICv3 and the architectural
+physical timer. QEMU uses Cortex-A35 as a stand-in for Cortex-A34.
+The image is compiled for `cortex-a34`. Not run on hardware.
+
+## Build and run
+
+Use CMake 3.18 or later, Ninja, QEMU 8.2.2 or later and the AArch64 Arm GNU Toolchain
+14.3.Rel1. Put `aarch64-none-elf-gcc` on PATH and run from the repository
+root:
 
 ```sh
-./build_threadx.sh          # the ThreadX library, tx.a
-./build_threadx_sample.sh   # the sample image, sample_threadx.out
+cmake -S . -B build/cortex_a34 -G Ninja \
+    -DCMAKE_TOOLCHAIN_FILE=cmake/cortex_a34.cmake \
+    -DCMAKE_BUILD_TYPE=Release -DTX_ARMV8A_BUILD_QEMU_EXAMPLE=ON
+cmake --build build/cortex_a34
+ctest --test-dir build/cortex_a34 --output-on-failure --no-tests=error
 ```
 
-Set `TOOLCHAIN=atfe` to build with Arm Toolchain for Embedded, which is LLVM
-based, instead of the GNU toolchain:
+For Arm Toolchain for Embedded 22.1, put `clang` on PATH and configure a
+separate build directory with `-DCMAKE_TOOLCHAIN_FILE=cmake/armv8a-clang.cmake
+-DTHREADX_ARCH=cortex_a34`.
 
-```sh
-TOOLCHAIN=atfe ATFE_CLANG=/path/to/clang ./build_threadx.sh
-TOOLCHAIN=atfe ATFE_CLANG=/path/to/clang ./build_threadx_sample.sh
-```
+CTest launches `threadx_qemu.elf` on the QEMU `cortex-a35` model.
+The example starts at EL1 or drops from EL2 to EL1. The Cortex-A53
+configuration exercises both entry levels. The guest exits through
+semihosting after checking the timer tick, progress from eight threads,
+queue order, semaphore and mutex contention, event flags and register
+preservation across timer preemption.
 
-Both scripts derive the `-mcpu` value and the kernel source directory from the
-port directory they sit in, so one pair of scripts serves every AArch64 port,
-SMP included. Before they existed these examples could only be built through the
-Arm Development Studio project files beside them, which is why the `.cproject`
-and `.launch` files remain.
+Without semihosting the guest prints a final PASS or FAIL line and halts
+until QEMU is stopped. The Cortex-A53 default build also tests this behavior.
 
-## What the sample targets
-
-A fixed virtual platform: a GICv3 interrupt controller and an SP804 timer at the
-Base platform addresses, as set up by `startup.S`, `vectors.S` and the GICv3
-sources here. It will not run on a model or board that places those peripherals
-elsewhere without changing the addresses.
-
-## Semihosting
-
-`startup.S` calls `initialise_monitor_handles` to open the standard file handles
-over a debugger connection. The GNU toolchain provides it in libgloss, pulled in
-by `--specs=rdimon.specs`. picolibc, which Arm Toolchain for Embedded ships, has
-no equivalent and neither does its semihosting library, so `semihost_stub.S`
-supplies a weak no-op for that toolchain only. A real definition always wins
-over it.
+Configure with `-DTX_ARMV8A_EXAMPLE_FP=ON` to also verify SIMD registers.
+Use `-DTX_ARMV8A_EXAMPLE_MASK_TIMER=ON` in a separate build to test that a
+masked timer makes the guest exit with failure. Set
+`-DTX_ARMV8A_EXAMPLE_TESTS=OFF` to build without an installed emulator.

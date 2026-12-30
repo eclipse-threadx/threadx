@@ -1,5 +1,6 @@
 /***************************************************************************
  * Copyright (c) 2025 10xEngineers
+ * Copyright (c) 2026 Eclipse ThreadX contributors
  *
  * This program and the accompanying materials are made available under the
  * terms of the MIT License which is available at
@@ -7,6 +8,8 @@
  *
  * SPDX-License-Identifier: MIT
  **************************************************************************/
+
+// Portions of this file were generated with AI assistance.
 
 
 /**************************************************************************/
@@ -18,11 +21,6 @@
 /**                                                                       */
 /**************************************************************************/
 /**************************************************************************/
-
-    .section .data
-    .global  __tx_free_memory_start
-__tx_free_memory_start:
-
 
     .section .text
 /**************************************************************************/
@@ -62,6 +60,7 @@ __tx_free_memory_start:
 /**************************************************************************/
 /* VOID   _tx_initialize_low_level(VOID)
 {  */
+    .weak    _end
     .weak    _tx_initialize_low_level                // Weak: a BSP definition overrides this default
 _tx_initialize_low_level:
 
@@ -72,9 +71,11 @@ _tx_initialize_low_level:
     sw      sp, 0(t0)                               // Save system stack pointer
 
     /* Pickup first free address.  */
-    /* _tx_initialize_unused_memory(__tx_free_memory_start);  */
+    /* _tx_initialize_unused_memory = _end;  */
+    /* The linker script must define _end after all the memory the program uses.
+       The reference is weak: without _end, the address is TX_NULL.  */
 
-    la      t0, __tx_free_memory_start              // Pickup first free address
+    la      t0, _end                                // Pickup first free address
     la      t1, _tx_initialize_unused_memory        // Pickup address of unused memory
     sw      t0, 0(t1)                               // Save unused memory address
 

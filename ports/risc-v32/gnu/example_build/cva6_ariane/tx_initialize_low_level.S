@@ -8,6 +8,8 @@
  * SPDX-License-Identifier: MIT
  **************************************************************************/
 
+/* Portions of this file were generated with AI assistance. */
+
 #include "csr.h"
 #include "tx_port.h"
 
@@ -61,11 +63,7 @@
     .extern  trap_handler
     .extern  _tx_thread_context_restore
     trap_entry:
-#if defined(__riscv_float_abi_single) || defined(__riscv_float_abi_double)
-	addi sp, sp, -65*4         // Allocate space for all registers - with floating point enabled
-#else
-	addi sp, sp, -32*4         // Allocate space for all registers - without floating point enabled
-#endif
+    addi    sp, sp, -TX_RISCV_TRAP_FRAME_SIZE
 
 	sw   x1, 28*4(sp)       // Store RA, 28*4(because call will override ra [ra is a calle register in riscv])
 
@@ -74,11 +72,11 @@
 	csrr a0, mcause
 	csrr a1, mepc
         csrr a2, mtval
-	addi    sp, sp, -4
+    addi    sp, sp, -TX_RISCV_TRAP_CALL_FRAME_SIZE
     	sw      ra, 0(sp)
     	call    trap_handler
     	lw      ra, 0(sp)
-    	addi    sp, sp, 4
+    addi    sp, sp, TX_RISCV_TRAP_CALL_FRAME_SIZE
 	call _tx_thread_context_restore 
 	// it will nerver return
 _err:
@@ -153,11 +151,11 @@ _tx_initialize_low_level:
     csrrs   zero, mstatus, t0			    // set MSTATUS_FS bit to open f/d isa in riscv
     fscsr   x0
 #endif
-    addi    sp, sp, -4
+    addi    sp, sp, -TX_RISCV_TRAP_CALL_FRAME_SIZE
     sw	    ra, 0(sp)
     call    board_init
     lw	    ra, 0(sp)
-    addi    sp, sp, 4
+    addi    sp, sp, TX_RISCV_TRAP_CALL_FRAME_SIZE
     la	    t0, trap_entry
     csrw    mtvec, t0
     ret

@@ -58,6 +58,7 @@ on:
       - "ports_arch/**"
       - "ports_module/**"
       - "ports_smp/**"
+      - "test/ports/cmake_link/**"
   pull_request:
     branches: [ master, dev ]
     # The two lists are duplicated rather than shared through a YAML anchor.
@@ -89,6 +90,7 @@ on:
       - "ports_arch/**"
       - "ports_module/**"
       - "ports_smp/**"
+      - "test/ports/cmake_link/**"
 
 jobs:
   gnu:
@@ -168,7 +170,7 @@ jobs:
 
     # Only reaches apt if the runner image has stopped shipping ninja, which
     # the CMake stage needs. This repository has already paid for unguarded apt
-    # calls: scripts/install.sh carries a long comment about apt-get update
+    # calls: scripts/tx_ci_common.sh carries a long comment about apt-get update
     # stalling for over two hours and taking whole regression runs with it. Do
     # not turn this into an unconditional install.
     - name: Ensure ninja is available
@@ -177,8 +179,9 @@ jobs:
         if command -v ninja >/dev/null 2>&1; then
           ninja --version
         else
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends ninja-build
+          . scripts/ci_apt.sh
+          ci_apt_update
+          ci_apt_install --no-install-recommends ninja-build
         fi
 
     # The script is told where both toolchains are rather than being left to

@@ -96,7 +96,7 @@ The master branch has the most recent code with all new features and bug fixes. 
 ```
 arc_em      cortex_a12        cortex_m0     cortex_r4
 arc_hs      cortex_a15        cortex_m23    cortex_r5
-arm11       cortex_a17        cortex_m3     cortex_r7
+arm11       cortex_a17        cortex_m3
 arm9        cortex_a34        cortex_m33
 c667x       cortex_a35        cortex_m4
 linux       cortex_a5         cortex_m55
@@ -201,6 +201,30 @@ Instruction for building the ThreadX as static library using Arm GNU Toolchain a
 
     $ cmake --build ./build
     ```
+
+    To build ThreadX with module manager support, enable `THREADX_MODULE_MANAGER`:
+
+    ```bash
+    $ cmake -Bbuild-mm -GNinja -DCMAKE_TOOLCHAIN_FILE=cmake/cortex_m4.cmake -DTHREADX_MODULE_MANAGER=ON .
+
+    $ cmake --build ./build-mm
+    ```
+
+    When enabled, the `azrtos::threadx` target includes the module manager kernel sources and public include headers (`txm_module.h`) for downstream targets.
+
+    To build the ThreadX module shim library for dynamically loadable modules, use the Arm GNU toolchain and enable `THREADX_MODULE_LIB`:
+
+    ```bash
+    $ cmake -Bbuild-mod -GNinja -DCMAKE_TOOLCHAIN_FILE=cmake/cortex_m4.cmake -DTHREADX_MODULE_LIB=ON .
+
+    $ cmake --build ./build-mod
+    ```
+
+    Link the loadable module target against `azrtos::threadx_module_lib` to inherit its
+    headers, configuration, and position-independent compile options. Use the port's
+    module preamble and linker script for the module image. Share the same
+    `TX_USER_FILE` across the module and Module Manager builds so their ABI settings agree.
+
 
 ## Licensing
 
