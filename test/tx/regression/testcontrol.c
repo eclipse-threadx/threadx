@@ -242,6 +242,7 @@ void    threadx_time_get_set_application_define(void *);
 void    threadx_timer_simple_application_define(void *);
 void    threadx_timer_activate_deactivate_application_define(void *);
 void    threadx_timer_deactivate_accuracy_application_define(void *);
+void    threadx_timer_expired_list_application_define(void *);
 void    threadx_timer_large_timer_accuracy_application_define(void *);
 void    threadx_timer_multiple_application_define(void *);
 void    threadx_timer_multiple_accuracy_application_define(void *);
@@ -368,6 +369,7 @@ TEST_ENTRY  test_control_tests[] =
     threadx_timer_simple_application_define,
     threadx_timer_activate_deactivate_application_define,
     threadx_timer_deactivate_accuracy_application_define,
+    threadx_timer_expired_list_application_define,
     threadx_timer_large_timer_accuracy_application_define,
     threadx_timer_multiple_application_define,
     threadx_timer_multiple_accuracy_application_define,
