@@ -1444,9 +1444,17 @@ UBaseType_t uxSemaphoreGetCount(SemaphoreHandle_t xSemaphore)
 
 TaskHandle_t xSemaphoreGetMutexHolder(SemaphoreHandle_t xMutex)
 {
+    TX_THREAD *p_owner;
+
     configASSERT(xMutex != NULL);
 
-    return xMutex->mutex.tx_mutex_owner->txfr_thread_ptr;
+    // Read the owner once, as another task or an interrupt can change it. A free mutex has no owner.
+    p_owner = xMutex->mutex.tx_mutex_owner;
+    if(p_owner == NULL) {
+        return NULL;
+    }
+
+    return p_owner->txfr_thread_ptr;
 }
 
 
