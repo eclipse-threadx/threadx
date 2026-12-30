@@ -129,6 +129,7 @@ set(regression_test_cases
     ${SOURCE_DIR}/threadx_time_get_set_test.c
     ${SOURCE_DIR}/threadx_timer_activate_deactivate_test.c
     ${SOURCE_DIR}/threadx_timer_deactivate_accuracy_test.c
+    ${SOURCE_DIR}/threadx_timer_expired_list_test.c
     ${SOURCE_DIR}/threadx_timer_information_test.c
     ${SOURCE_DIR}/threadx_timer_large_timer_accuracy_test.c
     ${SOURCE_DIR}/threadx_timer_multiple_accuracy_test.c
