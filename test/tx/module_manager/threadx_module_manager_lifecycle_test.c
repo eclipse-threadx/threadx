@@ -925,6 +925,32 @@ TX_TIMER    *owned_timer = TX_NULL;
     test_expect("stop while already stopped returns TX_START_ERROR",
                 _txm_module_manager_stop(&mod_1), TX_START_ERROR);
 
+    /* Stop a restarted module when there is no memory for the stop thread's kernel stack.  The
+       status is TX_SUCCESS either way, so the wait and the terminate and delete calls are checked:
+       only the start and callback threads may be terminated and deleted.  */
+    reset_stub_counters();
+    stub_stop_watch_module = &mod_1;
+    test_expect("restart of stopped mod_1 succeeds", _txm_module_manager_start(&mod_1), TX_SUCCESS);
+    stub_obj_alloc_fail_on_call = stub_obj_alloc_call_count + 1U;
+    test_expect("stop succeeds when the stop thread cannot be created",
+                _txm_module_manager_stop(&mod_1), TX_SUCCESS);
+    test_expect("stop thread creation was attempted", stub_obj_alloc_call_count, stub_obj_alloc_fail_on_call);
+    test_expect("stop does not wait for a stop thread that was not created", stub_sleep_calls, 0UL);
+    test_expect("stop terminates only the start and callback threads", stub_thread_terminate_calls, 2UL);
+    test_expect("stop deletes only the start and callback threads", stub_thread_delete_calls, 2UL);
+    test_expect("mod_1 is stopped without its stop thread", mod_1.txm_module_instance_state, TXM_MODULE_STOPPED);
+    test_expect("mod_1 keeps no object pool allocation", mod_1.txm_module_instance_object_list_count, 0UL);
+
+    /* A stop thread that never completes is waited for up to the limit, then deleted.  */
+    reset_stub_counters();
+    stub_stop_watch_module = &mod_1;
+    stub_stop_hang = 1U;
+    test_expect("second restart of mod_1 succeeds", _txm_module_manager_start(&mod_1), TX_SUCCESS);
+    test_expect("stop succeeds when the stop thread hangs", _txm_module_manager_stop(&mod_1), TX_SUCCESS);
+    test_expect("stop waits for the hung stop thread up to the limit", stub_sleep_calls, TXM_MODULE_TIMEOUT);
+    test_expect("stop terminates the hung stop thread", stub_thread_terminate_calls, 3UL);
+    test_expect("stop deletes the hung stop thread", stub_thread_delete_calls, 3UL);
+
     /* Unload mod_1 and mod_2, verifying list unlinking and memory release.  */
     _tx_thread_system_state = 1UL;
     test_expect("unload from interrupt returns TX_CALLER_ERROR",
