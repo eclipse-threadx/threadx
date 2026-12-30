@@ -8,6 +8,8 @@
  * SPDX-License-Identifier: MIT
  **************************************************************************/
 
+// Portions of this file were generated with AI assistance.
+
 #include <string.h>
 #include "txfr_test_harness.h"
 
@@ -270,6 +272,7 @@ static void test_event_groups_and_timers(void)
     TimerHandle_t t_one_shot;
     TimerHandle_t t_periodic;
     TimerHandle_t t_static;
+    ULONG timer_id;
     int id_a = 1;
     int id_b = 2;
 
@@ -319,6 +322,16 @@ static void test_event_groups_and_timers(void)
     txfr_test_check("started timer is active with valid expiry time",
                     (xTimerIsTimerActive(t_one_shot) == pdTRUE) &&
                     (xTimerGetExpiryTime(t_one_shot) >= xTaskGetTickCount()));
+
+    /* A bad timer makes the information service fail.  */
+    timer_id = t_static->timer.tx_timer_id;
+    t_static->timer.tx_timer_id = 0U;
+    txfr_test_check("expiry time of a bad timer is 0",
+                    xTimerGetExpiryTime(t_static) == 0U);
+    t_static->timer.tx_timer_id = timer_id;
+    txfr_test_check("interrupts enabled after failed expiry time",
+                    tx_interrupt_control(TX_INT_ENABLE) == TX_INT_ENABLE);
+
     vTaskDelay(5U);
     txfr_test_check("one-shot timer fired once with expected ID",
                     (timer_fire_count == 1U) && (last_timer_id == &id_a));

@@ -1687,7 +1687,6 @@ BaseType_t xQueueSendToFront(QueueHandle_t xQueue,
     TX_INTERRUPT_SAVE_AREA;
     UINT timeout;
     UINT ret;
-    // TODO-
 
     configASSERT(xQueue != NULL);
     configASSERT(pvItemToQueue != NULL);
@@ -1696,11 +1695,6 @@ BaseType_t xQueueSendToFront(QueueHandle_t xQueue,
         timeout = TX_WAIT_FOREVER;
     } else {
         timeout = (UINT)xTicksToWait;
-    }
-
-    if(xQueue->p_set != NULL) {
-        TX_DISABLE;
-        _tx_thread_preempt_disable++;
     }
 
     // Wait for space to be available on the queue.
@@ -1724,10 +1718,6 @@ BaseType_t xQueueSendToFront(QueueHandle_t xQueue,
     // Signal that there is an additional message available on the queue.
     ret = tx_semaphore_put(&xQueue->read_sem);
     if(ret != TX_SUCCESS) {
-        if(xQueue->p_set != NULL) {
-            _tx_thread_preempt_disable--;
-            TX_RESTORE;
-        }
         TX_FREERTOS_ASSERT_FAIL();
         return pdFALSE;
     }
@@ -1737,16 +1727,9 @@ BaseType_t xQueueSendToFront(QueueHandle_t xQueue,
         ret = tx_queue_send(&xQueue->p_set->queue, &xQueue, TX_NO_WAIT);
         if((ret != TX_SUCCESS) && (ret != TX_QUEUE_FULL)) {
             // Fatal error, queue full errors are ignored on purpose to match the original behaviour.
-            _tx_thread_preempt_disable--;
-            TX_RESTORE;
             TX_FREERTOS_ASSERT_FAIL();
             return pdFALSE;
         }
-
-        TX_RESTORE;
-        _tx_thread_preempt_disable--;
-
-        _tx_thread_system_preempt_check();
     }
 
     return pdPASS;
@@ -1851,6 +1834,8 @@ BaseType_t xQueuePeek(QueueHandle_t xQueue,
     // Restore the original space on the queue.
     ret = tx_semaphore_put(&xQueue->read_sem);
     if(ret != TX_SUCCESS) {
+        _tx_thread_preempt_disable--;
+        TX_RESTORE;
         TX_FREERTOS_ASSERT_FAIL();
         return pdFALSE;
     }
@@ -2655,6 +2640,7 @@ TickType_t xTimerGetExpiryTime(TimerHandle_t xTimer)
 
     ret = tx_timer_info_get(&xTimer->timer, NULL, NULL, &time_tx, NULL, NULL);
     if(ret != TX_SUCCESS) {
+        TX_RESTORE;
         TX_FREERTOS_ASSERT_FAIL();
         return 0u;
     }
