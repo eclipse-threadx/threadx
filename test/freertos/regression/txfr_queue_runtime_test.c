@@ -8,7 +8,10 @@
  * SPDX-License-Identifier: MIT
  **************************************************************************/
 
+// Portions of this file were generated with AI assistance.
+
 #include "txfr_test_harness.h"
+#include "tx_thread.h"
 
 #define TXFR_QUEUE_LEN            3U
 #define TXFR_DRIVER_PRIO          ((UBaseType_t)2U)
@@ -173,6 +176,100 @@ static void test_queue_overwrite_and_sets(void)
     vQueueDelete(member_q2);
 }
 
+/* Return whether the caller runs with interrupts and preemption enabled. Both are
+   enabled again, so that one failed check does not stop the ones after it.  */
+static int kernel_state_is_clean(void)
+{
+    UINT preempt_disable = _tx_thread_preempt_disable;
+
+    _tx_thread_preempt_disable = 0U;
+
+    return (tx_interrupt_control(TX_INT_ENABLE) == TX_INT_ENABLE) && (preempt_disable == 0U);
+}
+
+static void test_send_to_front_in_queue_set(void)
+{
+    StaticQueue_t *p_queue;
+    QueueHandle_t member;
+    QueueSetHandle_t qset;
+    ULONG saved_id;
+    ULONG start;
+    uint32_t vals[3] = {1U, 2U, 3U};
+    uint32_t out = 0U;
+
+    member = xQueueCreate(2U, sizeof(uint32_t));
+    qset = xQueueCreateSet(2U);
+    txfr_test_check("create queue set with one member",
+                    (member != NULL) && (qset != NULL) &&
+                    (xQueueAddToSet(member, qset) == pdPASS));
+    p_queue = member;
+
+    txfr_test_check("send to member",
+                    xQueueSend(member, &vals[0], 0U) == pdPASS);
+    txfr_test_check("send to front of member",
+                    xQueueSendToFront(member, &vals[1], 0U) == pdPASS);
+    txfr_test_check("interrupts enabled after send to front",
+                    kernel_state_is_clean());
+
+    start = tx_time_get();
+    txfr_test_check("send to front of full member waits, then fails",
+                    (xQueueSendToFront(member, &vals[2], 3U) == errQUEUE_FULL) &&
+                    ((tx_time_get() - start) >= 3U));
+    txfr_test_check("interrupts enabled after failed send to front",
+                    kernel_state_is_clean());
+
+    txfr_test_check("both sends are reported by the set",
+                    (xQueueSelectFromSet(qset, 0U) == (QueueSetMemberHandle_t)member) &&
+                    (xQueueSelectFromSet(qset, 0U) == (QueueSetMemberHandle_t)member) &&
+                    (xQueueSelectFromSet(qset, 0U) == NULL));
+    txfr_test_check("item sent to front is received first",
+                    (xQueueReceive(member, &out, 0U) == pdPASS) && (out == 2U) &&
+                    (xQueueReceive(member, &out, 0U) == pdPASS) && (out == 1U));
+
+    /* The set can be full when an earlier item was received without a select.  */
+    txfr_test_check("send to front succeeds when the set is full",
+                    (xQueueSendToFront(member, &vals[0], portMAX_DELAY) == pdPASS) &&
+                    (xQueueReceive(member, &out, 0U) == pdPASS) &&
+                    (xQueueSendToFront(member, &vals[1], portMAX_DELAY) == pdPASS) &&
+                    (xQueueReceive(member, &out, 0U) == pdPASS) &&
+                    (xQueueSendToFront(member, &vals[2], portMAX_DELAY) == pdPASS));
+    txfr_test_check("peek returns the item sent to front",
+                    (xQueuePeek(member, &out, portMAX_DELAY) == pdPASS) && (out == 3U) &&
+                    (xQueueReceive(member, &out, 0U) == pdPASS) && (out == 3U));
+    txfr_test_check("interrupts enabled after filling the set",
+                    kernel_state_is_clean());
+
+    /* A bad set queue makes the notification of the set fail.  */
+    saved_id = qset->queue.tx_queue_id;
+    qset->queue.tx_queue_id = 0U;
+    txfr_test_check("send to front fails with a bad set",
+                    xQueueSendToFront(member, &vals[0], 0U) == pdFALSE);
+    qset->queue.tx_queue_id = saved_id;
+    txfr_test_check("interrupts enabled after set failure",
+                    kernel_state_is_clean());
+
+    /* A bad read semaphore makes the signal of the new item fail.  */
+    saved_id = p_queue->read_sem.tx_semaphore_id;
+    p_queue->read_sem.tx_semaphore_id = 0U;
+    txfr_test_check("send to front fails with a bad semaphore",
+                    xQueueSendToFront(member, &vals[1], 0U) == pdFALSE);
+    p_queue->read_sem.tx_semaphore_id = saved_id;
+    txfr_test_check("interrupts enabled after signal failure",
+                    kernel_state_is_clean());
+
+    /* Peeking into the identifier of the read semaphore makes the semaphore bad
+       between the get and the put, which is the only way to fail the put alone.  */
+    txfr_test_check("peek fails when the item cannot be put back",
+                    xQueuePeek(member, &p_queue->read_sem.tx_semaphore_id, 0U) == pdFALSE);
+    p_queue->read_sem.tx_semaphore_id = saved_id;
+    txfr_test_check("interrupts enabled after failed peek",
+                    kernel_state_is_clean());
+
+    txfr_test_check("remove member from set",
+                    xQueueRemoveFromSet(member, qset) == pdPASS);
+    vQueueDelete(member);
+}
+
 static void queue_driver_task(void *arg)
 {
     QueueHandle_t dyn_q;
@@ -222,6 +319,7 @@ static void queue_driver_task(void *arg)
     vSemaphoreDelete(ack_sem);
 
     test_queue_overwrite_and_sets();
+    test_send_to_front_in_queue_set();
 
     xSemaphoreGive(test_done_sem);
     vTaskDelete(NULL);
