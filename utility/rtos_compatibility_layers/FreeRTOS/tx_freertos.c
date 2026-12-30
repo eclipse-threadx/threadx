@@ -128,6 +128,7 @@ static void txfr_idle_task_entry(ULONG id)
             }
 
             if(p_task->allocated == 1u) {
+                txfr_free(p_task->p_stack);
                 txfr_free(p_task);
             }
         }
@@ -423,6 +424,7 @@ BaseType_t xTaskCreate(TaskFunction_t pvTaskCode,
 
     TX_MEMSET(p_task, 0, sizeof(*p_task));
     p_task->allocated = 1u;
+    p_task->p_stack = p_stack;
     p_task->p_task_arg = pvParameters;
     p_task->p_task_func = pvTaskCode;
 
