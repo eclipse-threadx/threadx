@@ -124,6 +124,7 @@ TX_BLOCK_POOL                   *block_pool_ptr, *next_block_pool_ptr;
 TX_BYTE_POOL                    *byte_pool_ptr, *next_byte_pool_ptr;
 UCHAR                           created_by_module;
 ULONG                           i;
+UINT                            status;
 TXM_MODULE_ALLOCATED_OBJECT     *object_ptr;
 
 
@@ -214,35 +215,40 @@ TXM_MODULE_ALLOCATED_OBJECT     *object_ptr;
         /* Yes, there is a stop function.  Build a thread for executing the module stop function.  */
 
         /* Create the module stop thread.  */
-        _txm_module_manager_thread_create(&(module_instance -> txm_module_instance_start_stop_thread),
-                                          "Module Stop Thread",
-                                          module_instance -> txm_module_instance_shell_entry_function,
-                                          module_instance -> txm_module_instance_stop_thread_entry,
-                                          module_instance -> txm_module_instance_application_module_id,
-                                          module_instance -> txm_module_instance_start_stop_stack_start_address,
-                                          module_instance -> txm_module_instance_start_stop_stack_size,
-                                          (UINT) module_instance -> txm_module_instance_start_stop_priority,
-                                          (UINT) module_instance -> txm_module_instance_start_stop_priority,
-                                          TXM_MODULE_TIME_SLICE,
-                                          TX_AUTO_START,
-                                          sizeof(TX_THREAD),
-                                          module_instance);
+        status =  _txm_module_manager_thread_create(&(module_instance -> txm_module_instance_start_stop_thread),
+                                                    "Module Stop Thread",
+                                                    module_instance -> txm_module_instance_shell_entry_function,
+                                                    module_instance -> txm_module_instance_stop_thread_entry,
+                                                    module_instance -> txm_module_instance_application_module_id,
+                                                    module_instance -> txm_module_instance_start_stop_stack_start_address,
+                                                    module_instance -> txm_module_instance_start_stop_stack_size,
+                                                    (UINT) module_instance -> txm_module_instance_start_stop_priority,
+                                                    (UINT) module_instance -> txm_module_instance_start_stop_priority,
+                                                    TXM_MODULE_TIME_SLICE,
+                                                    TX_AUTO_START,
+                                                    sizeof(TX_THREAD),
+                                                    module_instance);
 
-        /* Wait for the stop thread to complete.  */
-        i =  0;
-        while ((i < TXM_MODULE_TIMEOUT) && (module_instance -> txm_module_instance_start_stop_thread.tx_thread_state != TX_COMPLETED))
+        /* Only wait on and tear down the stop thread if creation succeeded.  */
+        if (status == TX_SUCCESS)
         {
 
-            /* Sleep to let the module stop thread run.  */
-            _tx_thread_sleep(1);
+            /* Wait for the stop thread to complete.  */
+            i =  0;
+            while ((i < TXM_MODULE_TIMEOUT) && (module_instance -> txm_module_instance_start_stop_thread.tx_thread_state != TX_COMPLETED))
+            {
 
-            /* Increment the counter.  */
-            i++;
+                /* Sleep to let the module stop thread run.  */
+                _tx_thread_sleep(1);
+
+                /* Increment the counter.  */
+                i++;
+            }
+
+            /* At this point, we need to terminate and delete the stop thread.  */
+            _tx_thread_terminate(&(module_instance -> txm_module_instance_start_stop_thread));
+            _tx_thread_delete(&(module_instance -> txm_module_instance_start_stop_thread));
         }
-
-        /* At this point, we need to terminate and delete the stop thread.  */
-        _tx_thread_terminate(&(module_instance -> txm_module_instance_start_stop_thread));
-        _tx_thread_delete(&(module_instance -> txm_module_instance_start_stop_thread));
     }
 
     /* Delete the module's callback thread and queue for the callback thread.  */
