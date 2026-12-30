@@ -5,6 +5,7 @@ cmake_minimum_required(VERSION 3.13 FATAL_ERROR)
 project(linux_port_test LANGUAGES C)
 
 set(SOURCE_DIR ${CMAKE_CURRENT_LIST_DIR}/../../../tx/linux_port)
+set(REPO_ROOT ${CMAKE_CURRENT_LIST_DIR}/../../../..)
 
 # Port-level tests for the SMP Linux simulator, shared with the single-core tree.
 add_executable(tx_linux_errno_preservation
@@ -12,3 +13,31 @@ add_executable(tx_linux_errno_preservation
                ${CMAKE_CURRENT_LIST_DIR}/../samples/fake.c)
 target_link_libraries(tx_linux_errno_preservation PRIVATE azrtos::threadx_smp)
 add_test(${CMAKE_BUILD_TYPE}::threadx_linux_errno_preservation_test tx_linux_errno_preservation)
+
+# Stops a timer at the points where the kernel enables interrupts while moving it. The
+# timer thread is compiled into the test, so that the linker can replace its call to
+# enable interrupts.
+add_executable(tx_linux_timer_move_window
+               ${SOURCE_DIR}/threadx_linux_timer_move_window_test.c
+               ${REPO_ROOT}/common_smp/src/tx_timer_thread_entry.c
+               ${CMAKE_CURRENT_LIST_DIR}/../samples/fake.c)
+target_link_libraries(tx_linux_timer_move_window PRIVATE azrtos::threadx_smp)
+target_link_options(tx_linux_timer_move_window PRIVATE -Wl,--wrap=_tx_thread_smp_unprotect)
+add_test(${CMAKE_BUILD_TYPE}::threadx_linux_timer_move_window_test tx_linux_timer_move_window)
+
+# The same test with timers processed in the interrupt. No configuration of the library
+# does that, so this one compiles the kernel, once for all configurations.
+if(CMAKE_BUILD_TYPE STREQUAL "default_build_coverage")
+  file(GLOB TIMER_ISR_KERNEL_SOURCES ${REPO_ROOT}/common_smp/src/*.c
+                                     ${REPO_ROOT}/ports_smp/linux/gnu/src/*.c)
+  add_executable(tx_linux_timer_move_window_isr
+                 ${SOURCE_DIR}/threadx_linux_timer_move_window_test.c
+                 ${TIMER_ISR_KERNEL_SOURCES}
+                 ${CMAKE_CURRENT_LIST_DIR}/../samples/fake.c)
+  target_include_directories(tx_linux_timer_move_window_isr
+                             PRIVATE ${REPO_ROOT}/common_smp/inc ${REPO_ROOT}/ports_smp/linux/gnu/inc)
+  target_compile_definitions(tx_linux_timer_move_window_isr PRIVATE _GNU_SOURCE TX_TIMER_PROCESS_IN_ISR)
+  target_link_options(tx_linux_timer_move_window_isr PRIVATE -Wl,--wrap=_tx_thread_smp_unprotect)
+  target_link_libraries(tx_linux_timer_move_window_isr PRIVATE pthread)
+  add_test(${CMAKE_BUILD_TYPE}::threadx_linux_timer_move_window_isr_test tx_linux_timer_move_window_isr)
+endif()
