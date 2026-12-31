@@ -8,6 +8,7 @@
  *
  * SPDX-License-Identifier: MIT
  **************************************************************************/
+// Portions of this file were generated with AI assistance.
 
 
 /**************************************************************************/
@@ -432,10 +433,12 @@ unsigned int interrupt_save;
 
     /* Set PendSV to invoke ThreadX scheduler.  */
     *((volatile ULONG *) 0xE000ED04) = ((ULONG) 0x10000000);
+    __asm__ volatile ("dsb sy \n isb sy " : : : "memory");
     if (_get_ipsr() == 0)
     {
         interrupt_save = __get_primask_value();
         __enable_interrupts();
+        __asm__ volatile ("isb sy " : : : "memory");
         __restore_interrupts(interrupt_save);
     }
 }

@@ -259,10 +259,6 @@ UINT                         status;
                     }
 #endif
 
-                    /* Decrement the remaining ticks of the timer.  */
-                    current_timer -> tx_timer_internal_remaining_ticks =
-                            current_timer -> tx_timer_internal_remaining_ticks - TX_TIMER_ENTRIES;
-
                     /* Set the timeout function to NULL in order to bypass the
                        expiration.  */
                     timeout_function =      TX_NULL;
@@ -348,10 +344,10 @@ UINT                         status;
                            the timer is no longer active.  */
                         current_timer -> tx_timer_internal_list_head =  TX_NULL;
                     }
-                }
 
-                /* Set pointer to indicate the expired timer that is currently being processed.  */
-                _tx_timer_expired_timer_ptr =  current_timer;
+                    /* Set pointer to indicate the expired timer that is currently being processed.  */
+                    _tx_timer_expired_timer_ptr =  current_timer;
+                }
 
 #ifndef TX_PROCESS_TIMER_WITH_PROTECTION
 
@@ -387,14 +383,21 @@ UINT                         status;
                 TX_DISABLE
 #endif
 
-                /* Clear expired timer pointer.  */
-                _tx_timer_expired_timer_ptr =  TX_NULL;
-
                 /* Determine if the timer needs to be reactivated.  */
                 if (reactivate_timer == current_timer)
                 {
 
                     /* Reactivate the timer.  */
+
+                    /* Determine if the timer is just being moved on, in which case it has not expired.  */
+                    if (_tx_timer_expired_timer_ptr == TX_NULL)
+                    {
+
+                        /* Decrement the remaining ticks of the timer.  This waits until now so that a
+                           deactivate while interrupts were enabled found the timer as it was.  */
+                        current_timer -> tx_timer_internal_remaining_ticks =
+                                current_timer -> tx_timer_internal_remaining_ticks - TX_TIMER_ENTRIES;
+                    }
 
 #ifdef TX_TIMER_ENABLE_PERFORMANCE_INFO
 
@@ -493,6 +496,9 @@ UINT                         status;
                     _tx_timer_system_activate(current_timer);
 #endif
                 }
+
+                /* Clear expired timer pointer.  */
+                _tx_timer_expired_timer_ptr =  TX_NULL;
 
                 /* Restore interrupts.  */
                 TX_RESTORE

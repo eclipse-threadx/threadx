@@ -8,6 +8,7 @@
  *
  * SPDX-License-Identifier: MIT
  **************************************************************************/
+// Portions of this file were generated with AI assistance.
 
 
 /**************************************************************************/
@@ -351,14 +352,14 @@ void  _tx_thread_interrupt_restore(UINT old_posture);
 #define TX_DISABLE \
     { \
       asm volatile (" MRS %0,CPSR": "=r" (interrupt_save)); \
-      asm volatile (" CPSID if"); \
+      asm volatile (" CPSID if" : : : "memory"); \
     }
 #define TX_RESTORE \
   { \
     if ((interrupt_save & 0x40) == 0) \
-      asm volatile (" CPSIE f"); \
+      asm volatile (" CPSIE f" : : : "memory"); \
     if ((interrupt_save & 0x80) == 0) \
-      asm volatile (" CPSIE i"); \
+      asm volatile (" CPSIE i" : : : "memory"); \
   }
 
 
@@ -367,12 +368,12 @@ void  _tx_thread_interrupt_restore(UINT old_posture);
 #define TX_DISABLE \
   { \
     asm volatile (" MRS %0,CPSR": "=r" (interrupt_save)); \
-    asm volatile (" CPSID i"); \
+    asm volatile (" CPSID i" : : : "memory"); \
   }
 #define TX_RESTORE \
   { \
     if ((interrupt_save & 0x80) == 0) \
-      asm volatile (" CPSIE i"); \
+      asm volatile (" CPSIE i" : : : "memory"); \
   }
 
 #endif

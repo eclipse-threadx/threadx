@@ -8,6 +8,8 @@
  * SPDX-License-Identifier: MIT
  **************************************************************************/
 
+// Portions of this file were generated with AI assistance.
+
 #include <string.h>
 #include "txfr_test_harness.h"
 
@@ -209,6 +211,62 @@ static void test_task_lifecycle_and_scheduler(void)
                     (t1 - t0) >= 3U);
 }
 
+static void short_task(void *arg)
+{
+    (void)arg;
+}
+
+/* Wait until the idle task has cleaned up the deleted tasks.  */
+static void wait_for_task_count(UBaseType_t count)
+{
+    uint32_t wait_ticks;
+
+    for (wait_ticks = 0U; (wait_ticks < 20U) && (uxTaskGetNumberOfTasks() > count); wait_ticks++)
+    {
+        vTaskDelay(1U);
+    }
+    vTaskDelay(1U);
+}
+
+/* A deleted task must return its stack to the heap. The stacks of all these tasks together are
+   larger than the heap, so the loop only ends if each stack is freed.  */
+static void test_deleted_task_memory(void)
+{
+    TaskHandle_t worker = NULL;
+    TXFR_COUNTERS counters;
+    UBaseType_t base_count = uxTaskGetNumberOfTasks();
+    uint32_t total = (configTOTAL_HEAP_SIZE / (configMINIMAL_STACK_SIZE * 2U * sizeof(StackType_t))) + 8U;
+    uint32_t created;
+
+    for (created = 0U; created < total; created++)
+    {
+        if (xTaskCreate(short_task, "short", configMINIMAL_STACK_SIZE * 2U, NULL,
+                        TXFR_TASK_HIGH_PRIO, &worker) != pdPASS)
+        {
+            break;
+        }
+        wait_for_task_count(base_count);
+    }
+    txfr_test_check("tasks can be created and deleted without end", created == total);
+
+    txfr_test_account_start(TXFR_INJECT_NONE, 0);
+    (void)xTaskCreate(short_task, "short", configMINIMAL_STACK_SIZE * 2U, NULL,
+                      TXFR_TASK_HIGH_PRIO, &worker);
+    wait_for_task_count(base_count);
+    txfr_test_account_stop(&counters);
+    txfr_test_check("a deleted task frees its stack and control block",
+                    (counters.byte_allocate == 2) && (counters.byte_release == 2));
+
+    txfr_test_account_start(TXFR_INJECT_NONE, 0);
+    (void)xTaskCreateStatic(short_task, "static", configMINIMAL_STACK_SIZE * 2U, NULL,
+                            TXFR_TASK_HIGH_PRIO, static_task_stack, &static_task_cb);
+    wait_for_task_count(base_count);
+    txfr_test_account_stop(&counters);
+    txfr_test_check("a deleted static task frees nothing",
+                    (counters.byte_allocate == 0) && (counters.byte_release == 0) &&
+                    (counters.thread_delete == 1));
+}
+
 static void test_task_notifications(void)
 {
     TaskHandle_t self_task = xTaskGetCurrentTaskHandle();
@@ -270,6 +328,7 @@ static void test_event_groups_and_timers(void)
     TimerHandle_t t_one_shot;
     TimerHandle_t t_periodic;
     TimerHandle_t t_static;
+    ULONG timer_id;
     int id_a = 1;
     int id_b = 2;
 
@@ -319,6 +378,16 @@ static void test_event_groups_and_timers(void)
     txfr_test_check("started timer is active with valid expiry time",
                     (xTimerIsTimerActive(t_one_shot) == pdTRUE) &&
                     (xTimerGetExpiryTime(t_one_shot) >= xTaskGetTickCount()));
+
+    /* A bad timer makes the information service fail.  */
+    timer_id = t_static->timer.tx_timer_id;
+    t_static->timer.tx_timer_id = 0U;
+    txfr_test_check("expiry time of a bad timer is 0",
+                    xTimerGetExpiryTime(t_static) == 0U);
+    t_static->timer.tx_timer_id = timer_id;
+    txfr_test_check("interrupts enabled after failed expiry time",
+                    tx_interrupt_control(TX_INT_ENABLE) == TX_INT_ENABLE);
+
     vTaskDelay(5U);
     txfr_test_check("one-shot timer fired once with expected ID",
                     (timer_fire_count == 1U) && (last_timer_id == &id_a));
@@ -357,6 +426,7 @@ static void task_and_timer_driver(void *arg)
     test_task_lifecycle_and_scheduler();
     test_task_notifications();
     test_event_groups_and_timers();
+    test_deleted_task_memory();
 
     xSemaphoreGive(test_done_sem);
     vTaskDelete(NULL);

@@ -8,6 +8,8 @@
  * SPDX-License-Identifier: MIT
  **************************************************************************/
 
+// Portions of this file were generated with AI assistance.
+
 #include "txfr_test_harness.h"
 
 #define TXFR_SYNC_DRIVER_PRIO     ((UBaseType_t)2U)
@@ -183,6 +185,10 @@ static void test_mutexes_and_recursive_mutexes(void)
 
     txfr_test_check("TakeFromISR on mutex returns pdFALSE",
                     xSemaphoreTakeFromISR(mtx_dyn, &woken) == pdFALSE);
+
+    txfr_test_check("free mutexes have no holder",
+                    (xSemaphoreGetMutexHolder(mtx_dyn) == NULL) &&
+                    (xSemaphoreGetMutexHolderFromISR(rmtx_stat) == NULL));
 
     txfr_test_check("owner acquires mutex",
                     xSemaphoreTake(mtx_dyn, 0U) == pdPASS);

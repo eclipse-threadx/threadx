@@ -34,7 +34,8 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 #
 #   S32DS_ROOT     the S32 Design Studio installation.  Tried in order: the
 #                  variable, a system-wide install, the per-user layout.
-#   S32Z280_PROBE  the debug probe, as the gdb scripts expect to address it.
+#   S32Z280_PROBE  the debug probe, as the gdb scripts expect to address it:
+#                  s32dbg:<IP address>.  Required, as it has no usual value.
 #   GDB_PY_HOME    the source-built CPython that gdb-py needs; see PYTHONHOME
 #                  below for why the one inside gdb is not enough.
 if [ -n "${S32DS_ROOT:-}" ]; then
@@ -66,7 +67,12 @@ done
 # Resolved here and exported, so the gdb scripts use these values rather than
 # resolving the same defaults again and possibly differently.
 export S32DS_ROOT=$R
-export S32Z280_PROBE=${S32Z280_PROBE:-s32dbg:192.168.50.238}
+if [ -z "${S32Z280_PROBE:-}" ]; then
+    echo "ERROR: Set S32Z280_PROBE to your debug probe, for example:" >&2
+    echo "         S32Z280_PROBE=s32dbg:192.0.2.10 $0 ${1:-}" >&2
+    exit 1
+fi
+export S32Z280_PROBE
 
 echo "S32DS_ROOT    = $R"
 echo "S32Z280_PROBE = $S32Z280_PROBE"

@@ -13,9 +13,7 @@
  * SPDX-License-Identifier: MIT and CC0-1.0
  **************************************************************************/
 
-    .section .data
-    .global __tx_free_memory_start
-__tx_free_memory_start:
+#include "tx_port.h"
 
     .section .text.trap_entry
     .align 4
@@ -25,17 +23,17 @@ __tx_free_memory_start:
     .extern tx_trap_handler
 
 tx_trap_entry:
-    addi sp, sp, -128
+    addi sp, sp, -TX_RISCV_TRAP_FRAME_SIZE
     sw   ra, 112(sp)
     call _tx_thread_context_save
     csrr a0, mcause
     csrr a1, mepc
     csrr a2, mtval
-    addi sp, sp, -4
+    addi sp, sp, -TX_RISCV_TRAP_CALL_FRAME_SIZE
     sw   ra, 0(sp)
     call tx_trap_handler
     lw   ra, 0(sp)
-    addi sp, sp, 4
+    addi sp, sp, TX_RISCV_TRAP_CALL_FRAME_SIZE
     call _tx_thread_context_restore
 1:
     wfi
@@ -47,12 +45,13 @@ tx_trap_entry:
     .extern _tx_thread_system_stack_ptr
     .extern _tx_initialize_unused_memory
     .extern __vector_start
+    .extern _end
 
 _tx_initialize_low_level:
     la   t0, _tx_thread_system_stack_ptr
     sw   sp, 0(t0)
 
-    la   t0, __tx_free_memory_start
+    la   t0, _end
     la   t1, _tx_initialize_unused_memory
     sw   t0, 0(t1)
 

@@ -109,6 +109,7 @@ set(regression_test_cases
     ${SOURCE_DIR}/threadx_time_get_set_test.c
     ${SOURCE_DIR}/threadx_timer_activate_deactivate_test.c
     ${SOURCE_DIR}/threadx_timer_deactivate_accuracy_test.c
+    ${SOURCE_DIR}/threadx_timer_expired_list_test.c
     ${SOURCE_DIR}/threadx_timer_information_test.c
     ${SOURCE_DIR}/threadx_timer_large_timer_accuracy_test.c
     ${SOURCE_DIR}/threadx_timer_multiple_accuracy_test.c
@@ -152,9 +153,14 @@ target_compile_definitions(riscv_test_utility PUBLIC
 target_compile_options(riscv_test_utility PUBLIC -include stdlib.h)
 
 # Helper function to register a test executable with QEMU + CTest.
+# An optional second argument replaces the linker script of the BSP.
 function(register_riscv_test test_name)
+    set(linker_script ${BSP_DIR}/link.lds)
+    if(ARGC GREATER 1)
+        set(linker_script ${ARGV1})
+    endif()
     target_link_options(${test_name} PRIVATE
-        -T ${BSP_DIR}/link.lds -nostartfiles
+        -T ${linker_script} -nostartfiles
         -Wl,--gc-sections)
     add_test(
         NAME ${CMAKE_BUILD_TYPE}::${XLEN_TAG}::${test_name}
@@ -185,3 +191,47 @@ foreach(test_case ${standalone_test_cases})
     target_compile_options(${test_name} PRIVATE -include stdlib.h)
     register_riscv_test(${test_name})
 endforeach()
+
+# S-mode test. TX_RISCV_SMODE selects different CSRs at build time, so this test
+# needs its own kernel library. It also has its own startup code, because the
+# BSP uses M-mode CSRs. The RV32 port has no S-mode support.
+if(THREADX_ARCH STREQUAL "risc-v64")
+    get_target_property(threadx_sources threadx SOURCES)
+    add_library(threadx_smode STATIC ${threadx_sources})
+    target_include_directories(threadx_smode SYSTEM PUBLIC
+        $<TARGET_PROPERTY:threadx,INTERFACE_INCLUDE_DIRECTORIES>)
+    target_compile_definitions(threadx_smode PUBLIC
+        $<TARGET_PROPERTY:threadx,INTERFACE_COMPILE_DEFINITIONS>
+        TX_RISCV_SMODE)
+    # The regression hooks need testcontrol, which this test does not use.
+    target_compile_options(threadx_smode PRIVATE
+        $<TARGET_PROPERTY:threadx,COMPILE_OPTIONS> -UTX_REGRESSION_TEST)
+
+    add_executable(threadx_riscv_smode_context_save_test
+        ${CMAKE_CURRENT_LIST_DIR}/threadx_riscv_smode_context_save_test.c
+        ${CMAKE_CURRENT_LIST_DIR}/threadx_riscv_smode_startup.S)
+    target_link_libraries(threadx_riscv_smode_context_save_test PRIVATE threadx_smode)
+    register_riscv_test(threadx_riscv_smode_context_save_test)
+endif()
+
+# Tests of the port's default _tx_initialize_low_level, which the BSP overrides
+# in every other test. They take only the startup code and the system calls from
+# the BSP. The second one uses a copy of the linker script without _end.
+file(READ ${BSP_DIR}/link.lds link_script)
+string(REPLACE "PROVIDE(_end = .);" "" link_script_no_end "${link_script}")
+if(link_script_no_end STREQUAL link_script)
+    message(FATAL_ERROR "link.lds no longer defines _end as expected")
+endif()
+file(WRITE ${CMAKE_CURRENT_BINARY_DIR}/link_no_end.lds "${link_script_no_end}")
+
+foreach(test_name threadx_riscv_free_memory_test threadx_riscv_free_memory_no_end_test)
+    add_executable(${test_name}
+        ${CMAKE_CURRENT_LIST_DIR}/threadx_riscv_free_memory_test.c
+        ${BSP_DIR}/entry.S
+        ${BSP_DIR}/syscalls.c)
+    target_link_libraries(${test_name} PRIVATE azrtos::threadx)
+endforeach()
+target_compile_definitions(threadx_riscv_free_memory_no_end_test PRIVATE TEST_NO_END_SYMBOL)
+register_riscv_test(threadx_riscv_free_memory_test)
+register_riscv_test(threadx_riscv_free_memory_no_end_test
+    ${CMAKE_CURRENT_BINARY_DIR}/link_no_end.lds)

@@ -24,15 +24,17 @@ model and not an R52 at all.
 2.  Run
 
         S32Z280_ELF=build_s32z/ports/cortex_r52/gnu/example_build/s32z280_evb/s32z280_boot.elf \
+        S32DS_ROOT=<S32 Design Studio installation, the folder holding S32DS/> \
+        S32Z280_PROBE=s32dbg:<IP address of the S32 Debug Probe> \
             arm-none-eabi-gdb-py -batch -x tools/read_identity.gdb
 
-    The host side is not optional and not obvious; see setup.md section 9.  In
-    short: a CCS must be listening on 41475 and it must be the *Windows* CCS,
-    because its code pushes to the probe complete while the Linux CCS's stall
-    after "Sending code ... done".  Under WSL2 mirrored networking both share
-    one port namespace, so a stray Linux CCS silently blocks the Windows one.
-    GTA runs on 45000, and arm-none-eabi-gdb-py needs a source-built Python
-    3.10.11 in PYTHONHOME.
+    The host side is not optional and not obvious.  In short: a CCS must be
+    listening on 41475 and it must be the *Windows* CCS, because its code
+    pushes to the probe complete while the Linux CCS's stall after "Sending
+    code ... done".  Under WSL2 mirrored networking both share one port
+    namespace, so a stray Linux CCS silently blocks the Windows one.  GTA runs
+    on 45000, and arm-none-eabi-gdb-py needs a source-built Python 3.10.11 in
+    PYTHONHOME.
 
 
 3.  Three silicon facts this build exists to encode

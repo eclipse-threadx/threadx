@@ -8,6 +8,7 @@
  *
  * SPDX-License-Identifier: MIT
  **************************************************************************/
+// Portions of this file were generated with AI assistance.
 
 
 /**************************************************************************/
@@ -113,8 +114,24 @@ UINT                active_timer_list;
             if (TX_TIMER_INDIRECT_TO_VOID_POINTER_CONVERT(list_head) < TX_TIMER_INDIRECT_TO_VOID_POINTER_CONVERT(_tx_timer_list_end))
             {
 
-                /* Set the active timer list flag to true.  */
-                active_timer_list =  TX_TRUE;
+                /* A timer waiting to be processed behind others that came due with it still
+                   points to the list it came from, so look for the head of that list among
+                   the timers linked to this one.  */
+                next_timer =  internal_ptr;
+                do
+                {
+
+                    /* Is this the head of the list?  */
+                    if (next_timer == *(list_head))
+                    {
+
+                        /* Set the active timer list flag to true.  */
+                        active_timer_list =  TX_TRUE;
+                    }
+
+                    /* Move to the next timer.  */
+                    next_timer =  next_timer -> tx_timer_internal_active_next;
+                } while ((active_timer_list == TX_FALSE) && (next_timer != internal_ptr));
             }
         }
 

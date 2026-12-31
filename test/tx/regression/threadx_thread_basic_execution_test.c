@@ -84,6 +84,9 @@ static TX_TIMER        timer_0;
 
 
 static UCHAR           not_used_stack[TEST_STACK_SIZE_PRINTF];
+static TX_THREAD       overlap_thread;
+static TX_THREAD       overlap_neighbor;
+static ULONG           overlap_stacks[3][TEST_STACK_SIZE_PRINTF/sizeof(ULONG)];
 
 static unsigned long error =  0;
 static unsigned long timer_executed =  0;
@@ -569,6 +572,84 @@ VOID            (*temp_mutex_release)(TX_THREAD *thread_ptr);
     {
 
         printf("ERROR #8\n");
+        test_control_return(1);
+    }
+
+    /* Create a thread that is never started, with free memory on both sides of its stack.  */
+    status =  tx_thread_create(&overlap_thread, "overlap thread", thread_0_entry, 1,
+            overlap_stacks[1], sizeof(overlap_stacks[1]),
+            16, 16, TX_NO_TIME_SLICE, TX_DONT_START);
+
+    /* Check for status.  */
+    if (status != TX_SUCCESS)
+    {
+
+        printf("ERROR #8a\n");
+        test_control_return(1);
+    }
+
+    /* Attempt to create a thread with a stack that contains the existing stack.  */
+    status =  tx_thread_create(&thread_3, "thread 3", thread_0_entry, 1,
+            overlap_stacks, sizeof(overlap_stacks),
+            16, 16, TX_NO_TIME_SLICE, TX_DONT_START);
+
+    /* Check for status.  */
+    if (status != TX_PTR_ERROR)
+    {
+
+        printf("ERROR #8b\n");
+        test_control_return(1);
+    }
+
+    /* Attempt to create a thread with a stack that starts at the last byte of the existing stack.  */
+    status =  tx_thread_create(&thread_3, "thread 3", thread_0_entry, 1,
+            overlap_thread.tx_thread_stack_end, sizeof(overlap_stacks[2]),
+            16, 16, TX_NO_TIME_SLICE, TX_DONT_START);
+
+    /* Check for status.  */
+    if (status != TX_PTR_ERROR)
+    {
+
+        printf("ERROR #8c\n");
+        test_control_return(1);
+    }
+
+    /* Attempt to create a thread with a stack that ends at the first byte of the existing stack.  */
+    pointer =  (CHAR *) overlap_thread.tx_thread_stack_start;
+    pointer =  pointer - (sizeof(overlap_stacks[0]) - 1);
+    status =  tx_thread_create(&thread_3, "thread 3", thread_0_entry, 1,
+            pointer, sizeof(overlap_stacks[0]),
+            16, 16, TX_NO_TIME_SLICE, TX_DONT_START);
+
+    /* Check for status.  */
+    if (status != TX_PTR_ERROR)
+    {
+
+        printf("ERROR #8d\n");
+        test_control_return(1);
+    }
+
+    /* Stacks that only touch the existing stack on either side must be accepted.  */
+    status =   tx_thread_create(&thread_3, "thread 3", thread_0_entry, 1,
+            overlap_stacks[0], sizeof(overlap_stacks[0]),
+            16, 16, TX_NO_TIME_SLICE, TX_DONT_START);
+    status +=  tx_thread_create(&overlap_neighbor, "overlap neighbor", thread_0_entry, 1,
+            overlap_stacks[2], sizeof(overlap_stacks[2]),
+            16, 16, TX_NO_TIME_SLICE, TX_DONT_START);
+
+    /* Remove the three threads.  */
+    status +=  tx_thread_terminate(&thread_3);
+    status +=  tx_thread_delete(&thread_3);
+    status +=  tx_thread_terminate(&overlap_neighbor);
+    status +=  tx_thread_delete(&overlap_neighbor);
+    status +=  tx_thread_terminate(&overlap_thread);
+    status +=  tx_thread_delete(&overlap_thread);
+
+    /* Check for status.  */
+    if (status != TX_SUCCESS)
+    {
+
+        printf("ERROR #8e\n");
         test_control_return(1);
     }
 
