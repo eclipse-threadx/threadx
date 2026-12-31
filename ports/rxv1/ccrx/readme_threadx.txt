@@ -85,6 +85,18 @@ when entering an ISR. This means that if the ISR uses any of the DSP instruction
 content of the register could be corrupted. Saving and restoring of the accumulator
 can be enabled by adding the -save_acc command line option.
 
+Note: The port saves and restores ACC0 with each thread's context, so its value
+survives preemption, provided every ISR saves the accumulator as described above.
+RXv1 cannot read ACC0 bits 15:0, so only bits 63:16 are preserved. ACC0 does not
+survive function calls, however, calls to ThreadX services such as tx_thread_sleep
+included: MUL, EMUL, EMULU, FMUL and RMPA modify it, and compilers generate them in
+ordinary C code, ThreadX's own included. Code that uses the DSP instructions must
+complete each accumulator sequence without calling functions.
+
+When the port is built with FPU support, FPSW is saved and restored with each
+thread's context as well, so it survives preemption. Like the accumulator, it is not
+guaranteed across function calls, ThreadX service calls included.
+
 
 5.  Improving Performance
 
