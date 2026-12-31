@@ -25,6 +25,7 @@
 #define TX_SOURCE_CODE
 
 #include "tx_api.h"
+#include "tx_byte_pool.h"
 #include "tx_mutex.h"
 #include "tx_queue.h"
 #include "tx_thread.h"
@@ -70,7 +71,8 @@
 UINT  _txm_module_manager_start(TXM_MODULE_INSTANCE *module_instance)
 {
 
-UINT    status;
+UINT                            status;
+TXM_MODULE_ALLOCATED_OBJECT     *object_ptr;
 
 
     /* Determine if the module manager has not been initialized yet.  */
@@ -197,6 +199,25 @@ UINT    status;
 
         /* Delete the callback notification queue.  */
         _tx_queue_delete(&(module_instance -> txm_module_instance_callback_request_queue));
+
+        /* Delete any objects (e.g., user-mode kernel stack) allocated for this module.  */
+        while (module_instance -> txm_module_instance_object_list_count != 0)
+        {
+            /* Pickup the current object pointer.  */
+            object_ptr =  module_instance -> txm_module_instance_object_list_head;
+
+            /* Move the head pointer forward.  */
+            module_instance -> txm_module_instance_object_list_head =  object_ptr -> txm_module_allocated_object_next;
+
+            /* Release the object.  */
+            _tx_byte_release((VOID *) object_ptr);
+
+            /* Decrement count.  */
+            module_instance -> txm_module_instance_object_list_count--;
+        }
+
+        /* Set the allocated list head pointer to NULL.  */
+        module_instance -> txm_module_instance_object_list_head =  TX_NULL;
 
         /* Release the protection mutex.  */
         _tx_mutex_put(&_txm_module_manager_mutex);

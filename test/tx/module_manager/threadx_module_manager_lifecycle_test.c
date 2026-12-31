@@ -786,6 +786,10 @@ TX_TIMER    *owned_timer = TX_NULL;
     test_expect("start_stop_thread terminated on callback thread failure", stub_thread_terminate_calls, 1UL);
     test_expect("start_stop_thread deleted on callback thread failure", stub_thread_delete_calls, 1UL);
     test_expect("callback queue deleted on callback thread failure", stub_queue_delete_calls, 1UL);
+    test_expect("start_stop_thread kernel stack released on callback thread failure", stub_byte_release_calls, 1UL);
+    test_expect("mod_1 lists no object after callback thread failure", mod_1.txm_module_instance_object_list_count, 0UL);
+    test_expect("mod_1 object list is empty after callback thread failure",
+                (ULONG) (mod_1.txm_module_instance_object_list_head == TX_NULL), 1UL);
 
     /* Valid start().  */
     reset_stub_counters();
