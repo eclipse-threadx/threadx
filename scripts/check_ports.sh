@@ -96,9 +96,9 @@ else
     run_generator ./scripts/copy_armv7_m.sh
     run_generator ./scripts/copy_armv8_m.sh
     run_generator ./scripts/copy_module_armv7_m.sh
-    run_generator env -C ports_arch/ARMv7-A ./update.sh --port-sets tx \
+    run_generator env -C ports_arch/ARMv7-A ./update.sh --port-sets tx,tx_smp \
         --copy-common-files --copy-port-files --copy-example --patch-files
-    run_generator env -C ports_arch/ARMv8-A ./update.sh --port-sets tx,tx_smp \
+    run_generator env -C ports_arch/ARMv8-A ./update.sh --port-sets tx,tx_smp,txm,txm_smp \
         --copy-common-files --copy-port-files --copy-example --patch-files
 
     drift="$(git status --porcelain -uno)"
@@ -274,34 +274,52 @@ done < <(grep -Rn "TX_ENABLE_EXECUTION_CHANGE_NOTIFY" ports/cortex_r5/*/src 2>/d
     say "  ok: every Cortex-R5 profiling hook accepts both symbols"
 
 # --------------------------------------------------------------------------
-# 6. Report only: families with no copy script.
+# 6. Cortex-M ports take a pending PendSV before restoring the mask.
 # --------------------------------------------------------------------------
-# These are maintained by hand, so a fix applied to one toolchain can silently
-# miss the others. Nothing here fails the run; it is a prompt to look.
+# A return to the scheduler pends PendSV, unmasks interrupts and restores the
+# caller's mask. The architecture guarantees that PendSV is taken in between
+# only with DSB and ISB after the store and ISB right after unmasking. Without
+# them a thread can run past its suspension point. See issues 516 and 901.
 say ""
-say "== Families with no copy script (report only) =="
+say "== Cortex-M scheduler returns have their barriers =="
 
-if [ "$quiet" -eq 0 ]; then
-    for family in ports/cortex_m0 ports/cortex_m0+ ports/cortex_m23; do
-        [ -d "$family" ] || continue
-        for probe in "dsb sy" "isb sy"; do
-            have=""; missing=""
-            for header in "$family"/*/inc/tx_port.h; do
-                [ -f "$header" ] || continue
-                grep -q "0xE000ED04" "$header" || continue
-                tool="$(basename "$(dirname "$(dirname "$header")")")"
-                if grep -q "$probe" "$header"; then
-                    have="$have $tool"
-                else
-                    missing="$missing $tool"
-                fi
-            done
-            if [ -n "$have" ] && [ -n "$missing" ]; then
-                echo "  $family: \"$probe\" present in$have but absent in$missing"
-            fi
-        done
-    done
-    say "  (nothing above means the toolchains within each family agree)"
+handoff_bad=0
+handoff_seen=0
+while IFS= read -r f; do
+    result="$(awk '
+        BEGIN { want = "" }
+        # In a header, look only at the inline return function.
+        FILENAME ~ /\.h$/ && /_tx_thread_system_return_inline\(void\)/ { body = 1; next }
+        FILENAME ~ /\.h$/ && !body { next }
+        FILENAME ~ /\.h$/ && /^}/ { body = 0 }
+        { line = tolower($0); sub(/(\/\/|;[ \t]|@).*/, "", line) }
+        line ~ /^[ \t]*$/ || line ~ /__schedule_barrier|^[ \t]*#/ { next }
+        # Two #if branches may unmask in their own way and share one ISB.
+        want == "isb" && unmask && line ~ /__enable_interrupts\(\)/ { next }
+        want != "" {
+            unmask = 0
+            if (line !~ want) { print FNR; exit }
+            want = (want == "dsb" && line !~ /isb/) ? "isb" : ""
+            next
+        }
+        line ~ /0xe000ed04\) *=|^[ \t]+str[ \t]+r0, \[r1/ { want = "dsb"; pends++ }
+        line ~ /__set_basepri_value\(0\)|__enable_(irq|interrupts?)\(\)|^[ \t]+cpsie|^[ \t]+msr[ \t]+basepri, r0/ {
+            want = "isb"; unmask = 1; opens++
+        }
+        END { if (want != "" || pends == 0 || opens < pends) { print "end" } }
+    ' "$f")"
+    handoff_seen=$((handoff_seen + 1))
+    if [ -n "$result" ]; then
+        fail "$f: scheduler return lacks a barrier (line ${result%%$'\n'*})"
+        handoff_bad=$((handoff_bad + 1))
+    fi
+done < <(find ports/cortex_m* ports_module/cortex_m* ports_arch/ARMv7-M ports_arch/ARMv8-M \
+         -type f \( -path "*/inc/tx_port.h" -o -iname "tx_thread_system_return.s" \) | sort)
+
+if [ "$handoff_seen" -eq 0 ]; then
+    fail "no Cortex-M scheduler return found to check"
+elif [ "$handoff_bad" -eq 0 ]; then
+    say "  ok: $handoff_seen files have the barriers"
 fi
 
 # --------------------------------------------------------------------------

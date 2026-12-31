@@ -8,6 +8,7 @@
  *
  * SPDX-License-Identifier: MIT
  **************************************************************************/
+// Portions of this file were generated with AI assistance.
 
 
 /**************************************************************************/
@@ -44,7 +45,7 @@
 /*                                                                        */
 /*  INPUT                                                                 */
 /*                                                                        */
-/*    memory_ptr                            Memory pointer to return      */
+/*    memory_ptr                            POSIX heap allocation         */
 /*                                                                        */
 /*  OUTPUT                                                                */
 /*                                                                        */
@@ -53,7 +54,6 @@
 /*  CALLS                                                                 */
 /*                                                                        */
 /*    tx_byte_release                       Release the memory            */
-/*    posix_internal_error                  internal error handler        */
 /*                                                                        */
 /*  CALLED BY                                                             */
 /*                                                                        */
@@ -63,14 +63,21 @@
 VOID posix_memory_release(VOID * memory_ptr)
 {
 
-    /* Check if memory_ptr is part of the POSIX byte pool,
-     * if not just return  */
-    if (((CHAR *)memory_ptr >=
-                (CHAR *)&posix_heap_byte_pool.tx_byte_pool_start)  ||
-        ((CHAR *)memory_ptr <=
-                (CHAR *)posix_heap_byte_pool.tx_byte_pool_start
-                      + posix_heap_byte_pool.tx_byte_pool_size)) {
-      tx_byte_release(memory_ptr);
+const ALIGN_TYPE pool_start = (ALIGN_TYPE) posix_heap_byte_pool.tx_byte_pool_start;
+const ALIGN_TYPE address = (ALIGN_TYPE) memory_ptr;
+const ALIGN_TYPE header_size = (ALIGN_TYPE) (sizeof(UCHAR *) + sizeof(ALIGN_TYPE));
+ALIGN_TYPE offset;
+
+    if (address >= pool_start)
+    {
+        offset = address - pool_start;
+
+        /* The allocator reads a block header immediately before the payload.  */
+        if ((offset >= header_size) &&
+            (offset < (ALIGN_TYPE) posix_heap_byte_pool.tx_byte_pool_size))
+        {
+            (void) tx_byte_release(memory_ptr);
+        }
     }
 
     /* Return to caller.  */

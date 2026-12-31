@@ -1,46 +1,39 @@
-                  Microsoft's Azure RTOS ThreadX for Cortex-A35
+                       Eclipse ThreadX SMP for Cortex-A35
 
-                         Using the ARM GNU Compiler & DS
+                           Using the Arm GNU Toolchain
 
-1. Import the ThreadX Projects
+1.  Configuring the ThreadX SMP Build
 
-In order to build the ThreadX SMP library and the ThreadX SMP demonstration, first import
-the 'tx' and 'sample_threadx' projects (located in the "example_build" directory)
-into your DS workspace.
+Configure CMake from the repository root using cmake/cortex_a35.cmake as
+the toolchain file and set THREADX_SMP=ON. See example_build/readme.md
+for the tools and commands.
 
 
 2.  Building the ThreadX SMP run-time Library
 
-Building the ThreadX SMP library is easy; simply select the Eclipse project file
-"tx" and then select the build button. You should now observe the compilation
-and assembly of the ThreadX SMP library. This project build produces the ThreadX SMP
-library file tx.a.
+Build the CMake target threadx to produce libthreadx.a.
 
 
 3.  Demonstration System
 
-The ThreadX SMP demonstration is designed to execute under the DS-5 debugger on the
-'Debug Cortex-A35x4 SMP' FVP which must be downloaded from the ARM website and
-requires a license.
-
-Building the demonstration is easy; simply select the sample_threadx project, and
-select the build button. Next, in the sample_threadx project, right-click on the
-sample_threadx.launch file and select 'Debug As -> sample_threadx'.  The debugger is
-setup for the Cortex-35x4 SMP FVP, so selecting "Debug" will launch the FVP, load
-the sample_threadx.axf ELF file and run to main. You are now ready to execute the
-ThreadX SMP demonstration.
+The CMake example in example_build runs on the QEMU virt machine with
+four Cortex-A35 cores. It supplies startup code, exception vectors,
+interrupt controller and timer drivers, and a linker script. See
+example_build/readme.md for the build and test commands.
 
 
 4.  System Initialization
 
-The entry point in ThreadX SMP for the Cortex-A35 using GCC tools is at label
-"start64". This is defined within the GCC compiler's startup code. In addition,
-this is where all static and global pre-set C variable initialization processing
-takes place.
+The QEMU example starts the primary at example_reset in example_build/boot.S.
+The primary clears zero-initialized storage, initializes the board and starts
+the other cores through PSCI. Each core has separate startup and exception
+stacks and enters EL1 from EL2 when needed. The primary calls tx_kernel_enter
+and the secondary cores enter _tx_thread_smp_initialize_wait.
 
-The ThreadX SMP tx_initialize_low_level.s file is responsible for determining the
-first available RAM address for use by the application, which is supplied as the
-sole input parameter to your application definition function, tx_application_define.
+The port's src/tx_initialize_low_level.S saves the system stack pointer and
+uses the linker-defined symbol __top_of_ram as the first available RAM address.
+ThreadX passes that address to tx_application_define. The QEMU example reserves
+its application storage statically.
 
 
 5.  Register Usage and Stack Frames
@@ -182,10 +175,8 @@ FP enabled and TX_THREAD.tx_thread_fp_enable == 1:
 
 6.  Improving Performance
 
-The distribution version of ThreadX SMP is built without any compiler optimizations.
-This makes it easy to debug because you can trace or set breakpoints inside of
-ThreadX SMP itself. Of course, this costs some performance. To make it run faster,
-you can change the project settings to the desired compiler optimization level.
+Select the compiler optimization level with CMAKE_BUILD_TYPE. For example,
+use Debug to step through ThreadX SMP or Release for an optimized build.
 
 In addition, you can eliminate the ThreadX SMP basic API error checking by
 compiling your application code with the symbol TX_DISABLE_ERROR_CHECKING

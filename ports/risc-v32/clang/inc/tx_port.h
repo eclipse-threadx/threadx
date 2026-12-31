@@ -8,6 +8,8 @@
  * SPDX-License-Identifier: MIT
  **************************************************************************/
 
+/* Portions of this file were generated with AI assistance. */
+
 
 /**************************************************************************/
 /**************************************************************************/
@@ -43,6 +45,11 @@
 /*    file to guarantee consistency in the interface and functionality.   */
 /*                                                                        */
 /**************************************************************************/
+
+/* Clang builds the GNU assembly sources with this include directory. */
+#ifdef __ASSEMBLER__
+#include "../../gnu/inc/tx_port.h"
+#endif
 
 #ifndef TX_PORT_H
 #define TX_PORT_H

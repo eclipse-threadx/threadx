@@ -136,20 +136,12 @@ UINT            first_bit_set;
 ULONG           local_priority_map;
 UINT            next_priority;
 
-    local_priority_map =  _tx_thread_priority_maps[0];
-    local_priority_map =  local_priority_map >> priority;
-    next_priority =  priority;
-    if (local_priority_map == ((ULONG) 0))
+    next_priority =  ((UINT) TX_MAX_PRIORITIES);
+    if (priority < ((UINT) TX_MAX_PRIORITIES))
     {
-        next_priority =  ((UINT) TX_MAX_PRIORITIES);
-    }
-    else
-    {
-        if (next_priority >= ((UINT) TX_MAX_PRIORITIES))
-        {
-            next_priority =  ((UINT) TX_MAX_PRIORITIES);
-        }
-        else
+        local_priority_map =  _tx_thread_priority_maps[0];
+        local_priority_map =  local_priority_map >> priority;
+        if (local_priority_map != ((ULONG) 0))
         {
             TX_LOWEST_SET_BIT_CALCULATE(local_priority_map, first_bit_set)
             next_priority =  priority + first_bit_set;
@@ -1127,3 +1119,57 @@ UINT            map_index;
 #endif
 
 
+#ifdef TX_THREAD_SMP_RELEASE_WAIT_ENABLE
+
+/* Define the routine to wait until no core holds a terminated or completed thread. The caller must not own
+   the protection, since an ISR on the thread's core may need it before that core can switch threads.  */
+
+VOID  _tx_thread_smp_release_wait(TX_THREAD *thread_ptr)
+{
+
+volatile ULONG          *ready_ptr;
+#ifdef TX_THREAD_SMP_INTER_CORE_INTERRUPT
+TX_THREAD *volatile     *current_ptr;
+UINT                    core;
+UINT                    core_found;
+
+
+    /* Setup pointer to the current thread list, which the other cores update.  */
+    current_ptr =  &_tx_thread_current_ptr[0];
+
+    /* The core that holds the thread has not been found yet.  */
+    core_found =  TX_FALSE;
+#endif
+
+    /* Setup pointer to the ready bit, which the core sets once the thread's context is saved.  */
+    ready_ptr =  &(thread_ptr -> tx_thread_smp_core_control);
+
+    /* Loop until the thread's ready bit is set.  */
+    while (*ready_ptr == ((ULONG) 0))
+    {
+
+#ifdef TX_THREAD_SMP_INTER_CORE_INTERRUPT
+
+        /* Determine if the core that holds the thread still has to be found.  */
+        if (core_found == TX_FALSE)
+        {
+
+            /* Yes, look at each core.  */
+            for (core = ((UINT) 0); core < ((UINT) TX_THREAD_SMP_MAX_CORES); core++)
+            {
+
+                /* Is the thread on this core?  */
+                if (current_ptr[core] == thread_ptr)
+                {
+
+                    /* Yes, preempt the core once. The preemption requested by the suspension is missed
+                       if this core was still scheduling the thread at that time.  */
+                    _tx_thread_smp_core_preempt(core);
+                    core_found =  TX_TRUE;
+                }
+            }
+        }
+#endif
+    }
+}
+#endif

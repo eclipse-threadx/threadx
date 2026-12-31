@@ -38,6 +38,11 @@ each error path gives back precisely what it took.
 | `txfr_queue_create_test` | `xQueueCreate`, `xQueueCreateStatic`, `vQueueDelete` |
 | `txfr_task_create_test` | `xTaskCreate`, `xTaskCreateStatic` |
 | `txfr_sync_create_test` | semaphores, mutexes, event groups and timers |
+| `txfr_delay_until_test` | `vTaskDelayUntil` deadlines, catch-up and tick wraparound |
+
+The delay test wraps `_tx_time_get` and `_tx_thread_sleep` only in its own
+executable. It checks the requested sleep and the next scheduled wake time
+without relying on host timing or waiting for the tick counter to wrap.
 
 ## How the fault injection works
 

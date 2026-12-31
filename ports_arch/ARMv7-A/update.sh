@@ -20,7 +20,7 @@
 # equivalent: same cores, same compilers, same copy sets and the same patches.
 #
 # To update the ThreadX ports for the source tree:
-#     ./update.sh --port-sets tx --copy-common-files --copy-port-files \
+#     ./update.sh --port-sets tx,tx_smp --copy-common-files --copy-port-files \
 #                 --copy-example --patch-files
 #
 # To update the ThreadX ports for the test tree:
@@ -28,10 +28,8 @@
 #                 --copy-example --copy-validation-test --copy-regression-test \
 #                 --patch-files
 #
-# --copy-example, --copy-validation-test and --copy-regression-test are
-# accepted and ignored, exactly as in update.ps1, where they are declared as
-# parameters but never consulted. They are kept so that both scripts take the
-# same command line.
+# --copy-validation-test and --copy-regression-test are accepted without
+# generating tests, matching the PowerShell command line.
 
 set -eu
 
@@ -43,6 +41,7 @@ compilers="ac6 gnu"
 port_sets=""
 copy_common_files=0
 copy_port_files=0
+copy_example=0
 patch_files=0
 
 usage() {
@@ -60,8 +59,8 @@ while [ "$#" -gt 0 ]; do
         --copy-common-files)    copy_common_files=1; shift ;;
         --copy-port-files)      copy_port_files=1;   shift ;;
         --patch-files)          patch_files=1;       shift ;;
-        # Accepted and ignored, as in update.ps1.
-        --copy-example|--copy-validation-test|--copy-regression-test) shift ;;
+        --copy-example)         copy_example=1; shift ;;
+        --copy-validation-test|--copy-regression-test) shift ;;
         -h|--help)              usage 0 ;;
         *) echo "Error: unknown option '$1'" >&2; usage ;;
     esac
@@ -112,7 +111,12 @@ for port_set in ${port_sets}; do
     for core in ${cores}; do
         case "${port_set}" in
             tx)      core_directory="../../ports/${core}" ;;
-            tx_smp)  core_directory="../../ports_smp/${core}_smp" ;;
+            tx_smp)
+                # SMP libraries are maintained in their port directories.
+                [ "${copy_example}" -eq 1 ] || continue
+                case "${core}" in cortex_a5|cortex_a7|cortex_a9) ;; *) continue ;; esac
+                core_directory="../../ports_smp/${core}_smp"
+                ;;
             txm)     core_directory="../../ports_module/${core}" ;;
             txm_smp) core_directory="../../ports_module_smp/${core}_smp" ;;
         esac
@@ -122,40 +126,66 @@ for port_set in ${port_sets}; do
         core_short_upper="$(printf '%s' "${core_short}" | tr '[:lower:]' '[:upper:]')"
 
         for compiler in ${compilers}; do
+            if [ "${port_set}" = tx_smp ] && [ "${compiler}" != gnu ]; then
+                continue
+            fi
             destination_directory="${core_directory}/${compiler}"
             mkdir -p "${destination_directory}"
 
-            if [ "${copy_common_files}" -eq 1 ]; then
-                copy_files "threadx/common" "${destination_directory}"
+            if [ "${port_set}" != tx_smp ] && [ "${copy_common_files}" -eq 1 ]; then
+                if [ "${port_set}" = "tx" ] && [ "${compiler}" = "gnu" ]; then
+                    cp -Rf threadx/common/inc threadx/common/src "${destination_directory}/"
+                else
+                    copy_files "threadx/common" "${destination_directory}"
+                fi
             fi
 
-            if [ "${copy_port_files}" -eq 1 ]; then
+            if [ "${port_set}" != tx_smp ] && [ "${copy_port_files}" -eq 1 ]; then
                 copy_files "threadx/ports/${compiler}" "${destination_directory}"
             fi
 
-            if [ "${port_set}" = "tx_smp" ]; then
-                if [ "${copy_common_files}" -eq 1 ]; then
-                    copy_files "threadx_smp/common" "${destination_directory}"
+            if { [ "${port_set}" = tx ] || [ "${port_set}" = tx_smp ]; } &&
+               [ "${compiler}" = gnu ] &&
+               [ "${copy_example}" -eq 1 ]; then
+                qemu_core="${core_short_lower}"
+                machine=virt
+                case "${core}" in
+                    cortex_a5|cortex_a9) qemu_core=a9; machine=vexpress-a9 ;;
+                    cortex_a8) machine=realview-pb-a8 ;;
+                    cortex_a12|cortex_a17) qemu_core=a15 ;;
+                esac
+                if [ "${qemu_core}" = "${core_short_lower}" ]; then
+                    model_note="QEMU emulates Cortex-${core_short_upper} directly."
+                else
+                    model_note="QEMU uses Cortex-${qemu_core^^} as a stand-in for Cortex-${core_short_upper}."
                 fi
-                if [ "${copy_port_files}" -eq 1 ]; then
-                    copy_files "threadx_smp/ports/${compiler}" "${destination_directory}"
+                example_directory="${destination_directory}/example_build"
+                mkdir -p "${example_directory}"
+                if [ "${port_set}" = tx_smp ]; then
+                    for file in threadx/example/gnu/*; do
+                        case "${file##*/}" in boot.S|readme.md) continue ;; esac
+                        cp -f "${file}" "${example_directory}/"
+                    done
+                    copy_files "threadx_smp/example/gnu" "${example_directory}"
+                    if [ "${machine}" = virt ]; then
+                        startup_note="Core 0 starts the other cores through PSCI on GICv2 virt with virtualization disabled."
+                    else
+                        startup_note="All four cores start at the ELF entry point, and core 0 releases them after initializing shared memory."
+                    fi
+                    patch_file "${example_directory}/readme.md" "@STARTUP_NOTE@" "${startup_note}"
+                else
+                    copy_files "threadx/example/gnu" "${example_directory}"
                 fi
+                patch_file "${example_directory}/readme.md" "@TARGET@" "${core_short_upper}"
+                patch_file "${example_directory}/readme.md" "@CORE@" "${core_short_lower}"
+                patch_file "${example_directory}/readme.md" "@MACHINE@" "${machine}"
+                patch_file "${example_directory}/readme.md" "@MODEL_NOTE@" "${model_note}"
             fi
 
-            if [ "${patch_files}" -eq 1 ]; then
-                sample_cproject="${destination_directory}/example_build/sample_threadx/.cproject"
-                patch_file "${sample_cproject}" 'value="cortex-a7"' "value=\"cortex-${core_short_lower}\""
-                patch_file "${sample_cproject}" 'Cortex-A7.NoFPU' "Cortex-${core_short_upper}.NoFPU"
-
+            if [ "${port_set}" != tx_smp ] && [ "${patch_files}" -eq 1 ]; then
                 tx_cproject="${destination_directory}/example_build/tx/.cproject"
                 patch_file "${tx_cproject}" 'value="cortex-a7"' "value=\"cortex-${core_short_lower}\""
                 patch_file "${tx_cproject}" 'Cortex-A7.NoFPU' "Cortex-${core_short_upper}.NoFPU"
-
-                launch="${destination_directory}/example_build/sample_threadx/sample_threadx.launch"
-                patch_file "${launch}" 'Debug Cortex-A7'    "Debug Cortex-${core_short_upper}"
-                patch_file "${launch}" 'VE_Cortex_A7x1'     "VE_Cortex_${core_short_upper}x1"
-                patch_file "${launch}" 've_cortex_a7x1'     "ve_cortex_${core_short_lower}x1"
-                patch_file "${launch}" 'FVP_VE_Cortex-A7x1' "FVP_VE_Cortex-${core_short_upper}x1"
             fi
         done
     done

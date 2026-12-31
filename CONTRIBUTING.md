@@ -93,6 +93,7 @@ The scripts below are thin entry points to the CMake and CTest projects under `t
 | `scripts/build_smp.sh`, `scripts/test_smp.sh` | The SMP kernel regression suite across its build configurations. |
 | `scripts/build_freertos.sh`, `scripts/test_freertos.sh` | The FreeRTOS compatibility layer. |
 | `scripts/build_tx_riscv.sh`, `scripts/test_tx_riscv.sh` | The RISC-V kernel port; install its toolchain with `scripts/install_riscv.sh`. |
+| `scripts/build_tx_rx.sh`, `scripts/test_tx_rx.sh` | The RXv1 GNU kernel port on QEMU's `gdbsim-r5f562n8`; `scripts/install_rx.sh` installs QEMU and builds Renesas' GNURX from its published sources. An installed GNURX works too, if `rx-elf-gcc` is on `PATH`. With `RX_ARCHES="rxv2 rxv3"` they cover the RXv2 and RXv3 GNU ports on the same machine; those need the QEMU that `scripts/install_qemu_rx.sh` builds from a QEMU fork with RXv2 support added for testing; the script names the fork and the pinned commit. |
 | `scripts/build_posix.sh`, `scripts/test_posix.sh` | The POSIX compatibility layer on RISC-V. |
 | `scripts/build_tx.ps1`, `scripts/test_tx.ps1` | The Windows single-core simulator (`win32` or `win64`). |
 | `scripts/build_smp.ps1`, `scripts/test_smp.ps1` | The Windows SMP simulator (`win64`). |
@@ -116,9 +117,7 @@ ThreadX has six directly triggered GitHub Actions workflows and one reusable reg
 | `clang_check.yml` | Arm port assembly, C compilation, and example links with Arm Toolchain for Embedded. |
 | `ci_cortex_m.yml` | CMake and Ninja cross-builds for selected Cortex-M ports. |
 | `ports_arch_check.yml` | Generated-port consistency and port-tree checks. |
-| `r52_fvp.yml` | Cortex-R52 builds and FVP execution when the model is configured. |
-
-The Armv8-R AEM FVP is distributed behind a click-through licence. If the `FVP_AEMV8R_URL` repository variable is unset, the Cortex-R52 workflow builds the images but reports that it did not execute them. A green build in that state is not a runtime test.
+| `r52_fvp.yml` | Cortex-R52 builds, and execution of the FVP images on the Armv8-R AEM FVP. |
 
 ## Pull request acceptance criteria
 

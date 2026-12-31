@@ -31,7 +31,6 @@ IF /I "%1" EQU "TX" SET FLAG_DO_WHICH=TX
 IF /I "%1" EQU "TXM" SET FLAG_DO_WHICH=TXM
 IF "%FLAG_DO_WHICH%"=="" GOTO PRINT_USAGE_AND_EXIT
 CALL :DBG_MSG "FLAG_DO_WHICH: %FLAG_DO_WHICH%"
-SET FLAG_GHS=0
 SET FLAG_IAR=0
 SET FLAG_AC5=0
 SET FLAG_AC6=0
@@ -43,14 +42,12 @@ SHIFT
 IF /I "%1" EQU "" GOTO GROUP_PARAMS_PARSED
 IF /I "%1" EQU "ALL" (
     SET FLAG_IAR=1
-    SET FLAG_GHS=1
     SET FLAG_AC5=1
     SET FLAG_AC6=1
     SET FLAG_KUV=1
     SET FLAG_GNU=1
 )
 IF /I "%1" EQU "IAR" SET FLAG_IAR=1
-IF /I "%1" EQU "GHS" SET FLAG_GHS=1
 IF /I "%1" EQU "AC5" SET FLAG_AC5=1
 IF /I "%1" EQU "AC6" SET FLAG_AC6=1
 IF /I "%1" EQU "KUV" SET FLAG_KUV=1
@@ -59,7 +56,6 @@ GOTO PARSE_GROUP_PARAMS
 CALL :DBG_MSG "Groups parsed."
 :GROUP_PARAMS_PARSED
 CALL :DBG_MSG "FLAG_IAR: %FLAG_IAR%"
-CALL :DBG_MSG "FLAG_GHS: %FLAG_GHS%"
 CALL :DBG_MSG "FLAG_AC5: %FLAG_AC5%"
 CALL :DBG_MSG "FLAG_AC6: %FLAG_AC6%"
 CALL :DBG_MSG "FLAG_KUV: %FLAG_KUV%"
@@ -68,10 +64,6 @@ CALL :DBG_MSG "Parameters parsed."
 
 IF %FLAG_IAR% EQU 1 (
     CALL azrtos_setenv_iar.bat
-    IF %ERRORLEVEL% NEQ 0 GOTO :SETENV_ERROR
-)
-IF %FLAG_GHS% EQU 1 (
-    CALL azrtos_setenv_ghs.bat
     IF %ERRORLEVEL% NEQ 0 GOTO :SETENV_ERROR
 )
 IF %FLAG_AC5% EQU 1 (
@@ -121,18 +113,6 @@ IF %FLAG_DO_WHICH%==TX (
         CALL :DO_DIR IAR CORTEX_ARM9 %AZRTOS_REPO_DIR%\ports\arm9\iar\example_build
         CALL :DO_DIR IAR CORTEX_ARM11 %AZRTOS_REPO_DIR%\ports\arm11\iar\example_build
         REM CALL :DO_DIR IAR RISC_V32 %AZRTOS_REPO_DIR%\ports\risc-v32\iar\example_build
-    )
-    IF %FLAG_GHS%==1 (
-        CALL :DO_DIR GHS CORTEX_M3 %AZRTOS_REPO_DIR%\ports\cortex_m3\ghs\example_build
-        CALL :DO_DIR GHS CORTEX_M4 %AZRTOS_REPO_DIR%\ports\cortex_m4\ghs\example_build
-        CALL :DO_DIR GHS CORTEX_M7 %AZRTOS_REPO_DIR%\ports\cortex_m7\ghs\example_build
-        CALL :DO_DIR GHS CORTEX_R4 %AZRTOS_REPO_DIR%\ports\cortex_r4\ghs\example_build
-        CALL :DO_DIR GHS CORTEX_R5 %AZRTOS_REPO_DIR%\ports\cortex_r5\ghs\example_build
-        CALL :DO_DIR GHS CORTEX_R7 %AZRTOS_REPO_DIR%\ports\cortex_r7\ghs\example_build
-        CALL :DO_DIR GHS CORTEX_A5 %AZRTOS_REPO_DIR%\ports\cortex_a5\ghs\example_build
-        CALL :DO_DIR GHS CORTEX_A7 %AZRTOS_REPO_DIR%\ports\cortex_a7\ghs\example_build
-        CALL :DO_DIR GHS CORTEX_A8 %AZRTOS_REPO_DIR%\ports\cortex_a8\ghs\example_build
-        CALL :DO_DIR GHS CORTEX_A9 %AZRTOS_REPO_DIR%\ports\cortex_a9\ghs\example_build
     )
     IF %FLAG_AC5%==1 (
         CALL :DO_DIR AC5 CORTEX_M4 %AZRTOS_REPO_DIR%\ports\cortex_m4\ac5\example_build
@@ -221,7 +201,6 @@ ECHO Performs the selected operation on ThreadX or ThreadX Modules examples in o
 ECHO where group is one of the following:
 ECHO ALL -- ALL examples
 ECHO IAR -- IAR Embedded Workbench examples
-ECHO GHS -- Green Hills Software examples
 ECHO AC5 -- ARM Developer Studio 5 examples
 ECHO AC6 -- ARM Developer Studio 6 examples
 ECHO KUV -- KEIL uVision

@@ -62,12 +62,16 @@ if(MSVC)
   set(transition_kernel_compile_options
       "/FI${SOURCE_DIR}/threadx_thread_transition_host_test_port.h")
   set(transition_undefine_options /UTX_ENABLE_EVENT_TRACE
-                                  /UTX_ENABLE_EVENT_LOG)
+                                  /UTX_ENABLE_EVENT_LOG
+                                  /UTX_SAFETY_CRITICAL
+                                  /UTX_SAFETY_CRITICAL_BUILD_CHECK)
 else()
   set(transition_kernel_compile_options
       "-include;${SOURCE_DIR}/threadx_thread_transition_host_test_port.h")
   set(transition_undefine_options -UTX_ENABLE_EVENT_TRACE
-                                  -UTX_ENABLE_EVENT_LOG)
+                                  -UTX_ENABLE_EVENT_LOG
+                                  -UTX_SAFETY_CRITICAL
+                                  -UTX_SAFETY_CRITICAL_BUILD_CHECK)
 endif()
 
 set_source_files_properties(
@@ -111,8 +115,8 @@ foreach(configuration ${transition_configurations})
   # This directory is configured once per build configuration of the tree, so
   # these executables inherit whichever feature macros that configuration sets --
   # which is useful, since it means the two configurations above are also seen in
-  # combination with stack checking and with the other four. The one that cannot
-  # be inherited is event tracing: the trace macros in these sources reference the
+  # combination with stack checking and with the other four. Event tracing
+  # cannot be inherited: the trace macros in these sources reference the
   # trace component's buffer and registry, and this harness links four kernel
   # sources rather than the library, so the references would not resolve. The
   # trace insertions in these same sources are covered by the tree's own
@@ -120,8 +124,12 @@ foreach(configuration ${transition_configurations})
   # lost by turning tracing off here. Event logging is turned off for the same
   # reason; no configuration of the tree enables it.
   #
+  # Safety-critical build checks reject options these tests exercise. The
+  # kernel entry point that defines the exception handler is also outside
+  # this harness.
+  #
   # The undefine options have to reach the test source as well as the kernel sources,
-  # because TX_ENABLE_EVENT_TRACE is visible to tx_api.h and the two must agree on
+  # because these macros are visible to tx_api.h and the two must agree on
   # what the headers declare. Target compile options land after the directory's
   # definition flags on the command line, which is what makes them effective.
   target_compile_options(${test_target} PRIVATE ${transition_undefine_options})

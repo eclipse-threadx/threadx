@@ -34,6 +34,12 @@ on:
       - 'ports/cortex_m3/gnu/**'
       - 'ports/cortex_m4/gnu/**'
       - 'ports/cortex_m7/gnu/**'
+      - 'ports_module/cortex_m0+/gnu/**'
+      - 'ports_module/cortex_m3/gnu/**'
+      - 'ports_module/cortex_m4/gnu/**'
+      - 'ports_module/cortex_m7/gnu/**'
+      - 'common_modules/**'
+      - 'CMakeLists.txt'
 
 jobs:
   build:
@@ -89,7 +95,7 @@ jobs:
         echo "$GITHUB_WORKSPACE/toolchain/arm-gnu-toolchain-${GCC_VERSION}-x86_64-${GCC_TARGET}/bin" >> "$GITHUB_PATH"
 
     # Only reaches apt if the runner image has stopped shipping ninja. This
-    # repository has already paid for unguarded apt calls: scripts/install.sh
+    # repository has already paid for unguarded apt calls: scripts/tx_ci_common.sh
     # carries a long comment about apt-get update stalling for over two hours
     # and taking whole regression runs with it. Do not turn this into an
     # unconditional install.
@@ -99,8 +105,9 @@ jobs:
         if command -v ninja >/dev/null 2>&1; then
           ninja --version
         else
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends ninja-build
+          . scripts/ci_apt.sh
+          ci_apt_update
+          ci_apt_install --no-install-recommends ninja-build
         fi
 
     - name: Report the toolchain version
@@ -111,3 +118,11 @@ jobs:
 
     - name: Compile and link
       run: cmake --build ./build
+
+    - name: Prepare build system (module manager)
+      run: cmake -Bbuild-mm -DCMAKE_TOOLCHAIN_FILE=./cmake/cortex_m${{ matrix.port }}.cmake -DTHREADX_MODULE_MANAGER=ON -GNinja .
+
+    - name: Compile and link (module manager)
+      run: |
+        cmake --build ./build-mm
+        cmake --build ./build-mm --target threadx-module-manager-consumer-check

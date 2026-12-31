@@ -56,10 +56,37 @@ static TX_THREAD       thread_2;
 static TX_THREAD       thread_3;
 static TX_THREAD       test_thread;
 
+#if !defined(TX_INLINE_THREAD_RESUME_SUSPEND) && !defined(TX_NOT_INTERRUPTABLE)
+static TX_THREAD       resume_high_thread;
+static TX_THREAD       resume_low_thread;
+static ULONG           resume_high_stack[2048];
+static ULONG           resume_low_stack[2048];
+static volatile ULONG  resume_high_counter = 0;
+
+static void    resume_high_entry(ULONG thread_input)
+{
+    if (thread_input == 0UL)
+    {
+        resume_high_counter++;
+    }
+}
+
+static void    resume_low_entry(ULONG thread_input)
+{
+    if (thread_input != 0UL)
+    {
+        resume_high_counter++;
+    }
+}
+#endif
+
 static TX_TIMER        timer_0;
 
 
 static UCHAR           not_used_stack[TEST_STACK_SIZE_PRINTF];
+static TX_THREAD       overlap_thread;
+static TX_THREAD       overlap_neighbor;
+static ULONG           overlap_stacks[3][TEST_STACK_SIZE_PRINTF/sizeof(ULONG)];
 
 static unsigned long error =  0;
 static unsigned long timer_executed =  0;
@@ -548,6 +575,84 @@ VOID            (*temp_mutex_release)(TX_THREAD *thread_ptr);
         test_control_return(1);
     }
 
+    /* Create a thread that is never started, with free memory on both sides of its stack.  */
+    status =  tx_thread_create(&overlap_thread, "overlap thread", thread_0_entry, 1,
+            overlap_stacks[1], sizeof(overlap_stacks[1]),
+            16, 16, TX_NO_TIME_SLICE, TX_DONT_START);
+
+    /* Check for status.  */
+    if (status != TX_SUCCESS)
+    {
+
+        printf("ERROR #8a\n");
+        test_control_return(1);
+    }
+
+    /* Attempt to create a thread with a stack that contains the existing stack.  */
+    status =  tx_thread_create(&thread_3, "thread 3", thread_0_entry, 1,
+            overlap_stacks, sizeof(overlap_stacks),
+            16, 16, TX_NO_TIME_SLICE, TX_DONT_START);
+
+    /* Check for status.  */
+    if (status != TX_PTR_ERROR)
+    {
+
+        printf("ERROR #8b\n");
+        test_control_return(1);
+    }
+
+    /* Attempt to create a thread with a stack that starts at the last byte of the existing stack.  */
+    status =  tx_thread_create(&thread_3, "thread 3", thread_0_entry, 1,
+            overlap_thread.tx_thread_stack_end, sizeof(overlap_stacks[2]),
+            16, 16, TX_NO_TIME_SLICE, TX_DONT_START);
+
+    /* Check for status.  */
+    if (status != TX_PTR_ERROR)
+    {
+
+        printf("ERROR #8c\n");
+        test_control_return(1);
+    }
+
+    /* Attempt to create a thread with a stack that ends at the first byte of the existing stack.  */
+    pointer =  (CHAR *) overlap_thread.tx_thread_stack_start;
+    pointer =  pointer - (sizeof(overlap_stacks[0]) - 1);
+    status =  tx_thread_create(&thread_3, "thread 3", thread_0_entry, 1,
+            pointer, sizeof(overlap_stacks[0]),
+            16, 16, TX_NO_TIME_SLICE, TX_DONT_START);
+
+    /* Check for status.  */
+    if (status != TX_PTR_ERROR)
+    {
+
+        printf("ERROR #8d\n");
+        test_control_return(1);
+    }
+
+    /* Stacks that only touch the existing stack on either side must be accepted.  */
+    status =   tx_thread_create(&thread_3, "thread 3", thread_0_entry, 1,
+            overlap_stacks[0], sizeof(overlap_stacks[0]),
+            16, 16, TX_NO_TIME_SLICE, TX_DONT_START);
+    status +=  tx_thread_create(&overlap_neighbor, "overlap neighbor", thread_0_entry, 1,
+            overlap_stacks[2], sizeof(overlap_stacks[2]),
+            16, 16, TX_NO_TIME_SLICE, TX_DONT_START);
+
+    /* Remove the three threads.  */
+    status +=  tx_thread_terminate(&thread_3);
+    status +=  tx_thread_delete(&thread_3);
+    status +=  tx_thread_terminate(&overlap_neighbor);
+    status +=  tx_thread_delete(&overlap_neighbor);
+    status +=  tx_thread_terminate(&overlap_thread);
+    status +=  tx_thread_delete(&overlap_thread);
+
+    /* Check for status.  */
+    if (status != TX_SUCCESS)
+    {
+
+        printf("ERROR #8e\n");
+        test_control_return(1);
+    }
+
     /* Attempt to create a thread an extra small stack.  */
     pointer =  (CHAR *) not_used_stack;
     status =  tx_thread_create(&thread_1, "thread 1", thread_0_entry, 1,
@@ -945,6 +1050,49 @@ VOID            (*temp_mutex_release)(TX_THREAD *thread_ptr);
         test_control_return(1);
     }
 
+#endif
+
+#if !defined(TX_INLINE_THREAD_RESUME_SUSPEND) && !defined(TX_NOT_INTERRUPTABLE)
+    {
+    UINT    old_posture;
+    UINT    resume_status;
+    UINT    high_priority;
+    UINT    low_priority;
+
+        resume_high_counter =  0;
+        high_priority =  (thread_0.tx_thread_priority > 0U) ? (thread_0.tx_thread_priority - 1U) : 0U;
+        low_priority =   thread_0.tx_thread_priority + 1U;
+
+        resume_status =   tx_thread_create(&resume_high_thread, "resume high", resume_high_entry, 0,
+                                           resume_high_stack, (ULONG) sizeof(resume_high_stack),
+                                           high_priority, high_priority, TX_NO_TIME_SLICE, TX_DONT_START);
+        resume_status +=  tx_thread_create(&resume_low_thread, "resume low", resume_low_entry, 0,
+                                           resume_low_stack, (ULONG) sizeof(resume_low_stack),
+                                           low_priority, low_priority, TX_NO_TIME_SLICE, TX_DONT_START);
+        if (resume_status != TX_SUCCESS)
+        {
+            printf("ERROR #42\n");
+            test_control_return(1);
+        }
+
+        old_posture =  tx_interrupt_control(TX_INT_DISABLE);
+        _tx_thread_preempt_disable +=  2U;
+        tx_interrupt_control(old_posture);
+
+        _tx_thread_system_resume(&resume_high_thread);
+        _tx_thread_system_resume(&resume_low_thread);
+
+        if (resume_high_counter != 1UL)
+        {
+            printf("ERROR #43\n");
+            test_control_return(1);
+        }
+
+        tx_thread_terminate(&resume_high_thread);
+        tx_thread_terminate(&resume_low_thread);
+        tx_thread_delete(&resume_high_thread);
+        tx_thread_delete(&resume_low_thread);
+    }
 #endif
 
 #ifndef TX_INLINE_THREAD_RESUME_SUSPEND

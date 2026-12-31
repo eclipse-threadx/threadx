@@ -390,7 +390,13 @@ __tx_module_regions_done:
 @
 @    /* Call the thread entry function to indicate the thread is executing.  */
 @
+#ifdef TX_ENABLE_VFP_SUPPORT
+    MOV     r5, r0                          @ Preserve thread pointer for VFP restore
+#endif
     BL      _tx_execution_thread_enter      @ Call the thread execution enter function
+#ifdef TX_ENABLE_VFP_SUPPORT
+    MOV     r0, r5                          @ Recover thread pointer before restoring r5
+#endif
 #endif
 @
 @    /* Determine if an interrupt frame or a synchronous task suspension frame

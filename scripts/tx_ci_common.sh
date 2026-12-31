@@ -14,8 +14,9 @@
 ##############################################################################
 
 # Network helpers shared by the CI install scripts. Sourced, not executed --
-# there is no shebang, and nothing happens here beyond defining APT_OPTIONS,
-# TIMEOUT, TIMEOUT_LONG, retry and fetch.
+# there is no shebang, and nothing happens here beyond defining TIMEOUT,
+# TIMEOUT_LONG, retry and fetch, and loading ci_apt_update and ci_apt_install
+# from ci_apt.sh.
 #
 # They lived in install.sh until the RISC-V suite was enabled in CI, at which
 # point a second install script was on every pull request's critical path with
@@ -34,27 +35,14 @@
 # bounded a fetch and nothing retried one, so a mirror being down cost a whole
 # run rather than a few seconds.
 #
-# The Acquire options make a slow mirror give up sooner. The retry loop below
-# covers a mirror that is down rather than merely slow.
-APT_OPTIONS=(-o Acquire::Retries=3
-             -o Acquire::http::Timeout=20
-             -o Acquire::https::Timeout=20)
+# The apt helpers live in ci_apt.sh, which other repositories share. Use them
+# rather than calling apt-get directly.
+. "$(dirname "$(realpath "${BASH_SOURCE[0]}")")/ci_apt.sh"
 
 # Two minutes per attempt, killed outright if it ignores the first signal. Three
 # attempts plus backoff bounds a command at about six and a half minutes.
 #
-# Each command is wrapped in timeout rather than left to bound itself. apt's own
-# Acquire timeouts were tried first and did not help: a run still sat inside a
-# single apt-get update for nine and a half minutes without producing a line,
-# having got as far as fetching noble-security InRelease, so the retry loop never
-# got a turn and the step timeout was what eventually killed it. Whatever apt is
-# waiting on there, it is not something Acquire::http::Timeout covers. timeout
-# does not care where the wait is.
-#
-# timeout goes under sudo, not over it, so that it signals apt itself. Signalling
-# sudo instead risks the kill landing on sudo while apt carries on holding the
-# dpkg lock, which would leave every retry failing for a different reason than
-# the one being retried.
+# This is for pip and similar commands. apt-get has its own limits in ci_apt.sh.
 TIMEOUT=(timeout --kill-after=10 120)
 
 # Three minutes, for a single large download rather than a package operation.
@@ -62,10 +50,8 @@ TIMEOUT=(timeout --kill-after=10 120)
 # apiece on 10 Sep 2026, so this is a margin of roughly four and a half.
 #
 # It is deliberately not larger. The install step in regression_template.yml is
-# capped at ten minutes, and a per-attempt timeout long enough to swallow that
-# cap would leave the retry loop below with no turn to take -- which is the
-# exact failure the TIMEOUT comment above records apt producing. Three attempts
-# at three minutes plus backoff still does not fit inside ten, so the step
+# capped at fifteen minutes, and a per-attempt timeout long enough to swallow
+# that cap would leave the retry loop below with no turn to take. The step
 # timeout remains the outer backstop for a server that is genuinely down; what
 # the retries buy is recovery from the transient case, which is the common one,
 # and a log that says which attempt failed rather than a bare cancelled step.

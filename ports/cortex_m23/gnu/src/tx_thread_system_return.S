@@ -83,8 +83,8 @@ _tx_thread_system_return:
     BNE     _isr_context                            // If ISR, skip interrupt enable
     MRS     r1, PRIMASK                             // Thread context returning, pickup PRIMASK
     CPSIE   i                                       // Enable interrupts
+    ISB     #0xF                                    // Take the pending PendSV before restoring
     MSR     PRIMASK, r1                             // Restore original interrupt posture
-    ISB     #0xF                                    // Flush pipeline
 _isr_context:
     BX      lr                                      // Return to caller
 // }

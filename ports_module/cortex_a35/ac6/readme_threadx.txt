@@ -4,9 +4,8 @@
 
 1. Import the ThreadX Modules Projects
 
-In order to build the ThreadX library and the ThreadX demonstration, first import
-the 'tx', 'txm', 'sample_threadx', 'sample_threadx_module' and
-'sample_thread_module_manager' projects (located in the "example_build" directory)
+In order to build the ThreadX library, first import
+the 'tx', 'txm' and 'sample_threadx_module' projects (located in the "example_build" directory)
 into your DS workspace.
 
 
@@ -21,26 +20,16 @@ and select the build button to produce the file txm.a.
 
 3.  Demonstration System
 
-The ThreadX demonstration is designed to execute under the DS debugger on the
-Base_A35x1 Bare Metal simulator.
+This port does not include a demonstration project. The source of the demonstration
+application is in "example_build/sample_threadx/sample_threadx.c".
 
-Building the basic ThreadX demonstration is easy; simply select the sample_threadx project, and
-select the build button. Next, in the sample_threadx project, right-click on the
-sample_threadx.launch file and select 'Debug As -> sample_threadx'.  The debugger is
-setup for the Cortex-A35 FVP, so selecting "Debug" will launch the FVP, load
-the sample_threadx.axf ELF file and run to the entry point. You are now ready to execute
-the ThreadX demonstration.
+Running ThreadX on a board or a simulator takes startup code, a vector table, an
+interrupt controller driver, a periodic timer and a linker control file. These
+files are specific to the target and are not part of ThreadX. Add them to your own
+project and link it with the ThreadX library.
 
-The ThreadX Modules demonstration is composed of a module and a module manager.
-First build the ThreadX sample module project sample_thread_module by selecting it and
-clicking the build button. Next built the ThreadX Module Manager sample by selecting
-sample_threadx_module_manager and clicking the build button.
-
-To run the ThreadX Module Manager demo in the sample_threadx_module_manager project,
-right-click on the sample_threadx_module_manager.launch file and select 'Debug As -> sample_threadx'.
-The debugger is setup for the Cortex-A35 FVP, so selecting "Debug" will launch the FVP, load
-the sample_threadx.axf ELF file and run to the entry point. You are now ready to execute
-the ThreadX demonstration.
+The "sample_threadx_module" project builds a sample module. The source of a matching
+module manager application is in "example_build/sample_threadx_module_manager".
 
 
 4.  System Initialization

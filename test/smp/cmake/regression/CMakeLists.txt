@@ -45,10 +45,13 @@ set(regression_test_cases
     ${SOURCE_DIR}/threadx_interrupt_control_test.c
     ${SOURCE_DIR}/threadx_mutex_basic_test.c
     ${SOURCE_DIR}/threadx_mutex_delete_test.c
+    ${SOURCE_DIR}/threadx_mutex_inherit_wait_exit_test.c
     ${SOURCE_DIR}/threadx_mutex_information_test.c
     ${SOURCE_DIR}/threadx_mutex_nested_priority_inheritance_test.c
     ${SOURCE_DIR}/threadx_mutex_no_preemption_test.c
     ${SOURCE_DIR}/threadx_mutex_preemption_test.c
+    ${SOURCE_DIR}/threadx_mutex_inherit_chain_test.c
+    ${SOURCE_DIR}/threadx_mutex_inherit_waiter_priority_change_test.c
     ${SOURCE_DIR}/threadx_mutex_priority_inheritance_test.c
     ${SOURCE_DIR}/threadx_mutex_proritize_test.c
     ${SOURCE_DIR}/threadx_mutex_suspension_timeout_test.c
@@ -66,6 +69,7 @@ set(regression_test_cases
     ${SOURCE_DIR}/threadx_queue_front_send_test.c
     ${SOURCE_DIR}/threadx_queue_full_suspension_test.c
     ${SOURCE_DIR}/threadx_queue_information_test.c
+    ${SOURCE_DIR}/threadx_queue_peek_test.c
     ${SOURCE_DIR}/threadx_queue_prioritize.c
     ${SOURCE_DIR}/threadx_queue_suspension_timeout_test.c
     ${SOURCE_DIR}/threadx_queue_thread_terminate_test.c
@@ -125,6 +129,7 @@ set(regression_test_cases
     ${SOURCE_DIR}/threadx_time_get_set_test.c
     ${SOURCE_DIR}/threadx_timer_activate_deactivate_test.c
     ${SOURCE_DIR}/threadx_timer_deactivate_accuracy_test.c
+    ${SOURCE_DIR}/threadx_timer_expired_list_test.c
     ${SOURCE_DIR}/threadx_timer_information_test.c
     ${SOURCE_DIR}/threadx_timer_large_timer_accuracy_test.c
     ${SOURCE_DIR}/threadx_timer_multiple_accuracy_test.c
@@ -133,6 +138,10 @@ set(regression_test_cases
     ${SOURCE_DIR}/threadx_trace_basic_test.c
     ${SOURCE_DIR}/threadx_trace_entry_update_test.c
     ${SOURCE_DIR}/threadx_initialize_kernel_setup_test.c)
+
+if(TX_ENABLE_POINTER_CONTEXT)
+  list(APPEND regression_test_cases ${SOURCE_DIR}/threadx_pointer_callback_test.c)
+endif()
 
 add_custom_command(
   OUTPUT ${GENERATED_LOW_LEVEL_SOURCE}

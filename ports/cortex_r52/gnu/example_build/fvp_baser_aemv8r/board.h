@@ -34,7 +34,8 @@
 /*    header the definitions have external linkage and no visible         */
 /*    declaration, which MISRA C:2012 Rule 8.4 prohibits and which        */
 /*    -Wmissing-prototypes reports.  Declaring them in one place also     */
-/*    means a signature change cannot silently disagree with the assembly.*/
+/*    means a signature change cannot silently disagree with the          */
+/*    assembly.                                                           */
 /*                                                                        */
 /**************************************************************************/
 
@@ -91,6 +92,11 @@ extern volatile unsigned long   board_nest_provoke;
 
 void board_fiq_handler(void);
 void board_fiq_service(unsigned long intid);
+
+#ifdef TX_R52_FIQ_PREEMPT_TEST
+/* Release the FIQ preemption test's higher-priority thread.  */
+void board_fiq_preempt_test_release(void);
+#endif
 
 extern volatile unsigned long   board_fiq_count;
 extern volatile unsigned long   board_fiq_high_count;

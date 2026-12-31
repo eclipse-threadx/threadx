@@ -24,15 +24,17 @@ model and not an R52 at all.
 2.  Run
 
         S32Z280_ELF=build_s32z/ports/cortex_r52/gnu/example_build/s32z280_evb/s32z280_boot.elf \
+        S32DS_ROOT=<S32 Design Studio installation, the folder holding S32DS/> \
+        S32Z280_PROBE=s32dbg:<IP address of the S32 Debug Probe> \
             arm-none-eabi-gdb-py -batch -x tools/read_identity.gdb
 
-    The host side is not optional and not obvious; see setup.md section 9.  In
-    short: a CCS must be listening on 41475 and it must be the *Windows* CCS,
-    because its code pushes to the probe complete while the Linux CCS's stall
-    after "Sending code ... done".  Under WSL2 mirrored networking both share
-    one port namespace, so a stray Linux CCS silently blocks the Windows one.
-    GTA runs on 45000, and arm-none-eabi-gdb-py needs a source-built Python
-    3.10.11 in PYTHONHOME.
+    The host side is not optional and not obvious.  In short: a CCS must be
+    listening on 41475 and it must be the *Windows* CCS, because its code
+    pushes to the probe complete while the Linux CCS's stall after "Sending
+    code ... done".  Under WSL2 mirrored networking both share one port
+    namespace, so a stray Linux CCS silently blocks the Windows one.  GTA runs
+    on 45000, and arm-none-eabi-gdb-py needs a source-built Python 3.10.11 in
+    PYTHONHOME.
 
 
 3.  Three silicon facts this build exists to encode
@@ -159,7 +161,7 @@ model and not an R52 at all.
         CPSR at EL2  0x000001DA  mode 0x1A, Hyp
         CPSR at EL1  0x600001D3  mode 0x13, Supervisor
 
-    The two CPSR values are the point of the milestone: they are the EL2 to EL1
+    The two CPSR values are the point of the check: they are the EL2 to EL1
     drop performed by this code on silicon rather than on a model.
 
 
@@ -170,7 +172,7 @@ model and not an R52 at all.
     0x40170000, the tempting wrong choice as the first instance in the
     Reference Manual's list.  What is missing is the clock configuration needed
     to compute a baud rate; a console at the wrong rate produces garbage
-    indistinguishable from a crash, which is why this milestone reports through
+    indistinguishable from a crash, which is why this check reports through
     memory instead.
 
     No timer, no GIC, no MPU programming and no ThreadX: this image does not

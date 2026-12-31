@@ -8,6 +8,7 @@
  *
  * SPDX-License-Identifier: MIT
  **************************************************************************/
+// Portions of this file were generated with AI assistance.
 
 
 /**************************************************************************/
@@ -23,6 +24,7 @@
 /* Include necessary system files.  */
 
 #include "tx_api.h"    /* Threadx API */
+#include "tx_thread.h"
 #include "pthread.h"  /* Posix API */
 #include "px_int.h"    /* Posix helper functions */
 
@@ -39,7 +41,7 @@
 /*                                                                        */
 /*  DESCRIPTION                                                           */
 /*                                                                        */
-/*    This function initializes the POSIX's internal semaphore pool.      */
+/*    This function releases a POSIX semaphore pool slot.                 */
 /*                                                                        */
 /*  INPUT                                                                 */
 /*                                                                        */
@@ -58,7 +60,7 @@
 /*    POSIX internal Code                                                 */
 /*                                                                        */
 /**************************************************************************/
-VOID posix_sem_reset(sem_t *sem )
+VOID posix_sem_reset(sem_t *sem)
 {
 
     sem->count = 0;
@@ -67,5 +69,25 @@ VOID posix_sem_reset(sem_t *sem )
     sem->refCnt = 0;
     sem->sem_name = "";
     sem->unlink_flag =TX_FALSE;
-    return;
+}
+
+
+/* Delete the kernel semaphore before releasing its protected pool slot.  */
+UINT posix_sem_delete(sem_t *sem)
+{
+
+UINT status;
+UINT error = EINVAL;
+
+    /* Keep the slot protected until deletion has finished.  */
+    _tx_thread_preempt_disable++;
+    status = tx_semaphore_delete(&sem->sem);
+    _tx_thread_preempt_disable--;
+
+    if (status == TX_SUCCESS)
+    {
+        posix_sem_reset(sem);
+        error = 0;
+    }
+    return(error);
 }

@@ -78,6 +78,7 @@ TX_INTERRUPT_SAVE_AREA
 
 TX_TIMER_INTERNAL   *internal_ptr;
 TX_TIMER_INTERNAL   **list_head;
+TX_TIMER_INTERNAL   *linked_timer;
 ULONG               ticks_left;
 UINT                timer_active;
 UINT                active_timer_list;
@@ -129,8 +130,24 @@ UINT                active_timer_list;
             if (internal_ptr -> tx_timer_internal_list_head < _tx_timer_list_end)
             {
 
-                /* This timer is active and has not yet expired.  */
-                active_timer_list =  TX_TRUE;
+                /* A timer waiting to be processed behind others that came due with it still
+                   points to the list it came from, so look for the head of that list among
+                   the timers linked to this one.  */
+                linked_timer =  internal_ptr;
+                do
+                {
+
+                    /* Is this the head of the list?  */
+                    if (linked_timer == *(internal_ptr -> tx_timer_internal_list_head))
+                    {
+
+                        /* This timer is active and has not yet expired.  */
+                        active_timer_list =  TX_TRUE;
+                    }
+
+                    /* Move to the next timer.  */
+                    linked_timer =  linked_timer -> tx_timer_internal_active_next;
+                } while ((active_timer_list == TX_FALSE) && (linked_timer != internal_ptr));
             }
         }
 

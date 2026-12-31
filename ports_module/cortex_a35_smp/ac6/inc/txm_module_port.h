@@ -8,6 +8,7 @@
  *
  * SPDX-License-Identifier: MIT
  **************************************************************************/
+// Portions of this file were generated with AI assistance.
 
 
 /**************************************************************************/
@@ -114,9 +115,11 @@ The following extensions must also be defined in tx_port.h:
 #define TXM_MODULE_SHARED_EXTERNAL_MEMORY_ACCESS    0x00000004
 
 
-/* Define the supported options for this module.   */
+/* Define the supported options for this module. Module threads run at the Module Manager's
+   exception level and call it directly, so this port cannot isolate a module and refuses
+   user mode and memory protection at load.  */
 
-#define TXM_MODULE_MANAGER_SUPPORTED_OPTIONS    (TXM_MODULE_USER_MODE | TXM_MODULE_MEMORY_PROTECTION | TXM_MODULE_SHARED_EXTERNAL_MEMORY_ACCESS)
+#define TXM_MODULE_MANAGER_SUPPORTED_OPTIONS    (TXM_MODULE_SHARED_EXTERNAL_MEMORY_ACCESS)
 #define TXM_MODULE_MANAGER_REQUIRED_OPTIONS     0
 
 
@@ -238,6 +241,11 @@ typedef struct TXM_MODULE_MANAGER_MEMORY_FAULT_INFO_STRUCT
     thread_entry_info -> txm_module_thread_entry_info_kernel_call_dispatcher =   _txm_module_manager_kernel_dispatch;
 
 
+/* Define the macro to wait until no core holds the thread before its stack is rebuilt.  */
+
+#define TXM_MODULE_MANAGER_THREAD_RESET_PORT_COMPLETION(thread_ptr, module_instance)    TX_THREAD_RESET_PORT_COMPLETION(thread_ptr)
+
+
 /* Define the macro to populate the module control block with module port-specific information.
 */
 #define TXM_MODULE_MANAGER_MODULE_SETUP(module_instance)
@@ -250,8 +258,9 @@ typedef struct TXM_MODULE_MANAGER_MEMORY_FAULT_INFO_STRUCT
 
 /* Define the macros to perform port-specific checks when passing pointers to the kernel.  */
 
-/* Define macro to make sure object is inside the module's data.  */
-#define TXM_MODULE_MANAGER_CHECK_INSIDE_DATA(module_instance, obj_ptr, obj_size) (TX_SUCCESS)
+/* Define macro to make sure object is inside the module's data. No module on this port has
+   memory protection, so this is never asked; any range is refused if it is.  */
+#define TXM_MODULE_MANAGER_CHECK_INSIDE_DATA(module_instance, obj_ptr, obj_size) (TX_FALSE)
 
 /* Define some internal prototypes to this module port.  */
 

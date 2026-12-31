@@ -10,7 +10,6 @@
  **************************************************************************/
 
 // Portions of this file were generated with AI assistance.
-
 /**************************************************************************/
 /**************************************************************************/
 /**                                                                       */
@@ -64,7 +63,15 @@
    low address to high address (the default logic is for stacks that
    grow from high address to low address.  */
 
+#if defined(TXM_MODULE_MANAGER) && defined(TX_ENABLE_STACK_CHECKING)
+VOID        _txm_module_manager_thread_stack_check(TX_THREAD *thread_ptr);
+ULONG      *_tx_thread_stack_analyze_range(ULONG *stack_lowest, ULONG *stack_limit, ULONG stack_fill);
+#endif
+
 #ifndef TX_THREAD_STACK_CHECK
+#if defined(TXM_MODULE_MANAGER) && defined(TX_ENABLE_STACK_CHECKING)
+#define TX_THREAD_STACK_CHECK(thread_ptr) _txm_module_manager_thread_stack_check(thread_ptr);
+#else
 #define TX_THREAD_STACK_CHECK(thread_ptr)                                                                                       \
     {                                                                                                                           \
     TX_INTERRUPT_SAVE_AREA                                                                                                      \
@@ -83,7 +90,8 @@
                 _tx_thread_stack_error_handler((thread_ptr));                                                                   \
                 TX_DISABLE                                                                                                      \
             }                                                                                                                   \
-            else if (*(((ULONG *) (thread_ptr) -> tx_thread_stack_highest_ptr) - 1) != TX_STACK_FILL)                           \
+            else if ((((ULONG *) (thread_ptr) -> tx_thread_stack_highest_ptr) > ((ULONG *) (thread_ptr) -> tx_thread_stack_start)) && \
+                     (*(((ULONG *) (thread_ptr) -> tx_thread_stack_highest_ptr) - 1) != TX_STACK_FILL))                           \
             {                                                                                                                   \
                 TX_RESTORE                                                                                                      \
                 _tx_thread_stack_analyze((thread_ptr));                                                                         \
@@ -93,19 +101,32 @@
         TX_RESTORE                                                                                                              \
     }
 #endif
-
-
-/* Define default post thread delete macro to whitespace, if it hasn't been defined previously (typically in tx_port.h).  */
-
-#ifndef TX_THREAD_DELETE_PORT_COMPLETION
-#define TX_THREAD_DELETE_PORT_COMPLETION(t)
 #endif
 
 
-/* Define default post thread reset macro to whitespace, if it hasn't been defined previously (typically in tx_port.h).  */
+/* Define default post thread delete and reset macros, if they haven't been defined previously (typically in tx_port.h).
+   A terminated thread stays on its core until that core takes the inter-core interrupt, and the core then saves the
+   thread's context in its stack and control block. Wait for that before the memory is reused. The ready bit in
+   tx_thread_smp_core_control is clear for as long as a core holds the thread. An ISR that interrupted the thread
+   cannot wait, since the thread cannot leave this core until the ISR returns.  */
+
+#if !defined(TX_THREAD_DELETE_PORT_COMPLETION) || !defined(TX_THREAD_RESET_PORT_COMPLETION)
+#define TX_THREAD_SMP_RELEASE_WAIT_ENABLE
+#define TX_THREAD_SMP_RELEASE_WAIT(t)                                                                                           \
+    if (((t) -> tx_thread_smp_core_control == ((ULONG) 0)) && (_tx_thread_smp_current_thread_get() != (t)))                     \
+    {                                                                                                                           \
+        TX_RESTORE                                                                                                              \
+        _tx_thread_smp_release_wait((t));                                                                                       \
+        TX_DISABLE                                                                                                              \
+    }
+#endif
+
+#ifndef TX_THREAD_DELETE_PORT_COMPLETION
+#define TX_THREAD_DELETE_PORT_COMPLETION(t)     TX_THREAD_SMP_RELEASE_WAIT(t)
+#endif
 
 #ifndef TX_THREAD_RESET_PORT_COMPLETION
-#define TX_THREAD_RESET_PORT_COMPLETION(t)
+#define TX_THREAD_RESET_PORT_COMPLETION(t)      TX_THREAD_SMP_RELEASE_WAIT(t)
 #endif
 
 
@@ -141,6 +162,9 @@ void        _tx_thread_smp_current_state_set(ULONG new_state);
 UINT        _tx_thread_smp_find_next_priority(UINT priority);
 void        _tx_thread_smp_high_level_initialize(void);
 void        _tx_thread_smp_rebalance_execute_list(UINT core_index);
+#ifdef TX_THREAD_SMP_RELEASE_WAIT_ENABLE
+VOID        _tx_thread_smp_release_wait(TX_THREAD *thread_ptr);
+#endif
 
 
 /* Define all internal ThreadX SMP low-level assembly routines.   */
@@ -313,6 +337,8 @@ THREAD_DECLARE  volatile UINT               _tx_thread_preempt_disable;
    termination. This pointer is setup during mutex initialization.  */
 
 THREAD_DECLARE  VOID            (*_tx_thread_mutex_release)(TX_THREAD *thread_ptr);
+/* Optional mutex inheritance update, installed by mutex creation. */
+THREAD_DECLARE  UINT            (*_tx_thread_mutex_priority_update)(TX_THREAD *thread_ptr, UINT new_priority);
 
 
 /* Define the global build options variable.  This contains a bit map representing
@@ -643,20 +669,12 @@ UINT            first_bit_set;
 ULONG           local_priority_map;
 UINT            next_priority;
 
-    local_priority_map =  _tx_thread_priority_maps[0];
-    local_priority_map =  local_priority_map >> priority;
-    next_priority =  priority;
-    if (local_priority_map == ((ULONG) 0))
+    next_priority =  ((UINT) TX_MAX_PRIORITIES);
+    if (priority < ((UINT) TX_MAX_PRIORITIES))
     {
-        next_priority =  ((UINT) TX_MAX_PRIORITIES);
-    }
-    else
-    {
-        if (next_priority >= ((UINT) TX_MAX_PRIORITIES))
-        {
-            next_priority =  ((UINT) TX_MAX_PRIORITIES);
-        }
-        else
+        local_priority_map =  _tx_thread_priority_maps[0];
+        local_priority_map =  local_priority_map >> priority;
+        if (local_priority_map != ((ULONG) 0))
         {
             TX_LOWEST_SET_BIT_CALCULATE(local_priority_map, first_bit_set)
             next_priority =  priority + first_bit_set;
