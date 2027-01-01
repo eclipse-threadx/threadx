@@ -9,6 +9,8 @@
  * SPDX-License-Identifier: MIT
  **************************************************************************/
 
+/* Portions of this file were generated with AI assistance. */
+
 
 /**************************************************************************/
 /**************************************************************************/
@@ -27,6 +29,14 @@
 
 #include "tx_api.h"
 #include "tx_execution_profile.h"
+
+
+/* TX_EXECUTION_PROFILE_ISR_NEST_COUNT: the kit counts nested interrupts itself. It is needed for
+   ports whose TX_THREAD_GET_SYSTEM_STATE does not return the interrupt nesting depth.
+   TX_CORTEX_M_EPK is the former name.  */
+#if defined(TX_CORTEX_M_EPK) && !defined(TX_EXECUTION_PROFILE_ISR_NEST_COUNT)
+#define TX_EXECUTION_PROFILE_ISR_NEST_COUNT
+#endif
 
 /* Note to developers upgrading from ThreadX version 5: In ThreadX 5, the instruction was to
    modify TX_THREAD_EXTENSION_3, and to define the symbol TX_ENABLE_EXECUTION_CHANGE_NOTIFY.
@@ -97,8 +107,8 @@ EXECUTION_TIME                          _tx_execution_idle_time_total;
 EXECUTION_TIME_SOURCE_TYPE              _tx_execution_idle_time_last_start;
 UINT                                    _tx_execution_idle_active;
 
-/* For Cortex-M targets, we need to keep track of nested interrupts internally.  */
-#ifdef TX_CORTEX_M_EPK
+/* Interrupt nesting depth, for ports whose TX_THREAD_GET_SYSTEM_STATE does not return it.  */
+#ifdef TX_EXECUTION_PROFILE_ISR_NEST_COUNT
 ULONG                                   _tx_execution_isr_nest_counter = 0;
 #endif
 
@@ -427,14 +437,14 @@ EXECUTION_TIME              new_total_time;
 EXECUTION_TIME_SOURCE_TYPE  last_start_time;
 EXECUTION_TIME              delta_time;
 
-#ifdef TX_CORTEX_M_EPK
+#ifdef TX_EXECUTION_PROFILE_ISR_NEST_COUNT
     /* Increment the nested interrupt counter.  */
     _tx_execution_isr_nest_counter++;
 #endif
 
     /* Determine if this is the first interrupt. Nested interrupts are all treated as
        general interrupt processing.  */
-#ifdef TX_CORTEX_M_EPK
+#ifdef TX_EXECUTION_PROFILE_ISR_NEST_COUNT
     if ((TX_THREAD_GET_SYSTEM_STATE()) && (_tx_execution_isr_nest_counter == 1))
 #else
     if (TX_THREAD_GET_SYSTEM_STATE() == 1)
@@ -608,7 +618,7 @@ EXECUTION_TIME              delta_time;
 
     /* Determine if this is the first interrupt. Nested interrupts are all treated as
        general interrupt processing.  */
-#ifdef TX_CORTEX_M_EPK
+#ifdef TX_EXECUTION_PROFILE_ISR_NEST_COUNT
     if ((TX_THREAD_GET_SYSTEM_STATE()) && (_tx_execution_isr_nest_counter == 1))
 #else
     if (TX_THREAD_GET_SYSTEM_STATE() == 1)
@@ -678,7 +688,7 @@ EXECUTION_TIME              delta_time;
         }
     }
 
-#ifdef TX_CORTEX_M_EPK
+#ifdef TX_EXECUTION_PROFILE_ISR_NEST_COUNT
     /* Decrement the nested interrupt counter.  */
     _tx_execution_isr_nest_counter--;
 #endif
