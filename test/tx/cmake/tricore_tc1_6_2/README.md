@@ -1,12 +1,13 @@
 # ThreadX regression test on the TriCore TC1.6.2 port
 
 This directory builds the ThreadX regression suite in `test/tx/regression` for
-the AURIX TC375 Lite Kit. 97 of the 100 tests of the suite run in one image:
+the AURIX TC375 Lite Kit. 103 of the 107 tests of the suite run in one image:
 `testcontrol.c` is built without `CTEST`, so its control thread runs every test
-in `test_control_tests[]` one after the other. The other three tests of the
-suite (see [Separate tests](#separate-tests)) and the tests of the port (see
-[Port tests](#port-tests)) run in images of their own. The test output goes to
-the UART of the Lite Kit.
+in `test_control_tests[]` one after the other. Three tests of the suite (see
+[Separate tests](#separate-tests)) and the tests of the port (see
+[Port tests](#port-tests)) run in images of their own.
+`threadx_pointer_callback_test.c` is not built, because no configuration sets
+`TX_ENABLE_POINTER_CONTEXT`. The test output goes to the UART of the Lite Kit.
 
 ## Requirements
 
@@ -65,8 +66,10 @@ one builds into `build/<configuration>/regression/`:
 two compile with the flags of the build types Release (`-O2`) and MinSizeRel
 (`-Os`) of `cmake/tricore_tc1_6_2.cmake`, `o3_build` compiles with `-O3`; all
 other configurations compile with `-O0`. With `-O3`, the compiler inlines
-`_tx_thread_csa_release` into `_tx_thread_stack_build`, so only this
-configuration tests the check of the first free CSA against `LCX`.
+`_tx_thread_csa_release` into `_tx_thread_stack_build`, so the check of the
+first free CSA against `LCX` is tested. Of the other configurations, only
+`release_no_gc_build` tests this check, because it calls the function with
+`FCALL`.
 
 `release_no_gc_build` is `release_build` linked without `--gc-sections`. The
 linker may then use `FCALL`, which saves no upper context, instead of `CALL`
@@ -200,7 +203,7 @@ with:
 
 ```
 **** Testing Complete ****
-**** Test Summary:  Tests Passed:  97   Tests Failed:  0    System Errors:   0
+**** Test Summary:  Tests Passed:  103   Tests Failed:  0    System Errors:   0
 **** REGRESSION EXIT CODE 0 ****
 ```
 

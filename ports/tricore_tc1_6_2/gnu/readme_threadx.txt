@@ -187,16 +187,17 @@ common sources, the port and the utilities.
 
 The tests execute every line and both outcomes of every branch of the port
 in at least one configuration, with one exception: the loop at the end of
-_tx_thread_schedule, and in the release_build, minsizerel_build and o3_build
-configurations its closing brace. The system call
+_tx_thread_schedule, and in the release_build, release_no_gc_build,
+minsizerel_build and o3_build configurations its closing brace. The system call
 TX_PORT_TRICORE_SYSCALL_ID_SCHEDULE returns to the first thread, never to
 _tx_thread_schedule, so the loop cannot be reached. It stops the CPU if the
 system call returns.
 
-Only o3_build reaches the error outcome of the first check in
-_tx_thread_stack_build: the free context list is empty or starts with the
-CSA that LCX points to. In the other configurations, the call of
-_tx_thread_csa_release raises the trap first.
+Only o3_build and release_no_gc_build reach the error outcome of the first
+check in _tx_thread_stack_build: the free context list is empty or starts with
+the CSA that LCX points to. o3_build inlines _tx_thread_csa_release, and
+release_no_gc_build calls it with FCALL, which takes no CSA. In the other
+configurations, this call raises the trap first.
 
 gcov counts the branches of each inlined copy of a function in tx_port.h
 separately. Each outcome of the conditions in __disable_interrupts and
